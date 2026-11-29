@@ -1,0 +1,1518 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لوحة أرباح المتجر</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
+:root {
+  --bg: #0d1118;
+  --surface: #141a24;
+  --raised: #1b2331;
+  --line: #263145;
+  --fg: #e7ebf3;
+  --muted: #8d98ad;
+  --accent: #f0b64a;
+  --accent-ink: #1a1305;
+  --good: #4cc38a;
+  --pending: #a393ff;
+  --fund: #5ab2ff;
+  --bad: #f0657a;
+  --warn: #f09a5a;
+  --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  padding-block: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3, .display { font-family: var(--font-display); text-wrap: balance; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--fg); font: inherit; font-weight: 500; cursor: pointer; transition: border-color .15s, background .15s; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:focus-visible, .input:focus-visible, .nav-btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn-primary:hover { background: #f6c566; border-color: #f6c566; }
+.btn-danger { color: var(--bad); }
+.btn-danger-solid { background: var(--bad); border-color: var(--bad); color: #1d060b; font-weight: 600; }
+.btn-sm { padding: .25rem .6rem; font-size: .85rem; }
+.input { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; font: inherit; min-width: 0; }
+.input:focus { border-color: var(--accent); }
+.input-sm { padding: .25rem .5rem; font-size: .85rem; }
+label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .25rem; }
+.pill { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid; white-space: nowrap; }
+.pill-confirmed { color: var(--pending); border-color: color-mix(in srgb, var(--pending) 50%, transparent); background: color-mix(in srgb, var(--pending) 12%, transparent); }
+.pill-shipping { color: var(--fund); border-color: color-mix(in srgb, var(--fund) 50%, transparent); background: color-mix(in srgb, var(--fund) 12%, transparent); }
+.pill-delivered { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.pill-returned { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.pill-noanswer { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.pill-vip { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pill-normal { color: var(--muted); border-color: var(--line); background: transparent; }
+.alert-risk { border: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); border-radius: 10px; padding: .8rem 1rem; }
+.alert-info { border: 1px solid var(--fund); background: color-mix(in srgb, var(--fund) 9%, var(--surface)); border-radius: 10px; padding: .8rem 1rem; }
+.nav-btn { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .6rem .8rem; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; text-align: right; white-space: nowrap; }
+.nav-btn:hover { color: var(--fg); background: var(--raised); }
+.nav-btn.on { color: var(--fg); background: var(--raised); box-shadow: inset -3px 0 0 var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tbl th { text-align: right; color: var(--muted); font-weight: 500; font-size: .78rem; padding: .6rem .7rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: .65rem .7rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.scroll-x { overflow-x: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { background: transparent; color: var(--muted); border: 0; padding: .25rem .6rem; font: inherit; font-size: .8rem; cursor: pointer; border-inline-start: 1px solid var(--line); white-space: nowrap; }
+.seg button:first-child { border-inline-start: 0; }
+.seg button:hover { color: var(--fg); background: var(--raised); }
+.seg button.on { background: var(--raised); color: var(--fg); font-weight: 600; }
+.modal-back { position: fixed; inset: 0; background: rgba(5, 8, 12, .72); z-index: 50; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
+.modal-back.top { z-index: 70; align-items: center; }
+.modal { width: 100%; max-width: 820px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.modal.narrow { max-width: 460px; }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line); padding: .6rem 1rem; border-radius: 8px; z-index: 90; max-width: calc(100vw - 32px); }
+.muted { color: var(--muted); }
+.k-good { color: var(--good); } .k-pending { color: var(--pending); } .k-fund { color: var(--fund); } .k-bad { color: var(--bad); } .k-accent { color: var(--accent); } .k-warn { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+
+</head>
+<body>
+<div id="root" dir="rtl" lang="ar"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useMemo, useRef, useCallback, useContext } = React;
+
+/* ---------- constants ---------- */
+const DEFAULT_RETURN_FEE = 100;
+let RETURN_PENALTY = DEFAULT_RETURN_FEE; // يُحدَّث من الإعدادات عند كل عرض للتطبيق
+const FREE_SHIPPING_THRESHOLD = 2000;
+const HOLD_DAYS = 14;
+const DAY = 86400000;
+const DEFAULT_RISK = 40;
+
+const CATS = {
+  basic: { label: 'أساسي (يُخصم نهائياً)' },
+  pending: { label: 'احتياطي معلق (14 يوماً)' },
+  fund: { label: 'صندوق المرتجعات' },
+  cond: { label: 'مشروط بـ 2000 ج' },
+};
+const MODES = { unit: 'لكل قطعة', order: 'مرة واحدة لكل أوردر' };
+const STATUS = {
+  confirmed: { label: 'تأكيد / جاري التجهيز', cls: 'pill-confirmed', color: 'var(--pending)' },
+  shipping: { label: 'قيد التوصيل', cls: 'pill-shipping', color: 'var(--fund)' },
+  delivered: { label: 'تم التسليم', cls: 'pill-delivered', color: 'var(--good)' },
+  returned: { label: 'مرتجع', cls: 'pill-returned', color: 'var(--bad)' },
+  noanswer: { label: 'عدم الرد', cls: 'pill-noanswer', color: 'var(--warn)' },
+};
+const STATUS_KEYS = Object.keys(STATUS);
+const STATUS_MAP = (() => {
+  const m = { 'تأكيد': 'confirmed', 'جاري التجهيز': 'confirmed' };
+  STATUS_KEYS.forEach((k) => { m[STATUS[k].label] = k; m[k] = k; });
+  return m;
+})();
+const REASONS = ['رفض الاستلام', 'مقاس/لون غير مناسب', 'تأخر الشحن', 'خطأ في الطلب'];
+const TAGS = { vip: 'VIP / عميل مميز', normal: 'عادي', strict: 'يُشترط تأكيد مشدد / دفع مقدم' };
+const GOVS = ['القاهرة', 'الجيزة', 'الإسكندرية', 'الدقهلية', 'البحر الأحمر', 'البحيرة', 'الفيوم', 'الغربية', 'الإسماعيلية', 'المنوفية', 'المنيا', 'القليوبية', 'الوادي الجديد', 'السويس', 'الشرقية', 'أسوان', 'أسيوط', 'بني سويف', 'بورسعيد', 'دمياط', 'جنوب سيناء', 'كفر الشيخ', 'مطروح', 'الأقصر', 'قنا', 'شمال سيناء', 'سوهاج'];
+
+const uid = () => Math.random().toString(36).slice(2, 9);
+const money = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const Money = ({ v, cls = '' }) => <span className={'num ' + cls}>{money(v)} ج</span>;
+const pct = (n, d) => (d ? (n / d) * 100 : 0);
+const fmtPct = (x) => (Math.round(x * 10) / 10).toString() + '%';
+const fmtDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+/* ---------- dates & periods ---------- */
+const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const dstr = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const parseDstr = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+const mkCreatedAt = (s) => { const t = parseDstr(s); return startOfDay(Date.now()) === t ? Date.now() : t; };
+function parseAnyDate(v) {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date((v - 25569) * DAY); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); }
+  const s = toLatin(String(v)).trim();
+  let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]).getTime();
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  return null;
+}
+function inPeriod(t, per) {
+  if (!per || per.key === 'all') return true;
+  const sod = startOfDay(Date.now());
+  if (per.key === 'today') return t >= sod && t < sod + DAY;
+  if (per.key === '7d') return t >= sod - 6 * DAY && t < sod + DAY;
+  if (per.key === 'month') { const d = new Date(); return t >= new Date(d.getFullYear(), d.getMonth(), 1).getTime() && t < new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); }
+  if (per.key === 'custom') {
+    if (per.from && t < parseDstr(per.from)) return false;
+    if (per.to && t >= parseDstr(per.to) + DAY) return false;
+    return true;
+  }
+  return true;
+}
+
+/* ---------- phone ---------- */
+const toLatin = (s) => String(s == null ? '' : s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+function normPhone(raw) {
+  let d = toLatin(raw).replace(/\D/g, '');
+  if (d.startsWith('0020')) d = '0' + d.slice(4);
+  else if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2);
+  else if (d.length === 10 && d.startsWith('1')) d = '0' + d;
+  return d;
+}
+const validPhone = (p) => p.length >= 10 && p.length <= 15;
+
+const DEFAULT_TEMPLATE = () => [
+  { name: 'تكت', value: 15, mode: 'unit', cat: 'basic' },
+  { name: 'تغليف', value: 60, mode: 'unit', cat: 'basic' },
+  { name: 'مطبوعات', value: 10, mode: 'unit', cat: 'basic' },
+  { name: 'شحن مصنع', value: 50, mode: 'unit', cat: 'basic' },
+  { name: 'مصد مخاطر', value: 50, mode: 'unit', cat: 'pending' },
+  { name: 'صندوق مرتجعات', value: 50, mode: 'unit', cat: 'fund' },
+  { name: 'شرط 2000 ج', value: 30, mode: 'unit', cat: 'cond' },
+  { name: 'مصاريف أوردر', value: 30, mode: 'order', cat: 'basic' },
+].map((i) => ({ ...i, id: uid() }));
+
+/* ---------- profit engine ---------- */
+function calcOrder(o, now = Date.now()) {
+  const total = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const parts = o.lines.map((l) => {
+    let basic = 0, pending = 0, fund = 0, cond = 0;
+    l.items.forEach((it) => {
+      const amt = it.mode === 'unit' ? it.value * l.qty : it.value;
+      if (it.cat === 'basic') basic += amt;
+      else if (it.cat === 'pending') pending += amt;
+      else if (it.cat === 'fund') fund += amt;
+      else if (it.cat === 'cond') cond += amt;
+    });
+    return { sku: l.sku, name: l.name, qty: l.qty, rev: l.price * l.qty, factory: l.baseCost * l.qty, basic, pending, fund, cond };
+  });
+  const sum = (k) => parts.reduce((s, p) => s + p[k], 0);
+  const factory = sum('factory'), basic = sum('basic'), pending = sum('pending'), fund = sum('fund'), cond = sum('cond');
+  const condOn = total >= FREE_SHIPPING_THRESHOLD;
+  const condApplied = condOn ? cond : 0;
+  const ship = Number(o.shipDiff) || 0;
+  const base = { total, factory, basic, pending, fund, cond, condApplied, condReleased: cond - condApplied, ship };
+  const zeroLines = parts.map((p) => ({ sku: p.sku, name: p.name, qty: p.qty, rev: 0, immediate: 0, pendingOut: 0 }));
+
+  if (o.status === 'returned') {
+    return { ...base, revenue: 0, immediate: -ship, pendingOut: 0, fundDelta: -RETURN_PENALTY, perLine: zeroLines };
+  }
+  const released = o.status === 'delivered' && (o.released || (o.deliveredAt && now - o.deliveredAt >= HOLD_DAYS * DAY));
+  const perLine = parts.map((p) => {
+    const share = total > 0 ? p.rev / total : 1 / parts.length;
+    const imm = p.rev - p.factory - p.basic - p.fund - (condOn ? p.cond : 0) - p.pending + (released ? p.pending : 0) - ship * share;
+    return { sku: p.sku, name: p.name, qty: p.qty, rev: p.rev, immediate: imm, pendingOut: released ? 0 : p.pending };
+  });
+  const immediate = perLine.reduce((s, l) => s + l.immediate, 0);
+  const pendingOut = perLine.reduce((s, l) => s + l.pendingOut, 0);
+  if (o.status !== 'delivered') {
+    return { ...base, revenue: 0, immediate, pendingOut, fundDelta: 0, perLine };
+  }
+  return {
+    ...base, revenue: total, immediate, pendingOut, fundDelta: fund, perLine,
+    daysLeft: released || !o.deliveredAt ? 0 : Math.max(0, Math.ceil((HOLD_DAYS * DAY - (now - o.deliveredAt)) / DAY)),
+  };
+}
+
+function applyStatus(o, status, reason = '') {
+  const returnReason = status === 'returned' ? reason : '';
+  if (o.status === status) return { ...o, returnReason };
+  return { ...o, status, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason };
+}
+
+const snapshotLine = (p, qty) => ({
+  sku: p.sku, name: p.name, qty: Number(qty) || 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0,
+  items: p.items.map((i) => ({ ...i })),
+});
+
+/* ---------- customers ---------- */
+function custStats(orders, th) {
+  const total = orders.length;
+  const n = (s) => orders.filter((o) => o.status === s).length;
+  const delivered = n('delivered'), returned = n('returned'), noanswer = n('noanswer');
+  const spend = orders.filter((o) => o.status === 'delivered').reduce((s, o) => s + calcOrder(o).total, 0);
+  const reasons = orders.filter((o) => o.status === 'returned' && o.returnReason).map((o) => ({ no: o.no, reason: o.returnReason }));
+  const returnRate = pct(returned, total);
+  const risk = total > 0 && ((returned > 0 && returnRate >= th) || returned >= 2 || noanswer >= 2);
+  return { total, delivered, returned, noanswer, spend, reasons, returnRate, deliveredRate: pct(delivered, total), noanswerRate: pct(noanswer, total), risk };
+}
+function suggestTag(st) {
+  if (st.risk) return 'strict';
+  if (st.delivered >= 3 && st.returned === 0 && st.noanswer === 0) return 'vip';
+  return 'normal';
+}
+function buildIndex(orders, th) {
+  const g = {};
+  orders.forEach((o) => { const p = normPhone(o.phone); if (!p) return; (g[p] = g[p] || []).push(o); });
+  const out = {};
+  Object.keys(g).forEach((p) => { out[p] = { orders: g[p], st: custStats(g[p], th) }; });
+  return out;
+}
+function upsertCustomer(cs, o) {
+  const p = normPhone(o.phone);
+  if (!p) return cs;
+  const prev = cs[p] || { phone: p, tag: 'auto' };
+  return { ...cs, [p]: { ...prev, phone: p, name: o.name || prev.name || '', governorate: o.governorate || prev.governorate || '', city: o.city || prev.city || '', address: o.address || prev.address || '' } };
+}
+function reconcile(s) {
+  const latest = {};
+  s.orders.forEach((o) => { const p = normPhone(o.phone); if (!p) return; if (!latest[p] || o.createdAt > latest[p].createdAt) latest[p] = o; });
+  const customers = {};
+  Object.keys(latest).forEach((p) => {
+    const prev = (s.customers || {})[p];
+    const l = latest[p];
+    customers[p] = prev || { phone: p, name: l.name, governorate: l.governorate, city: l.city, address: l.address, tag: 'auto' };
+  });
+  return { ...s, customers };
+}
+
+function migrate(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const th = s.settings && typeof s.settings.riskThreshold === 'number' ? s.settings.riskThreshold : DEFAULT_RISK;
+  const fee = s.settings && typeof s.settings.returnFee === 'number' && s.settings.returnFee >= 0 ? s.settings.returnFee : DEFAULT_RETURN_FEE;
+  const products = (Array.isArray(s.products) ? s.products : []).map((p) => ({ ...p, items: (p.items || []).map((i) => ({ ...i, id: i.id || uid() })) }));
+  const orders = (Array.isArray(s.orders) ? s.orders : []).map((o) => ({
+    id: o.id || uid(), no: String(o.no == null ? '' : o.no), createdAt: o.createdAt || Date.now(),
+    name: o.name != null ? o.name : (o.customer || ''), phone: normPhone(o.phone || ''),
+    governorate: o.governorate || '', city: o.city || '', address: o.address || '', note: o.note || '',
+    lines: o.lines || [], status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
+    returnReason: o.returnReason || '', shipDiff: Number(o.shipDiff) || 0,
+  }));
+  const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '' }));
+  const customers = s.customers && typeof s.customers === 'object' && !Array.isArray(s.customers) ? s.customers : {};
+  return reconcile({ v: 2, demo: !!s.demo, products, orders, ads, customers, settings: { riskThreshold: th, returnFee: fee } });
+}
+
+/* ---------- demo data (clearly marked, removable) ---------- */
+function demoState() {
+  const t = Date.now();
+  const hoodie = { id: uid(), name: 'هودي أوفرسايز', sku: 'HD-001', price: 650, baseCost: 220, items: DEFAULT_TEMPLATE() };
+  const tee = { id: uid(), name: 'تيشيرت قطن', sku: 'TS-014', price: 320, baseCost: 110, items: DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond') };
+  const mk = (no, name, phone, gov, city, address, status, lines, ago, x = {}) => {
+    const base = { id: uid(), no, createdAt: t - ago * DAY, name, phone, governorate: gov, city, address, note: x.note || '', lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: x.ship || 0 };
+    const o = applyStatus(base, status, x.reason || '');
+    if (status === 'delivered') o.deliveredAt = t - ago * DAY;
+    return o;
+  };
+  return migrate({
+    demo: true,
+    products: [hoodie, tee],
+    orders: [
+      mk('1001', 'منى السيد', '01012345678', 'القاهرة', 'مدينة نصر', 'شارع عباس العقاد، عمارة 12', 'delivered', [snapshotLine(hoodie, 4)], 20, { note: 'التوصيل بعد الظهر' }),
+      mk('1002', 'كريم عادل', '01123456789', 'الإسكندرية', 'سموحة', 'شارع فوزي معاذ، برج النور', 'delivered', [snapshotLine(hoodie, 1), snapshotLine(tee, 2)], 6, { ship: 15 }),
+      mk('1003', 'هالة فؤاد', '01234567890', 'الجيزة', 'الدقي', 'شارع التحرير 40', 'delivered', [snapshotLine(tee, 1)], 30),
+      mk('1004', 'هالة فؤاد', '01234567890', 'الجيزة', 'الدقي', 'شارع التحرير 40', 'returned', [snapshotLine(tee, 2)], 12, { reason: 'تأخر الشحن' }),
+      mk('1005', 'هالة فؤاد', '01234567890', 'الجيزة', 'الدقي', 'شارع التحرير 40', 'returned', [snapshotLine(hoodie, 1)], 3, { reason: 'رفض الاستلام' }),
+      mk('1006', 'أحمد سمير', '01555555555', 'الدقهلية', 'المنصورة', 'شارع الجمهورية، أمام البنك', 'shipping', [snapshotLine(hoodie, 2)], 1),
+    ],
+    ads: [{ id: uid(), date: t - 3 * DAY, amount: 450, note: 'حملة فيسبوك' }, { id: uid(), date: t - 9 * DAY, amount: 300, note: 'حملة إنستجرام' }],
+  });
+}
+
+/* ---------- Supabase (ضع بيانات مشروعك هنا) ---------- */
+const SUPABASE_URL = 'https://nxxsalfomaopqagybjxh.supabase.co';        // مثال: https://abcdxyz.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_WkrKdZVKc8xBWQpgn5G02A_jSCkHF2n'; // مفتاح anon / publishable فقط، وليس service_role
+const configured = !SUPABASE_URL.includes('PASTE_') && !SUPABASE_ANON_KEY.includes('PASTE_');
+const sb = configured && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+/* كل عنصر (منتج، أوردر، إعلان، عميل، إعدادات) صف مستقل في جدول records */
+function toRecords(s) {
+  const m = new Map();
+  s.products.forEach((p) => m.set('product:' + p.id, { kind: 'product', id: p.id, data: p }));
+  s.orders.forEach((o) => m.set('order:' + o.id, { kind: 'order', id: o.id, data: o }));
+  s.ads.forEach((a) => m.set('ad:' + a.id, { kind: 'ad', id: a.id, data: a }));
+  Object.keys(s.customers).forEach((ph) => m.set('customer:' + ph, { kind: 'customer', id: ph, data: s.customers[ph] }));
+  m.set('settings:main', { kind: 'settings', id: 'main', data: s.settings });
+  return m;
+}
+function fromRows(rows) {
+  const s = { products: [], orders: [], ads: [], customers: {}, settings: {} };
+  rows.forEach((r) => {
+    if (r.kind === 'product') s.products.push(r.data);
+    else if (r.kind === 'order') s.orders.push(r.data);
+    else if (r.kind === 'ad') s.ads.push(r.data);
+    else if (r.kind === 'customer') s.customers[r.id] = r.data;
+    else if (r.kind === 'settings') s.settings = r.data;
+  });
+  return migrate(s);
+}
+async function loadAll() {
+  let rows = [], from = 0;
+  for (;;) {
+    const { data, error } = await sb.from('records').select('kind,id,data').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    rows = rows.concat(data);
+    if (data.length < 1000) break;
+    from += 1000;
+  }
+  return rows;
+}
+
+function useCloudStore(userId) {
+  const [state, setRaw] = useState(() => migrate({}));
+  const [phase, setPhase] = useState('loading'); // loading | ready | error
+  const [sync, setSync] = useState('saved');     // saved | saving | error
+  const [syncErr, setSyncErr] = useState('');
+  const synced = useRef(new Map());
+  const dirty = useRef(false);
+  const flushing = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const setState = useCallback((fn) => { dirty.current = true; setRaw((s) => reconcile(typeof fn === 'function' ? fn(s) : fn)); }, []);
+
+  const applyRows = useCallback((rows) => {
+    const s = fromRows(rows);
+    synced.current = new Map();
+    toRecords(s).forEach((r, k) => synced.current.set(k, JSON.stringify(r.data)));
+    dirty.current = false;
+    setRaw(s);
+  }, []);
+
+  const load = useCallback(async () => {
+    try { applyRows(await loadAll()); setPhase('ready'); setSync('saved'); setSyncErr(''); }
+    catch (e) { setSyncErr(e && e.message ? e.message : String(e)); setPhase((p) => (p === 'ready' ? p : 'error')); throw e; }
+  }, [applyRows]);
+
+  useEffect(() => { load().catch(() => {}); }, [userId]);
+
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      for (let round = 0; round < 6; round++) {
+        const cur = toRecords(stateRef.current);
+        const up = []; const del = {};
+        cur.forEach((r, k) => {
+          const str = JSON.stringify(r.data);
+          if (synced.current.get(k) !== str) up.push({ k, str, row: { user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: new Date().toISOString() } });
+        });
+        synced.current.forEach((_, k) => {
+          if (!cur.has(k)) { const i = k.indexOf(':'); const kind = k.slice(0, i); (del[kind] = del[kind] || []).push(k.slice(i + 1)); }
+        });
+        if (!up.length && !Object.keys(del).length) { dirty.current = false; setSync('saved'); setSyncErr(''); return; }
+        setSync('saving');
+        for (let i = 0; i < up.length; i += 200) {
+          const chunk = up.slice(i, i + 200);
+          const { error } = await sb.from('records').upsert(chunk.map((c) => c.row), { onConflict: 'user_id,kind,id' });
+          if (error) throw error;
+          chunk.forEach((c) => synced.current.set(c.k, c.str));
+        }
+        for (const kind of Object.keys(del)) {
+          for (let i = 0; i < del[kind].length; i += 200) {
+            const ids = del[kind].slice(i, i + 200);
+            const { error } = await sb.from('records').delete().eq('kind', kind).in('id', ids);
+            if (error) throw error;
+            ids.forEach((id) => synced.current.delete(kind + ':' + id));
+          }
+        }
+      }
+    } catch (e) {
+      setSync('error'); setSyncErr(e && e.message ? e.message : String(e));
+      setTimeout(() => flush(), 6000);
+    } finally { flushing.current = false; }
+  }, [userId]);
+
+  useEffect(() => {
+    if (phase !== 'ready' || !dirty.current) return;
+    setSync((s) => (s === 'error' ? s : 'saving'));
+    const h = setTimeout(flush, 600);
+    return () => clearTimeout(h);
+  }, [state, phase]);
+
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible' && phase === 'ready' && !dirty.current && !flushing.current) load().catch(() => {}); };
+    const onUnload = (e) => { if (dirty.current) { e.preventDefault(); e.returnValue = ''; } };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('beforeunload', onUnload);
+    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeunload', onUnload); };
+  }, [phase, load]);
+
+  const refresh = useCallback(() => { if (dirty.current) return false; load().catch(() => {}); return true; }, [load]);
+  return { state, setState, phase, sync, syncErr, refresh };
+}
+
+/* ---------- shared UI ---------- */
+const ConfirmCtx = React.createContext(() => {});
+
+function Field({ id, label, children, className = '' }) {
+  return <div className={className}><label className="lbl" htmlFor={id}>{label}</label>{children}</div>;
+}
+function Modal({ title, onClose, children, narrow, top }) {
+  useEffect(() => {
+    const h = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+  return (
+    <div className={'modal-back' + (top ? ' top' : '')} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={'modal' + (narrow ? ' narrow' : '')} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="flex items-center justify-between mb-4 gap-2">
+          <h2 className="text-xl font-bold">{title}</h2>
+          <button className="btn btn-sm" onClick={onClose} aria-label="إغلاق">إغلاق ✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+function Stat({ label, children, tone = '', note, action, strong }) {
+  return (
+    <div className="card p-4 flex flex-col gap-1 min-w-0" style={strong ? { borderColor: 'var(--accent)' } : undefined}>
+      <div className="text-sm muted">{label}</div>
+      <div className={'display text-2xl font-extrabold ' + tone}>{children}</div>
+      {note && <div className="text-xs muted">{note}</div>}
+      {action}
+    </div>
+  );
+}
+function StatusPill({ s }) { return <span className={'pill ' + STATUS[s].cls}>{STATUS[s].label}</span>; }
+function RiskBadge() { return <span className="pill pill-returned" title="نسبة مرتجعات هذا العميل عالية">⚠ مرتجعات عالية</span>; }
+
+function ReasonPicker({ value, onChange, idp }) {
+  const [other, setOther] = useState(() => !!value && !REASONS.includes(value));
+  const sel = other ? '__other' : (REASONS.includes(value) ? value : '');
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+      <Field id={idp + '-reason'} label="سبب المرتجع (مطلوب)">
+        <select id={idp + '-reason'} className="input" value={sel} onChange={(e) => {
+          const v = e.target.value;
+          if (v === '__other') { setOther(true); onChange(''); } else { setOther(false); onChange(v); }
+        }}>
+          <option value="">اختر السبب</option>
+          {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          <option value="__other">سبب آخر…</option>
+        </select>
+      </Field>
+      {other && <Field id={idp + '-reason-custom'} label="اكتب السبب"><input id={idp + '-reason-custom'} className="input" value={value} onChange={(e) => onChange(e.target.value)} /></Field>}
+    </div>
+  );
+}
+function ReasonModal({ onConfirm, onClose, no }) {
+  const [r, setR] = useState('');
+  const [err, setErr] = useState('');
+  return (
+    <Modal title={`سبب مرتجع الأوردر #${no}`} onClose={onClose} narrow top>
+      <ReasonPicker value={r} onChange={setR} idp="rm" />
+      {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
+      <div className="flex gap-2 mt-4 justify-end">
+        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn btn-primary" onClick={() => (r.trim() ? onConfirm(r.trim()) : setErr('اختر سبب المرتجع أو اكتبه.'))}>تأكيد المرتجع</button>
+      </div>
+    </Modal>
+  );
+}
+function ConfirmModal({ cf, onClose }) {
+  return (
+    <Modal title="تأكيد" onClose={onClose} narrow top>
+      <p className="m-0 mb-4">{cf.msg}</p>
+      <div className="flex gap-2 justify-end">
+        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn btn-danger-solid" onClick={() => { cf.fn(); onClose(); }}>{cf.label}</button>
+      </div>
+    </Modal>
+  );
+}
+function PeriodBar({ per, setPer }) {
+  const opts = [['all', 'الكل'], ['today', 'اليوم'], ['7d', 'آخر 7 أيام'], ['month', 'هذا الشهر'], ['custom', 'فترة مخصصة']];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="seg" role="group" aria-label="الفترة الزمنية">
+        {opts.map(([k, l]) => <button key={k} className={per.key === k ? 'on' : ''} onClick={() => setPer({ ...per, key: k })}>{l}</button>)}
+      </div>
+      {per.key === 'custom' && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <label className="text-sm muted" htmlFor="per-from">من</label>
+          <input id="per-from" type="date" className="input input-sm" style={{ width: 150 }} value={per.from || ''} onChange={(e) => setPer({ ...per, from: e.target.value })} />
+          <label className="text-sm muted" htmlFor="per-to">إلى</label>
+          <input id="per-to" type="date" className="input input-sm" style={{ width: 150 }} value={per.to || ''} onChange={(e) => setPer({ ...per, to: e.target.value })} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+async function saveFile(filename, data, toast) {
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: filename.endsWith('.json') ? 'application/json' : 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    toast('تم تنزيل الملف');
+  } catch (e) { toast('تعذر تنزيل الملف'); }
+}
+
+/* ---------- Dashboard ---------- */
+function Dashboard({ state, setState, toast, per, setPer }) {
+  const ask = useContext(ConfirmCtx);
+  const now = Date.now();
+  const list = useMemo(() => state.orders.filter((o) => inPeriod(o.createdAt, per)), [state.orders, per]);
+  const adsList = useMemo(() => state.ads.filter((a) => inPeriod(a.date, per)).sort((a, b) => b.date - a.date), [state.ads, per]);
+  const adsTotal = adsList.reduce((s, a) => s + a.amount, 0);
+
+  const agg = useMemo(() => {
+    let sales = 0, net = 0, pending = 0, fund = 0, ship = 0;
+    const cnt = { confirmed: 0, shipping: 0, delivered: 0, returned: 0, noanswer: 0 };
+    const perf = {};
+    list.forEach((o) => {
+      const c = calcOrder(o, now);
+      cnt[o.status]++;
+      if (o.status === 'delivered') { sales += c.revenue; net += c.immediate; pending += c.pendingOut; fund += c.fundDelta; ship += c.ship; }
+      else if (o.status === 'returned') { fund += c.fundDelta; net += c.immediate; ship += c.ship; }
+      o.lines.forEach((l, i) => {
+        const r = perf[l.sku] || (perf[l.sku] = { sku: l.sku, name: l.name, delivered: 0, sales: 0, net: 0, returned: 0, lines: 0 });
+        r.lines++;
+        if (o.status === 'delivered') { r.delivered += l.qty; r.sales += c.perLine[i].rev; r.net += c.perLine[i].immediate; }
+        else if (o.status === 'returned') r.returned++;
+      });
+    });
+    return { sales, net, pending, fund, ship, cnt, count: list.length, perf: Object.values(perf).sort((a, b) => b.net - a.net) };
+  }, [list, state.settings.returnFee]);
+
+  const rate =pct(agg.cnt.returned, agg.count);
+  const finalNet = agg.net - adsTotal;
+
+  const simulate = () => {
+    let n = 0;
+    setState((s) => ({ ...s, orders: s.orders.map((o) => { if (o.status === 'delivered' && !o.released) { n++; return { ...o, released: true }; } return o; }) }));
+    toast(n ? `تم تحويل الأرباح المعلقة لـ ${n} أوردر إلى ربح فعلي` : 'لا توجد أرباح معلقة حالياً');
+  };
+  const recent = [...list].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
+
+  const [ad, setAd] = useState({ date: dstr(Date.now()), amount: '', note: '' });
+  const addAd = () => {
+    const amount = Number(ad.amount);
+    if (!(amount > 0)) return toast('اكتب مبلغ الإعلان.');
+    setState((s) => ({ ...s, ads: [...s.ads, { id: uid(), date: mkCreatedAt(ad.date), amount, note: ad.note.trim() }] }));
+    setAd({ ...ad, amount: '', note: '' }); toast('تمت إضافة مصروف الإعلان');
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <PeriodBar per={per} setPer={setPer} />
+        <Field id="return-fee" label="المبلغ المخصوم من الصندوق عن كل مرتجع (ج)">
+          <input id="return-fee" type="number" min="0" className="input" style={{ width: 150 }} value={state.settings.returnFee}
+            onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0); setState((s) => ({ ...s, settings: { ...s.settings, returnFee: v } })); }} />
+        </Field>
+      </div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+        <Stat label="إجمالي المبيعات" note="الأوردرات المسلّمة فقط"><Money v={agg.sales} /></Stat>
+        <Stat label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم فرق الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
+        <Stat label="تكلفة الإعلانات" tone="k-warn" note={`${adsList.length} مصروف في الفترة`}><Money v={adsTotal} /></Stat>
+        <Stat strong label="صافي الربح النهائي بعد الإعلانات" tone={finalNet < 0 ? 'k-bad' : 'k-accent'} note="الربح الفعلي ناقص الإعلانات"><Money v={finalNet} /></Stat>
+        <Stat label="الأرباح المعلقة" tone="k-pending" note={`تتحول لربح بعد ${HOLD_DAYS} يوماً`}
+          action={<button className="btn btn-sm mt-2 self-start" onClick={simulate}>محاكاة مرور 14 يوماً</button>}>
+          <Money v={agg.pending} />
+        </Stat>
+        <Stat label="رصيد صندوق تغطية المرتجعات" tone={agg.fund < 0 ? 'k-bad' : 'k-fund'} note={`كل مرتجع يخصم ${RETURN_PENALTY} ج`}><Money v={agg.fund} /></Stat>
+        <Stat label="إجمالي الأوردرات"><span className="num">{agg.count}</span></Stat>
+        <Stat label="نسبة المرتجعات" tone={rate > 15 ? 'k-bad' : ''} note={`${agg.cnt.returned} مرتجع من ${agg.count}`}><span className="num">{fmtPct(rate)}</span></Stat>
+      </div>
+
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-3">توزيع الأوردرات حسب الحالة</h3>
+          {agg.count === 0 ? <p className="muted text-sm">لا توجد أوردرات في هذه الفترة.</p> : (
+            <>
+              <div className="flex h-3 rounded-full overflow-hidden" style={{ background: 'var(--bg)', direction: 'ltr' }}>
+                {STATUS_KEYS.map((k) => agg.cnt[k] > 0 && <div key={k} style={{ width: (agg.cnt[k] / agg.count) * 100 + '%', background: STATUS[k].color }} title={STATUS[k].label} />)}
+              </div>
+              <ul className="mt-3 flex flex-col gap-1 text-sm">
+                {STATUS_KEYS.map((k) => (
+                  <li key={k} className="flex items-center gap-2"><span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: STATUS[k].color }} />{STATUS[k].label}<span className="num muted me-auto">{agg.cnt[k]}</span></li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-3">آخر الأوردرات</h3>
+          {recent.length === 0 ? <p className="muted text-sm">لا توجد أوردرات في هذه الفترة.</p> : (
+            <ul className="flex flex-col">
+              {recent.map((o) => { const c = calcOrder(o, now); return (
+                <li key={o.id} className="flex items-center gap-3 py-2 border-b last:border-0" style={{ borderColor: 'var(--line)' }}>
+                  <span className="num muted">#{o.no}</span>
+                  <span className="truncate flex-1 min-w-0">{o.name || '—'}</span>
+                  <StatusPill s={o.status} />
+                  <Money v={c.total} cls="text-sm" />
+                </li>); })}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="card p-4 min-w-0">
+        <h3 className="font-bold mb-1">أداء المنتجات</h3>
+        <p className="muted text-xs mt-0 mb-3">المبيعات والربح للأوردرات المسلّمة، والربح بعد فرق الشحن وقبل الإعلانات. نسبة المرتجع من كل أوردرات المنتج في الفترة.</p>
+        {agg.perf.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات في هذه الفترة.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 560 }}>
+              <thead><tr><th>المنتج</th><th>القطع المسلّمة</th><th>إجمالي المبيعات</th><th>صافي الربح</th><th>نسبة المرتجع</th></tr></thead>
+              <tbody>
+                {agg.perf.map((r) => { const rr = pct(r.returned, r.lines); return (
+                  <tr key={r.sku}>
+                    <td>{r.name} <span className="num muted text-xs">{r.sku}</span></td>
+                    <td className="num">{r.delivered}</td>
+                    <td><Money v={r.sales} /></td>
+                    <td><Money v={r.net} cls={r.net < 0 ? 'k-bad' : 'k-good'} /></td>
+                    <td><span className={'num ' + (rr >= 25 ? 'k-bad' : '')}>{fmtPct(rr)}</span> <span className="muted text-xs">({r.returned}/{r.lines})</span></td>
+                  </tr>); })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card p-4 min-w-0">
+        <h3 className="font-bold mb-3">مصاريف الإعلانات</h3>
+        <div className="grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+          <Field id="ad-date" label="التاريخ"><input id="ad-date" type="date" className="input" value={ad.date} onChange={(e) => setAd({ ...ad, date: e.target.value })} /></Field>
+          <Field id="ad-amount" label="المبلغ (ج)"><input id="ad-amount" type="number" min="0" className="input" value={ad.amount} onChange={(e) => setAd({ ...ad, amount: e.target.value })} /></Field>
+          <Field id="ad-note" label="ملاحظة"><input id="ad-note" className="input" placeholder="مثال: حملة فيسبوك" value={ad.note} onChange={(e) => setAd({ ...ad, note: e.target.value })} /></Field>
+          <button className="btn btn-primary" onClick={addAd}>+ إضافة مصروف</button>
+        </div>
+        {adsList.length === 0 ? <p className="muted text-sm mt-3 mb-0">لا توجد مصاريف إعلانات في هذه الفترة.</p> : (
+          <div className="scroll-x mt-3">
+            <table className="tbl" style={{ minWidth: 420 }}>
+              <thead><tr><th>التاريخ</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr></thead>
+              <tbody>
+                {adsList.map((a) => (
+                  <tr key={a.id}>
+                    <td className="num">{fmtDate(a.date)}</td><td><Money v={a.amount} /></td><td>{a.note || <span className="muted">—</span>}</td>
+                    <td><button className="btn btn-sm btn-danger" onClick={() => ask(`حذف مصروف الإعلان (${money(a.amount)} ج)؟`, () => setState((s) => ({ ...s, ads: s.ads.filter((x) => x.id !== a.id) })))}>حذف</button></td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Products ---------- */
+const blankProduct = () => ({ id: uid(), name: '', sku: '', price: '', baseCost: '', items: [] });
+
+function ProductForm({ initial, onSave, onClose, skus }) {
+  const [p, setP] = useState(() => ({ ...initial, items: initial.items.map((i) => ({ ...i })) }));
+  const [err, setErr] = useState('');
+  const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
+  const setItem = (id, k, v) => setP((x) => ({ ...x, items: x.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
+  const addItem = () => setP((x) => ({ ...x, items: [...x.items, { id: uid(), name: '', value: '', mode: 'unit', cat: 'basic' }] }));
+  const delItem = (id) => setP((x) => ({ ...x, items: x.items.filter((i) => i.id !== id) }));
+  const loadTemplate = () => setP((x) => ({ ...x, items: DEFAULT_TEMPLATE() }));
+
+  const preview = useMemo(() => {
+    const line = { sku: p.sku, name: p.name, qty: 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0, items: p.items.map((i) => ({ ...i, value: Number(i.value) || 0 })) };
+    return calcOrder({ lines: [line], status: 'delivered', released: false }, Date.now());
+  }, [p]);
+
+  const save = () => {
+    if (!p.name.trim()) return setErr('اكتب اسم المنتج.');
+    if (!p.sku.trim()) return setErr('اكتب كود المنتج SKU.');
+    if (skus.includes(p.sku.trim().toLowerCase())) return setErr('كود SKU مستخدم لمنتج آخر.');
+    if (p.price === '' || Number(p.price) < 0) return setErr('اكتب سعر البيع.');
+    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0,
+      items: p.items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), value: Number(i.value) || 0 })) });
+  };
+
+  return (
+    <Modal title={initial.name ? 'تعديل المنتج' : 'إضافة منتج'} onClose={onClose}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+        <Field id="p-name" label="اسم المنتج"><input id="p-name" className="input" value={p.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field id="p-sku" label="كود المنتج (SKU)"><input id="p-sku" className="input num" dir="ltr" value={p.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
+        <Field id="p-price" label="سعر البيع (ج)"><input id="p-price" type="number" min="0" className="input" value={p.price} onChange={(e) => set('price', e.target.value)} /></Field>
+        <Field id="p-cost" label="التكلفة الأساسية للقطعة (ج)"><input id="p-cost" type="number" min="0" className="input" value={p.baseCost} onChange={(e) => set('baseCost', e.target.value)} /></Field>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold">بنود التكاليف الإضافية</h3>
+        <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-sm" onClick={loadTemplate}>⚡ تحميل القالب الافتراضي للتكاليف</button>
+          <button className="btn btn-sm btn-primary" onClick={addItem}>+ إضافة بند تكلفة جديد</button>
+        </div>
+      </div>
+
+      {p.items.length === 0 ? (
+        <p className="muted text-sm mt-3 card p-4">لا توجد بنود بعد. أضف بنداً أو حمّل القالب الافتراضي ثم عدّل عليه.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {p.items.map((i) => (
+            <div key={i.id} className="card p-3 grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', background: 'var(--bg)' }}>
+              <Field id={'i-n-' + i.id} label="اسم البند"><input id={'i-n-' + i.id} className="input" value={i.name} onChange={(e) => setItem(i.id, 'name', e.target.value)} /></Field>
+              <Field id={'i-v-' + i.id} label="القيمة (ج)"><input id={'i-v-' + i.id} type="number" min="0" className="input" value={i.value} onChange={(e) => setItem(i.id, 'value', e.target.value)} /></Field>
+              <Field id={'i-m-' + i.id} label="طريقة الحساب">
+                <select id={'i-m-' + i.id} className="input" value={i.mode} onChange={(e) => setItem(i.id, 'mode', e.target.value)}>
+                  {Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </Field>
+              <Field id={'i-c-' + i.id} label="التصنيف المالي">
+                <select id={'i-c-' + i.id} className="input" value={i.cat} onChange={(e) => setItem(i.id, 'cat', e.target.value)}>
+                  {Object.entries(CATS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+              </Field>
+              <button className="btn btn-sm btn-danger" onClick={() => delItem(i.id)}>حذف البند</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="card p-3 mt-4 text-sm" style={{ background: 'var(--bg)' }}>
+        <div className="muted mb-1">تقدير لأوردر بقطعة واحدة من هذا المنتج (تم التسليم)</div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          <span>ربح فوري: <Money v={preview.immediate} cls="k-good font-semibold" /></span>
+          <span>معلق: <Money v={preview.pendingOut} cls="k-pending font-semibold" /></span>
+          <span>للصندوق: <Money v={preview.fund} cls="k-fund font-semibold" /></span>
+        </div>
+        {Number(p.price) < FREE_SHIPPING_THRESHOLD && p.items.some((i) => i.cat === 'cond') && (
+          <div className="muted text-xs mt-1">البند المشروط لا يُخصم هنا لأن إجمالي الأوردر أقل من {FREE_SHIPPING_THRESHOLD} ج.</div>
+        )}
+      </div>
+
+      {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
+      <div className="flex gap-2 mt-4 justify-end">
+        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn btn-primary" onClick={save}>حفظ المنتج</button>
+      </div>
+    </Modal>
+  );
+}
+
+function Products({ state, setState, toast }) {
+  const ask = useContext(ConfirmCtx);
+  const [edit, setEdit] = useState(null);
+  const save = (p) => {
+    setState((s) => {
+      const exists = s.products.some((x) => x.id === p.id);
+      return { ...s, products: exists ? s.products.map((x) => (x.id === p.id ? p : x)) : [...s.products, p] };
+    });
+    setEdit(null); toast('تم حفظ المنتج');
+  };
+  const del = (p) => ask(`حذف المنتج "${p.name}"؟ الأوردرات السابقة تحتفظ ببياناتها.`, () => { setState((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id) })); toast('تم حذف المنتج'); });
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p className="muted text-sm m-0">كل منتج له بنود تكلفة خاصة به. الأوردرات القديمة تحتفظ بالبنود التي كانت وقت إنشائها.</p>
+        <button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button>
+      </div>
+      {state.products.length === 0 ? (
+        <div className="card p-8 text-center"><p className="muted mb-3">لم تضف أي منتج بعد.</p><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>أضف أول منتج</button></div>
+      ) : (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+          {state.products.map((p) => {
+            const c = calcOrder({ lines: [{ qty: 1, price: p.price, baseCost: p.baseCost, items: p.items }], status: 'delivered', released: false });
+            return (
+              <div key={p.id} className="card p-4 flex flex-col gap-3 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><h3 className="font-bold truncate">{p.name}</h3><div className="num muted text-sm">{p.sku}</div></div>
+                  <Money v={p.price} cls="font-bold k-accent" />
+                </div>
+                <div className="text-sm grid grid-cols-2 gap-y-1">
+                  <span className="muted">تكلفة المصنع</span><Money v={p.baseCost} />
+                  <span className="muted">بنود إضافية</span><span className="num">{p.items.length}</span>
+                  <span className="muted">ربح فوري / قطعة</span><Money v={c.immediate} cls="k-good" />
+                  <span className="muted">معلق / قطعة</span><Money v={c.pendingOut} cls="k-pending" />
+                </div>
+                <div className="flex gap-2 mt-auto">
+                  <button className="btn btn-sm" onClick={() => setEdit(p)}>تعديل</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => del(p)}>حذف</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {edit && <ProductForm initial={edit} onClose={() => setEdit(null)} onSave={save}
+        skus={state.products.filter((x) => x.id !== edit.id).map((x) => x.sku.toLowerCase())} />}
+    </div>
+  );
+}
+
+/* ---------- Orders ---------- */
+function CustomerHistory({ st, th }) {
+  return (
+    <div className={st.risk ? 'alert-risk' : 'alert-info'} role={st.risk ? 'alert' : 'status'}>
+      {st.risk ? (
+        <div className="font-bold k-bad">⚠ تنبيه: هذا العميل نسبة مرتجعاته عالية ({fmtPct(st.returnRate)} - {st.returned} مرتجع من أصل {st.total} أوردر)</div>
+      ) : (
+        <div className="font-bold k-fund">عميل سابق: {st.total} أوردر في السجل</div>
+      )}
+      <div className="text-sm mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        <span>تسليم: <span className="num">{st.delivered} ({fmtPct(st.deliveredRate)})</span></span>
+        <span>مرتجع: <span className="num">{st.returned} ({fmtPct(st.returnRate)})</span></span>
+        <span>عدم رد: <span className="num">{st.noanswer} ({fmtPct(st.noanswerRate)})</span></span>
+      </div>
+      {st.reasons.length > 0 && (
+        <div className="text-sm mt-2"><span className="muted">أسباب المرتجعات السابقة: </span>{st.reasons.map((r, i) => <span key={i} className="pill pill-returned ms-1">#{r.no} {r.reason}</span>)}</div>
+      )}
+      {st.risk && <div className="muted text-xs mt-2">حد التنبيه الحالي {th}% ويمكن تغييره من قسم العملاء. التنبيه يظهر أيضاً عند مرتجعين أو عدم رد مرتين فأكثر.</div>}
+    </div>
+  );
+}
+
+function OrderForm({ state, initial, onSave, onClose }) {
+  const th = state.settings.riskThreshold;
+  const nextNo = useMemo(() => {
+    const nums = state.orders.map((o) => parseInt(o.no, 10)).filter((n) => !isNaN(n));
+    return String((nums.length ? Math.max(...nums) : 1000) + 1);
+  }, []);
+  const [f, setF] = useState(() => ({
+    no: initial ? initial.no : nextNo, date: dstr(initial ? initial.createdAt : Date.now()),
+    name: initial ? initial.name : '', phone: initial ? initial.phone : '', governorate: initial ? initial.governorate : '',
+    city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
+    status: initial ? initial.status : 'confirmed', reason: initial ? initial.returnReason : '',
+    shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '',
+    rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, qty: l.qty, snap: l }))
+      : [{ id: uid(), sku: state.products[0] ? state.products[0].sku : '', qty: 1, snap: null }],
+  }));
+  const [err, setErr] = useState('');
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const setRow = (id, patch) => setF((x) => ({ ...x, rows: x.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+
+  const phoneN = normPhone(f.phone);
+  const hist = useMemo(() => (validPhone(phoneN) ? state.orders.filter((o) => normPhone(o.phone) === phoneN && (!initial || o.id !== initial.id)) : []), [phoneN, state.orders]);
+  const st = useMemo(() => custStats(hist, th), [hist, th]);
+  const prof = validPhone(phoneN) ? state.customers[phoneN] : null;
+  useEffect(() => {
+    if (!prof) return;
+    setF((x) => ({ ...x, name: x.name || prof.name || '', governorate: x.governorate || prof.governorate || '', city: x.city || prof.city || '', address: x.address || prof.address || '' }));
+  }, [phoneN]);
+
+  const lines = f.rows.map((r) => {
+    if (r.snap && r.snap.sku === r.sku) return { ...r.snap, qty: Math.max(1, Number(r.qty) || 1) };
+    const p = state.products.find((x) => x.sku === r.sku);
+    return p ? snapshotLine(p, r.qty) : null;
+  }).filter(Boolean);
+  const c = calcOrder({ lines, status: f.status, released: false, shipDiff: Number(f.shipDiff) || 0 });
+  const projected = f.status !== 'delivered' && f.status !== 'returned';
+
+  const save = () => {
+    const no = f.no.trim();
+    if (!no) return setErr('اكتب رقم الأوردر.');
+    if (state.orders.some((x) => x.no === no && (!initial || x.id !== initial.id))) return setErr('رقم الأوردر مسجل من قبل.');
+    if (!f.name.trim()) return setErr('اكتب اسم العميل.');
+    if (!validPhone(phoneN)) return setErr('اكتب رقم هاتف صحيح (10 أرقام على الأقل).');
+    if (!f.governorate.trim()) return setErr('اكتب المحافظة.');
+    if (!f.city.trim()) return setErr('اكتب البلد / المدينة أو المنطقة.');
+    if (!f.address.trim()) return setErr('اكتب العنوان التفصيلي.');
+    if (!lines.length) return setErr('اختر منتجاً واحداً على الأقل.');
+    if (f.status === 'returned' && !f.reason.trim()) return setErr('اختر سبب المرتجع أو اكتبه.');
+    if (f.shipDiff !== '' && isNaN(Number(f.shipDiff))) return setErr('فرق الشحن يجب أن يكون رقماً.');
+    const sameDate = initial && f.date === dstr(initial.createdAt);
+    const t = sameDate ? initial.createdAt : mkCreatedAt(f.date);
+    let base = initial ? { ...initial } : { id: uid(), status: 'confirmed', deliveredAt: null, released: false, returnReason: '' };
+    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: Number(f.shipDiff) || 0, lines };
+    const out = applyStatus(base, f.status, f.reason.trim());
+    if (!initial && f.status === 'delivered') out.deliveredAt = t;
+    onSave(out);
+  };
+
+  return (
+    <Modal title={initial ? `تعديل الأوردر #${initial.no}` : 'إضافة أوردر'} onClose={onClose}>
+      <h3 className="font-bold mb-2">بيانات الأوردر</h3>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+        <Field id="o-no" label="رقم الأوردر"><input id="o-no" className="input num" dir="ltr" value={f.no} onChange={(e) => set('no', e.target.value)} /></Field>
+        <Field id="o-date" label="تاريخ الأوردر"><input id="o-date" type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></Field>
+        <Field id="o-status" label="حالة الأوردر">
+          <select id="o-status" className="input" value={f.status} onChange={(e) => set('status', e.target.value)}>
+            {STATUS_KEYS.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
+          </select>
+        </Field>
+      </div>
+      {f.status === 'returned' && <div className="mt-3"><ReasonPicker value={f.reason} onChange={(v) => set('reason', v)} idp="of" /></div>}
+
+      <h3 className="font-bold mt-5 mb-2">بيانات العميل</h3>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+        <Field id="o-phone" label="رقم الهاتف (مطلوب)"><input id="o-phone" className="input num" dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field id="o-cust" label="الاسم (مطلوب)"><input id="o-cust" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field id="o-gov" label="المحافظة (مطلوب)">
+          <input id="o-gov" className="input" list="govs" value={f.governorate} onChange={(e) => set('governorate', e.target.value)} />
+          <datalist id="govs">{GOVS.map((g) => <option key={g} value={g} />)}</datalist>
+        </Field>
+        <Field id="o-city" label="البلد / المدينة أو المنطقة (مطلوب)"><input id="o-city" className="input" value={f.city} onChange={(e) => set('city', e.target.value)} /></Field>
+      </div>
+      <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <Field id="o-addr" label="العنوان التفصيلي (مطلوب)"><input id="o-addr" className="input" value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
+        <Field id="o-note" label="ملاحظة (اختياري)"><input id="o-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></Field>
+      </div>
+      {phoneN && !validPhone(phoneN) && <div className="muted text-xs mt-1">الرقم بعد التوحيد: <span className="num">{phoneN}</span></div>}
+      {hist.length > 0 && <div className="mt-3"><CustomerHistory st={st} th={th} /></div>}
+      {hist.length === 0 && prof && validPhone(phoneN) && <div className="muted text-xs mt-2">هذا الرقم مسجل في قسم العملاء وتم ملء بياناته تلقائياً.</div>}
+
+      <div className="flex items-center justify-between mt-5 mb-2">
+        <h3 className="font-bold">المنتجات</h3>
+        <button className="btn btn-sm" disabled={!state.products.length} onClick={() => setF((x) => ({ ...x, rows: [...x.rows, { id: uid(), sku: state.products[0] ? state.products[0].sku : '', qty: 1, snap: null }] }))}>+ منتج آخر</button>
+      </div>
+      {state.products.length === 0 && <p className="k-bad text-sm">أضف منتجاً أولاً من قسم المنتجات.</p>}
+      <div className="flex flex-col gap-2">
+        {f.rows.map((r) => {
+          const known = state.products.some((p) => p.sku === r.sku);
+          const canRefresh = r.snap && known;
+          return (
+            <div key={r.id} className="grid gap-2 items-end" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px auto' }}>
+              <Field id={'r-p-' + r.id} label="المنتج">
+                <select id={'r-p-' + r.id} className="input" value={r.sku} onChange={(e) => setRow(r.id, { sku: e.target.value, snap: null })}>
+                  {!known && r.snap && <option value={r.snap.sku}>{r.snap.name} — {r.snap.sku} (محذوف)</option>}
+                  {state.products.map((p) => <option key={p.id} value={p.sku}>{p.name} — {p.sku}</option>)}
+                </select>
+              </Field>
+              <Field id={'r-q-' + r.id} label="الكمية"><input id={'r-q-' + r.id} type="number" min="1" className="input" value={r.qty} onChange={(e) => setRow(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
+              <div className="flex gap-1">
+                {canRefresh && <button className="btn btn-sm" title="استخدام التكاليف الحالية للمنتج بدل المسجلة وقت إنشاء الأوردر" onClick={() => setRow(r.id, { snap: null })}>تحديث التكاليف</button>}
+                <button className="btn btn-sm btn-danger" disabled={f.rows.length === 1} onClick={() => setF((x) => ({ ...x, rows: x.rows.filter((y) => y.id !== r.id) }))}>حذف</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {initial && <div className="muted text-xs mt-2">كل منتج في الأوردر يحتفظ بتكاليفه وقت الإنشاء. اضغط "تحديث التكاليف" لاستخدام التكاليف الحالية.</div>}
+
+      <div className="grid gap-3 mt-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <Field id="o-ship" label="فرق مصاريف الشحن الفعلية (ج) — رقم موجب = تكلفة إضافية">
+          <input id="o-ship" type="number" className="input" value={f.shipDiff} onChange={(e) => set('shipDiff', e.target.value)} placeholder="0" />
+        </Field>
+      </div>
+
+      <div className="card p-3 mt-4 text-sm" style={{ background: 'var(--bg)' }}>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          <span>إجمالي الأوردر: <Money v={c.total} cls="font-semibold" /></span>
+          {f.status === 'returned'
+            ? <span>خصم من الصندوق: <Money v={RETURN_PENALTY} cls="k-bad font-semibold" /></span>
+            : <>
+                <span>{projected ? 'ربح متوقع' : 'ربح فوري'}: <Money v={c.immediate} cls="k-good font-semibold" /></span>
+                <span>معلق: <Money v={c.pendingOut} cls="k-pending font-semibold" /></span>
+              </>}
+        </div>
+        {projected && <div className="muted text-xs mt-1">الأرباح تدخل الإحصائيات عند تحويل الحالة إلى "تم التسليم". قيد التوصيل وعدم الرد لا يخصمان من الصندوق.</div>}
+        {c.cond > 0 && f.status !== 'returned' && (
+          <div className="muted text-xs mt-1">{c.condApplied > 0 ? `تم خصم البند المشروط (${money(c.condApplied)} ج) لأن الإجمالي ${FREE_SHIPPING_THRESHOLD} ج أو أكثر.` : `البند المشروط (${money(c.condReleased)} ج) لم يُخصم وبقي في الربح لأن الإجمالي أقل من ${FREE_SHIPPING_THRESHOLD} ج.`}</div>
+        )}
+      </div>
+      {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
+      <div className="flex gap-2 mt-4 justify-end">
+        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn btn-primary" onClick={save}>{initial ? 'حفظ التعديلات' : 'حفظ الأوردر'}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* Excel helpers */
+const pick = (row, keys) => { for (const k of keys) if (row[k] !== undefined && row[k] !== '') return row[k]; return ''; };
+
+function rowsToOrders(rows, products, existingNos) {
+  const groups = new Map(); const unknown = new Set(); let skipped = 0;
+  rows.forEach((r) => {
+    const no = String(pick(r, ['رقم الأوردر', 'order', 'order_no', 'no'])).trim();
+    const sku = String(pick(r, ['SKU', 'sku', 'كود المنتج'])).trim();
+    if (!no || !sku) return;
+    const qty = Math.max(1, parseInt(pick(r, ['الكمية', 'qty', 'quantity']), 10) || 1);
+    const p = products.find((x) => x.sku.toLowerCase() === sku.toLowerCase());
+    if (!p) { unknown.add(sku); return; }
+    if (!groups.has(no)) {
+      groups.set(no, {
+        no, lines: [],
+        name: String(pick(r, ['الاسم', 'اسم العميل', 'customer', 'name'])).trim(),
+        phone: normPhone(pick(r, ['رقم الهاتف', 'الهاتف', 'phone', 'mobile'])),
+        governorate: String(pick(r, ['المحافظة', 'governorate'])).trim(),
+        city: String(pick(r, ['المدينة / المنطقة', 'المدينة', 'البلد', 'المنطقة', 'city'])).trim(),
+        address: String(pick(r, ['العنوان', 'العنوان التفصيلي', 'address'])).trim(),
+        note: String(pick(r, ['ملاحظة', 'ملاحظات', 'note'])).trim(),
+        status: STATUS_MAP[String(pick(r, ['الحالة', 'status'])).trim()] || 'confirmed',
+        reason: String(pick(r, ['سبب المرتجع', 'reason'])).trim(),
+        date: parseAnyDate(pick(r, ['التاريخ', 'date'])),
+        ship: Number(pick(r, ['فرق الشحن', 'shipDiff'])) || 0,
+      });
+    }
+    groups.get(no).lines.push(snapshotLine(p, qty));
+  });
+  const orders = []; let noPhone = 0;
+  groups.forEach((g) => {
+    if (existingNos.has(g.no)) { skipped++; return; }
+    if (!g.phone) noPhone++;
+    const t = g.date == null ? Date.now() : (startOfDay(Date.now()) === g.date ? Date.now() : g.date);
+    const base = { id: uid(), no: g.no, createdAt: t, name: g.name, phone: g.phone, governorate: g.governorate, city: g.city, address: g.address, note: g.note, lines: g.lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: g.ship };
+    const o = applyStatus(base, g.status, g.reason);
+    if (g.status === 'delivered') o.deliveredAt = t;
+    orders.push(o);
+  });
+  return { orders, unknown: [...unknown], skipped, noPhone };
+}
+
+function Orders({ state, setState, toast, per, setPer }) {
+  const ask = useContext(ConfirmCtx);
+  const [form, setForm] = useState(null); // null | {order|null}
+  const [reasonFor, setReasonFor] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [q, setQ] = useState('');
+  const fileRef = useRef(null);
+  const now = Date.now();
+  const th = state.settings.riskThreshold;
+  const index = useMemo(() => buildIndex(state.orders, th), [state.orders, th]);
+
+  const rows = useMemo(() => {
+    const qs = q.trim().toLowerCase();
+    const qd = toLatin(qs).replace(/\D/g, '');
+    return [...state.orders].sort((a, b) => b.createdAt - a.createdAt)
+      .filter((o) => inPeriod(o.createdAt, per))
+      .filter((o) => filter === 'all' || o.status === filter)
+      .filter((o) => !qs || o.no.toLowerCase().includes(qs) || (o.name || '').toLowerCase().includes(qs)
+        || (o.returnReason || '').toLowerCase().includes(qs) || (qd.length >= 3 && (o.phone || '').includes(qd)));
+  }, [state.orders, per, filter, q]);
+
+  const changeStatus = (o, s) => {
+    if (o.status === s) return;
+    if (s === 'returned') return setReasonFor(o);
+    setState((st) => ({ ...st, orders: st.orders.map((x) => (x.id === o.id ? applyStatus(x, s) : x)) }));
+  };
+  const confirmReturn = (reason) => {
+    const id = reasonFor.id;
+    setState((st) => ({ ...st, orders: st.orders.map((x) => (x.id === id ? applyStatus(x, 'returned', reason) : x)) }));
+    setReasonFor(null); toast(`تم تسجيل المرتجع وخصم ${money(RETURN_PENALTY)} ج من الصندوق`);
+  };
+  const del = (o) => ask(`حذف الأوردر #${o.no}؟ سيتم تحديث الإحصائيات وسجل العميل.`, () => { setState((st) => ({ ...st, orders: st.orders.filter((x) => x.id !== o.id) })); toast('تم حذف الأوردر'); });
+  const saveOrder = (o) => {
+    setState((st) => {
+      const exists = st.orders.some((x) => x.id === o.id);
+      return { ...st, orders: exists ? st.orders.map((x) => (x.id === o.id ? o : x)) : [...st.orders, o], customers: upsertCustomer(st.customers, o) };
+    });
+    setForm(null); toast(form && form.order ? 'تم تعديل الأوردر وتحديث الحسابات' : 'تمت إضافة الأوردر');
+  };
+
+  const exportXlsx = async () => {
+    if (!rows.length) return toast('لا توجد أوردرات للتصدير');
+    const data = [];
+    rows.forEach((o) => {
+      const c = calcOrder(o, now);
+      o.lines.forEach((l, i) => data.push({
+        'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
+        'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
+        'SKU': l.sku, 'المنتج': l.name, 'الكمية': l.qty, 'الحالة': STATUS[o.status].label, 'سبب المرتجع': o.returnReason || '',
+        'فرق الشحن': i === 0 ? (o.shipDiff || 0) : '',
+        'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
+        'أثر الصندوق': i === 0 ? c.fundDelta : '',
+      }));
+    });
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 8, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, ws, 'الأوردرات');
+    await saveFile('orders.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
+  };
+  const exportTemplate = async () => {
+    const ws = XLSX.utils.json_to_sheet([{ 'رقم الأوردر': '2001', 'الاسم': 'اسم العميل', 'رقم الهاتف': '01000000000', 'المحافظة': 'القاهرة', 'المدينة / المنطقة': 'مدينة نصر', 'العنوان': 'العنوان التفصيلي', 'ملاحظة': '', 'SKU': state.products[0] ? state.products[0].sku : 'SKU-001', 'الكمية': 1, 'الحالة': 'تم التسليم', 'سبب المرتجع': '', 'التاريخ': fmtDate(Date.now()), 'فرق الشحن': 0 }]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'استيراد');
+    await saveFile('orders-import-template.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
+  };
+  const importXlsx = (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const wb = XLSX.read(rd.result, { type: 'array' });
+        const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        const { orders, unknown, skipped, noPhone } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)));
+        if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
+        toast(`تم استيراد ${orders.length} أوردر` + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • SKU غير معروف: ${unknown.slice(0, 3).join('، ')}` : ''));
+      } catch (err) { toast('تعذر قراءة الملف. تأكد أنه Excel صحيح.'); }
+    };
+    rd.readAsArrayBuffer(f); e.target.value = '';
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PeriodBar per={per} setPer={setPer} />
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-end flex-1" style={{ minWidth: 260 }}>
+          <Field id="o-search" label="بحث (رقم الأوردر، الاسم، الهاتف، سبب المرتجع)" className="flex-1" >
+            <input id="o-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
+          </Field>
+          <Field id="o-filter" label="الحالة">
+            <select id="o-filter" className="input" value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="all">كل الحالات</option>
+              {STATUS_KEYS.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-sm" onClick={exportXlsx}>⬇ تصدير Excel</button>
+          <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد Excel</button>
+          <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importXlsx} />
+          <button className="btn btn-primary" onClick={() => setForm({ order: null })}>+ أوردر جديد</button>
+        </div>
+      </div>
+
+      <div className="card scroll-x">
+        {rows.length === 0 ? (
+          <div className="p-8 text-center muted">لا توجد أوردرات مطابقة.</div>
+        ) : (
+          <table className="tbl" style={{ minWidth: 1100 }}>
+            <thead><tr><th>#</th><th>التاريخ</th><th>العميل</th><th>المنتجات</th><th>الإجمالي</th><th>الحالة</th><th>صافي الربح الفوري</th><th>المعلق</th><th>تغيير الحالة</th><th></th></tr></thead>
+            <tbody>
+              {rows.map((o) => {
+                const c = calcOrder(o, now);
+                const proj = o.status !== 'delivered' && o.status !== 'returned';
+                const ix = index[o.phone];
+                return (
+                  <tr key={o.id}>
+                    <td className="num">{o.no}</td>
+                    <td className="num muted text-sm">{fmtDate(o.createdAt)}</td>
+                    <td>
+                      <div className="flex items-center gap-2 flex-wrap">{o.name || <span className="muted">—</span>}{ix && ix.st.risk && <RiskBadge />}</div>
+                      <div className="num muted text-xs">{o.phone || 'بدون هاتف'}</div>
+                      {(o.governorate || o.city) && <div className="muted text-xs">{[o.governorate, o.city].filter(Boolean).join(' - ')}</div>}
+                    </td>
+                    <td className="text-sm">{o.lines.map((l, i) => <div key={i}>{l.name} <span className="muted num">× {l.qty}</span></div>)}</td>
+                    <td><Money v={c.total} /></td>
+                    <td>
+                      <StatusPill s={o.status} />
+                      {o.status === 'returned' && o.returnReason && <div className="text-xs k-bad mt-1">{o.returnReason}</div>}
+                    </td>
+                    <td>
+                      {o.status === 'returned' ? <span className="muted text-sm">صندوق: <Money v={-RETURN_PENALTY} cls="k-bad" />{c.ship ? <> • شحن: <Money v={-c.ship} cls="k-bad" /></> : null}</span>
+                        : <span className={proj ? 'muted' : 'k-good font-semibold'}><Money v={c.immediate} />{proj && <span className="text-xs"> (متوقع)</span>}</span>}
+                    </td>
+                    <td>{o.status === 'returned' ? <span className="muted">—</span>
+                      : <span className={proj ? 'muted' : 'k-pending font-semibold'}><Money v={c.pendingOut} />{o.status === 'delivered' && c.pendingOut > 0 && <span className="text-xs muted"> ({c.daysLeft} يوم)</span>}</span>}</td>
+                    <td>
+                      <select id={'st-' + o.id} aria-label={'تغيير حالة الأوردر ' + o.no} className="input input-sm" style={{ width: 170 }} value={o.status} onChange={(e) => changeStatus(o, e.target.value)}>
+                        {STATUS_KEYS.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <div className="flex gap-1">
+                        <button className="btn btn-sm" onClick={() => setForm({ order: o })}>تعديل</button>
+                        <button className="btn btn-sm btn-danger" onClick={() => del(o)} aria-label="حذف الأوردر">حذف</button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p className="muted text-xs m-0"><span className="num">{rows.length}</span> أوردر معروض. التصدير يشمل الأوردرات المعروضة فقط. الاستيراد يطابق SKU مع المنتجات المسجلة ويقبل الأعمدة: رقم الأوردر، الاسم، رقم الهاتف، المحافظة، المدينة / المنطقة، العنوان، ملاحظة، SKU، الكمية، الحالة، سبب المرتجع، التاريخ، فرق الشحن.</p>
+        <button className="btn btn-sm" onClick={exportTemplate}>تحميل نموذج ملف الاستيراد</button>
+      </div>
+      {form && <OrderForm state={state} initial={form.order} onClose={() => setForm(null)} onSave={saveOrder} />}
+      {reasonFor && <ReasonModal no={reasonFor.no} onClose={() => setReasonFor(null)} onConfirm={confirmReturn} />}
+    </div>
+  );
+}
+
+/* ---------- Customers ---------- */
+function CustomerDetail({ cust, ix, onClose }) {
+  const st = ix.st;
+  const list = [...ix.orders].sort((a, b) => b.createdAt - a.createdAt);
+  return (
+    <Modal title={cust.name || 'العميل'} onClose={onClose}>
+      <div className="text-sm grid gap-y-1" style={{ gridTemplateColumns: 'auto 1fr', columnGap: 12 }}>
+        <span className="muted">الهاتف</span><span className="num">{cust.phone}</span>
+        <span className="muted">المحافظة</span><span>{cust.governorate || '—'}</span>
+        <span className="muted">البلد / المنطقة</span><span>{cust.city || '—'}</span>
+        <span className="muted">العنوان</span><span>{cust.address || '—'}</span>
+      </div>
+      <div className="mt-4"><CustomerHistory st={st} th={0} /></div>
+      <div className="scroll-x mt-4">
+        <table className="tbl" style={{ minWidth: 560 }}>
+          <thead><tr><th>#</th><th>التاريخ</th><th>الحالة</th><th>الإجمالي</th><th>سبب المرتجع</th><th>ملاحظة</th></tr></thead>
+          <tbody>
+            {list.map((o) => (
+              <tr key={o.id}>
+                <td className="num">{o.no}</td><td className="num muted text-sm">{fmtDate(o.createdAt)}</td><td><StatusPill s={o.status} /></td>
+                <td><Money v={calcOrder(o).total} /></td><td>{o.returnReason || <span className="muted">—</span>}</td><td className="text-sm">{o.note || <span className="muted">—</span>}</td>
+              </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+  );
+}
+
+function Customers({ state, setState, toast }) {
+  const th = state.settings.riskThreshold;
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
+  const index = useMemo(() => buildIndex(state.orders, th), [state.orders, th]);
+  const noPhone = state.orders.filter((o) => !o.phone).length;
+
+  const list = useMemo(() => {
+    const qs = q.trim().toLowerCase();
+    const qd = toLatin(qs).replace(/\D/g, '');
+    return Object.keys(index).map((p) => ({ cust: state.customers[p] || { phone: p, name: '', tag: 'auto' }, ix: index[p] }))
+      .filter(({ cust }) => !qs || (cust.name || '').toLowerCase().includes(qs) || (cust.governorate || '').toLowerCase().includes(qs) || (qd.length >= 3 && cust.phone.includes(qd)))
+      .sort((a, b) => Number(b.ix.st.risk) - Number(a.ix.st.risk) || Math.max(...b.ix.orders.map((o) => o.createdAt)) - Math.max(...a.ix.orders.map((o) => o.createdAt)));
+  }, [index, state.customers, q]);
+
+  const setTag = (phone, tag) => setState((s) => ({ ...s, customers: { ...s.customers, [phone]: { ...s.customers[phone], tag } } }));
+  const lastNote = (ix) => { const o = [...ix.orders].sort((a, b) => b.createdAt - a.createdAt).find((x) => x.note); return o ? o.note : ''; };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <Field id="c-search" label="بحث بالاسم أو رقم الهاتف أو المحافظة" className="flex-1">
+          <input id="c-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
+        </Field>
+        <Field id="c-th" label="حد تنبيه نسبة المرتجع (%)">
+          <input id="c-th" type="number" min="1" max="100" className="input" style={{ width: 120 }} value={th}
+            onChange={(e) => { const v = Math.min(100, Math.max(1, Number(e.target.value) || DEFAULT_RISK)); setState((s) => ({ ...s, settings: { ...s.settings, riskThreshold: v } })); }} />
+        </Field>
+      </div>
+      <p className="muted text-xs m-0">يُنشأ ملف العميل تلقائياً من رقم الهاتف عند حفظ أي أوردر ويُدمج تحته كل أوردراته. يظهر تحذير المرتجعات العالية عند بلوغ الحد أو عند مرتجعين أو عدم رد مرتين فأكثر.</p>
+      {noPhone > 0 && <div className="alert-info text-sm">يوجد {noPhone} أوردر بدون رقم هاتف لا يظهر هنا. عدّل الأوردر وأضف بيانات العميل ليُربط بملفه.</div>}
+
+      {list.length === 0 ? (
+        <div className="card p-8 text-center muted">{Object.keys(index).length ? 'لا يوجد عميل مطابق للبحث.' : 'لا يوجد عملاء بعد. يُسجل العميل تلقائياً عند إضافة أول أوردر له.'}</div>
+      ) : (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+          {list.map(({ cust, ix }) => {
+            const st = ix.st; const sug = suggestTag(st); const eff = !cust.tag || cust.tag === 'auto' ? sug : cust.tag;
+            const note = lastNote(ix);
+            return (
+              <div key={cust.phone} className="card p-4 flex flex-col gap-3 min-w-0" style={st.risk ? { borderColor: 'var(--bad)' } : undefined}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-bold truncate">{cust.name || 'بدون اسم'}</h3>
+                    <div className="num muted text-sm">{cust.phone}</div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    {st.risk && <RiskBadge />}
+                    <span className={'pill ' + (eff === 'vip' ? 'pill-vip' : eff === 'strict' ? 'pill-noanswer' : 'pill-normal')}>{TAGS[eff]}</span>
+                  </div>
+                </div>
+                <div className="text-sm">
+                  <div>{[cust.governorate, cust.city].filter(Boolean).join(' - ') || '—'}</div>
+                  <div className="muted">{cust.address || '—'}</div>
+                  {note && <div className="muted text-xs mt-1">آخر ملاحظة: {note}</div>}
+                </div>
+                <div className="grid grid-cols-2 gap-y-1 text-sm">
+                  <span className="muted">إجمالي الأوردرات</span><span className="num">{st.total}</span>
+                  <span className="muted">قيمة المشتريات</span><Money v={st.spend} />
+                  <span className="muted">تسليم</span><span className="num k-good">{st.delivered} ({fmtPct(st.deliveredRate)})</span>
+                  <span className="muted">مرتجع</span><span className={'num ' + (st.returned ? 'k-bad' : '')}>{st.returned} ({fmtPct(st.returnRate)})</span>
+                  <span className="muted">عدم رد</span><span className={'num ' + (st.noanswer ? 'k-warn' : '')}>{st.noanswer} ({fmtPct(st.noanswerRate)})</span>
+                </div>
+                <div className="flex items-end gap-2 mt-auto flex-wrap">
+                  <Field id={'tag-' + cust.phone} label="الوسم" className="flex-1">
+                    <select id={'tag-' + cust.phone} className="input input-sm" value={cust.tag || 'auto'} onChange={(e) => setTag(cust.phone, e.target.value)}>
+                      <option value="auto">تلقائي (مقترح: {TAGS[sug]})</option>
+                      {Object.keys(TAGS).map((k) => <option key={k} value={k}>{TAGS[k]}</option>)}
+                    </select>
+                  </Field>
+                  <button className="btn btn-sm" onClick={() => setOpen(cust.phone)}>سجل الأوردرات</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {open && index[open] && <CustomerDetail cust={state.customers[open] || { phone: open }} ix={index[open]} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/* ---------- Backup ---------- */
+function Backup({ state, setState, toast, where }) {
+  const ask = useContext(ConfirmCtx);
+  const fileRef = useRef(null);
+  const exportJson = async () => {
+    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, orders: state.orders, customers: state.customers, ads: state.ads, settings: state.settings };
+    await saveFile('backup-' + dstr(Date.now()) + '.json', JSON.stringify(data, null, 2), toast);
+  };
+  const restore = (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const j = JSON.parse(rd.result);
+        if (!j || !Array.isArray(j.products) || !Array.isArray(j.orders)) return toast('الملف ليس نسخة احتياطية صالحة.');
+        const next = migrate({ ...j, demo: false });
+        ask(`سيتم استبدال كل البيانات الحالية بالنسخة (${next.products.length} منتج، ${next.orders.length} أوردر، ${Object.keys(next.customers).length} عميل). متابعة؟`,
+          () => { setState(() => next); toast('تمت استعادة النسخة الاحتياطية'); }, 'استعادة');
+      } catch (err) { toast('تعذر قراءة الملف. تأكد أنه JSON صحيح.'); }
+    };
+    rd.readAsText(f); e.target.value = '';
+  };
+  const clearAll = () => ask('سيتم مسح كل المنتجات والأوردرات والعملاء والإعلانات نهائياً. نزّل نسخة احتياطية قبل المتابعة. هل تريد المسح؟',
+    () => { setState(() => migrate({})); toast('تم مسح كل البيانات'); }, 'مسح كل البيانات');
+  return (
+    <div className="flex flex-col gap-4 max-w-3xl">
+      <section className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold">نسخة احتياطية كاملة</h3>
+        <p className="muted text-sm m-0">تشمل المنتجات وبنود تكاليفها، والأوردرات، والعملاء، ومصاريف الإعلانات، والإعدادات.</p>
+        <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-primary" onClick={exportJson}>⬇ تصدير نسخة احتياطية كاملة (JSON)</button>
+          <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استعادة نسخة احتياطية (JSON)</button>
+          <input ref={fileRef} id="restore-file" type="file" accept=".json,application/json" className="hidden" onChange={restore} />
+        </div>
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold">البيانات</h3>
+        <p className="muted text-sm m-0">البيانات محفوظة في قاعدة بيانات Supabase الخاصة بك، وتظهر على أي جهاز بعد تسجيل الدخول. نزّل نسخة JSON بين فترة وأخرى كاحتياط إضافي.</p>
+        <div><button className="btn btn-danger" onClick={clearAll}>مسح كل البيانات</button></div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- App ---------- */
+const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['products', 'المنتجات والتكاليف', '▤'], ['orders', 'الأوردرات', '☰'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ الاحتياطي', '⇩']];
+
+function App({ userId, email, onLogout }) {
+  const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
+  const where = 'cloud';
+  RETURN_PENALTY = state.settings.returnFee;
+  const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'dash'; });
+  const [per, setPer] = useState({ key: 'all', from: '', to: '' });
+  const [msg, setMsg] = useState('');
+  const [cf, setCf] = useState(null);
+  const t = useRef(null);
+  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
+  const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
+  useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
+  useEffect(() => {
+    const h = () => { const x = location.hash.slice(1); if (NAV.some((n) => n[0] === x)) setTab(x); };
+    window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h);
+  }, []);
+  const clearDemo = () => ask('مسح بيانات المثال (المنتجات والأوردرات والإعلانات التجريبية)؟', () => { setState(() => migrate({})); toast('تم مسح بيانات المثال'); }, 'مسح بيانات المثال');
+  const title = NAV.find((n) => n[0] === tab)[1];
+
+  if (phase !== 'ready') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="card p-6 text-center max-w-md">
+          {phase === 'loading' ? <p className="m-0">جاري تحميل بياناتك…</p> : (
+            <>
+              <p className="k-bad font-bold mt-0">تعذر تحميل البيانات من Supabase</p>
+              <p className="muted text-sm num" dir="ltr">{syncErr}</p>
+              <p className="muted text-sm">تأكد أنك شغّلت ملف schema.sql وأن الرابط والمفتاح في أعلى الملف صحيحان.</p>
+              <div className="flex gap-2 justify-center"><button className="btn btn-primary" onClick={() => location.reload()}>إعادة المحاولة</button><button className="btn" onClick={onLogout}>تسجيل الخروج</button></div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+  const syncLabel = sync === 'saved' ? ['تم الحفظ', 'k-good'] : sync === 'saving' ? ['جاري الحفظ…', 'muted'] : ['فشل الحفظ، تتم إعادة المحاولة', 'k-bad'];
+
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
+        <aside className="md:w-56 md:shrink-0 md:sticky md:top-4 md:self-start mb-4 md:mb-0">
+          <div className="flex items-center gap-2 px-2 mb-3">
+            <span className="display font-extrabold text-lg">أرباح المتجر</span>
+          </div>
+          <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
+            {NAV.map(([k, l, ic]) => (
+              <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}>
+                <span aria-hidden="true">{ic}</span>{l}
+              </button>
+            ))}
+          </nav>
+          <div className="px-2 mt-3 text-xs flex flex-col gap-1">
+            <div className={syncLabel[1] + ' font-semibold'} role="status">{syncLabel[0]}</div>
+            {sync === 'error' && <div className="muted num" dir="ltr" style={{ wordBreak: 'break-word' }}>{syncErr}</div>}
+            <div className="muted num truncate" dir="ltr" title={email}>{email}</div>
+            <div className="flex gap-1 flex-wrap mt-1">
+              <button className="btn btn-sm" onClick={() => toast(refresh() ? 'تم تحديث البيانات' : 'انتظر انتهاء الحفظ أولاً')}>تحديث</button>
+              <button className="btn btn-sm" onClick={onLogout}>خروج</button>
+            </div>
+          </div>
+        </aside>
+        <main className="flex-1 min-w-0">
+          <h1 className="text-2xl font-extrabold mb-4">{title}</h1>
+          {state.demo && (
+            <div className="card p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-sm" style={{ borderColor: 'var(--accent)' }}>
+              <span>هذه بيانات مثال لتجربة الأداة. امسحها لتبدأ ببياناتك.</span>
+              <button className="btn btn-sm" onClick={clearDemo}>مسح بيانات المثال</button>
+            </div>
+          )}
+          {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
+          {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
+          {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
+          {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
+          {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} />}
+        </main>
+        {msg && <div className="toast" role="status">{msg}</div>}
+        {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
+      </div>
+    </ConfirmCtx.Provider>
+  );
+}
+
+function Login() {
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: pw });
+    setBusy(false);
+    if (error) setErr(/invalid/i.test(error.message) ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'تعذر تسجيل الدخول: ' + error.message);
+  };
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 380 }}>
+        <div>
+          <h1 className="text-2xl font-extrabold m-0">أرباح المتجر</h1>
+          <p className="muted text-sm mt-1 mb-0">سجّل الدخول للوصول إلى بياناتك.</p>
+        </div>
+        <Field id="login-email" label="البريد الإلكتروني"><input id="login-email" type="email" autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field id="login-pw" label="كلمة المرور"><input id="login-pw" type="password" autoComplete="current-password" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
+        {err && <div className="k-bad text-sm" role="alert">{err}</div>}
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'جاري الدخول…' : 'تسجيل الدخول'}</button>
+      </form>
+    </div>
+  );
+}
+
+function SetupNeeded() {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="card p-6 max-w-lg">
+        <h1 className="text-xl font-extrabold mt-0">الإعداد غير مكتمل</h1>
+        <p className="muted">افتح ملف index.html وفي أعلى الكود الخاص بالتطبيق استبدل <span className="num">SUPABASE_URL</span> و<span className="num">SUPABASE_ANON_KEY</span> بقيم مشروعك، ثم أعد رفع الملف.</p>
+      </div>
+    </div>
+  );
+}
+
+function Root() {
+  const [session, setSession] = useState(undefined);
+  useEffect(() => {
+    if (!sb) return;
+    sb.auth.getSession().then(({ data }) => setSession(data.session || null)).catch(() => setSession(null));
+    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s || null));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+  if (!sb) return <SetupNeeded />;
+  if (session === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
+  if (!session) return <Login />;
+  return <App key={session.user.id} userId={session.user.id} email={session.user.email} onLogout={() => sb.auth.signOut()} />;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+</script>
+</body>
+</html>
