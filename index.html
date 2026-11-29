@@ -101,6 +101,8 @@ const { useState, useEffect, useMemo, useRef, useCallback, useContext } = React;
 /* ---------- constants ---------- */
 const DEFAULT_RETURN_FEE = 100;
 let RETURN_PENALTY = DEFAULT_RETURN_FEE; // يُحدَّث من الإعدادات عند كل عرض للتطبيق
+let BATCHES = {}; // دفعات المخزون بالمعرّف، تُحدَّث عند كل عرض للتطبيق
+const DEFAULT_LOW_STOCK = 3;
 const FREE_SHIPPING_THRESHOLD = 2000;
 const HOLD_DAYS = 14;
 const DAY = 86400000;
@@ -200,7 +202,20 @@ function calcOrder(o, now = Date.now()) {
       else if (it.cat === 'fund') fund += amt;
       else if (it.cat === 'cond') cond += amt;
     });
-    return { sku: l.sku, name: l.name, qty: l.qty, rev: l.price * l.qty, factory: l.baseCost * l.qty, basic, pending, fund, cond };
+    let baseCost = l.baseCost;
+    const bt = l.batchId ? BATCHES[l.batchId] : null;
+    if (bt) {
+      const bp = (bt.products || []).find((x) => x.sku === l.sku);
+      if (bp && bp.baseCost !== '' && bp.baseCost != null && !isNaN(Number(bp.baseCost))) baseCost = Number(bp.baseCost);
+      batchPerPiece(bt).forEach((it) => {
+        const amt = it.value * l.qty;
+        if (it.cat === 'basic') basic += amt;
+        else if (it.cat === 'pending') pending += amt;
+        else if (it.cat === 'fund') fund += amt;
+        else if (it.cat === 'cond') cond += amt;
+      });
+    }
+    return { sku: l.sku, name: l.name, batchId: l.batchId || '', qty: l.qty, rev: l.price * l.qty, factory: baseCost * l.qty, basic, pending, fund, cond };
   });
   const sum = (k) => parts.reduce((s, p) => s + p[k], 0);
   const factory = sum('factory'), basic = sum('basic'), pending = sum('pending'), fund = sum('fund'), cond = sum('cond');
@@ -208,7 +223,7 @@ function calcOrder(o, now = Date.now()) {
   const condApplied = condOn ? cond : 0;
   const ship = Number(o.shipDiff) || 0;
   const base = { total, factory, basic, pending, fund, cond, condApplied, condReleased: cond - condApplied, ship };
-  const zeroLines = parts.map((p) => ({ sku: p.sku, name: p.name, qty: p.qty, rev: 0, immediate: 0, pendingOut: 0 }));
+  const zeroLines = parts.map((p) => ({ sku: p.sku, name: p.name, batchId: p.batchId, qty: p.qty, rev: 0, immediate: 0, pendingOut: 0 }));
 
   if (o.status === 'returned') {
     return { ...base, revenue: 0, immediate: -ship, pendingOut: 0, fundDelta: -RETURN_PENALTY, perLine: zeroLines };
@@ -217,7 +232,7 @@ function calcOrder(o, now = Date.now()) {
   const perLine = parts.map((p) => {
     const share = total > 0 ? p.rev / total : 1 / parts.length;
     const imm = p.rev - p.factory - p.basic - p.fund - (condOn ? p.cond : 0) - p.pending + (released ? p.pending : 0) - ship * share;
-    return { sku: p.sku, name: p.name, qty: p.qty, rev: p.rev, immediate: imm, pendingOut: released ? 0 : p.pending };
+    return { sku: p.sku, name: p.name, batchId: p.batchId, qty: p.qty, rev: p.rev, immediate: imm, pendingOut: released ? 0 : p.pending };
   });
   const immediate = perLine.reduce((s, l) => s + l.immediate, 0);
   const pendingOut = perLine.reduce((s, l) => s + l.pendingOut, 0);
@@ -236,10 +251,58 @@ function applyStatus(o, status, reason = '') {
   return { ...o, status, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason };
 }
 
-const snapshotLine = (p, qty) => ({
-  sku: p.sku, name: p.name, qty: Number(qty) || 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0,
+const snapshotLine = (p, qty, opt = {}) => ({
+  sku: p.sku, name: p.name, color: opt.color || '', size: opt.size || '', batchId: opt.batchId || '', batchName: opt.batchName || '',
+  qty: Number(qty) || 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0,
   items: p.items.map((i) => ({ ...i })),
 });
+
+/* ---------- inventory helpers ---------- */
+const vKey = (sku, color, size) => sku + '|' + (color || '') + '|' + (size || '');
+const variantLabel = (c, s) => [c, s].filter(Boolean).join(' - ') || 'بدون تحديد';
+function variantsOf(p) {
+  const cs = p.colors && p.colors.length ? p.colors : [''];
+  const ss = p.sizes && p.sizes.length ? p.sizes : [''];
+  const out = [];
+  cs.forEach((c) => ss.forEach((z) => out.push({ color: c, size: z })));
+  return out;
+}
+const batchTotalQty = (b) => (b.stock || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+/* تكلفة المخزون على القطعة الواحدة: البند "لكل قطعة" كما هو، والبند "إجمالي" يتوزع على كل قطع الدفعة */
+function batchPerPiece(b) {
+  const tq = Math.max(1, batchTotalQty(b));
+  return (b.items || []).map((it) => ({ name: it.name, cat: it.cat, value: it.mode === 'batch' ? (Number(it.value) || 0) / tq : (Number(it.value) || 0) }));
+}
+/* القطع المسحوبة من كل دفعة: المرتجع يرجع للمخزون ولا يُحسب */
+function usedMap(orders, excludeId) {
+  const m = new Map();
+  orders.forEach((o) => {
+    if (o.id === excludeId || o.status === 'returned') return;
+    o.lines.forEach((l) => { if (!l.batchId) return; const k = l.batchId + '|' + vKey(l.sku, l.color, l.size); m.set(k, (m.get(k) || 0) + (Number(l.qty) || 0)); });
+  });
+  return m;
+}
+const remaining = (b, row, used) => (Number(row.qty) || 0) - (used.get(b.id + '|' + vKey(row.sku, row.color, row.size)) || 0);
+function pickBatch(batches, used, sku, color, size, need) {
+  const list = [...batches].sort((a, b) => (a.date || 0) - (b.date || 0));
+  let fallback = null;
+  for (const b of list) {
+    const row = (b.stock || []).find((r) => r.sku === sku && (r.color || '') === (color || '') && (r.size || '') === (size || ''));
+    if (!row) continue;
+    const rem = remaining(b, row, used);
+    if (rem >= (need || 1)) return b;
+    if (!fallback && rem > 0) fallback = b;
+  }
+  return fallback;
+}
+function blankRow(state) {
+  const p = state.products[0];
+  const color = p && p.colors && p.colors.length === 1 ? p.colors[0] : '';
+  const size = p && p.sizes && p.sizes.length === 1 ? p.sizes[0] : '';
+  const ready = p && (!(p.colors && p.colors.length) || color) && (!(p.sizes && p.sizes.length) || size);
+  const b = ready ? pickBatch(state.batches, usedMap(state.orders, null), p.sku, color, size, 1) : null;
+  return { id: uid(), sku: p ? p.sku : '', color, size, batchId: b ? b.id : '', manualBatch: false, qty: 1, snap: null };
+}
 
 /* ---------- customers ---------- */
 function custStats(orders, th) {
@@ -286,7 +349,14 @@ function migrate(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const th = s.settings && typeof s.settings.riskThreshold === 'number' ? s.settings.riskThreshold : DEFAULT_RISK;
   const fee = s.settings && typeof s.settings.returnFee === 'number' && s.settings.returnFee >= 0 ? s.settings.returnFee : DEFAULT_RETURN_FEE;
-  const products = (Array.isArray(s.products) ? s.products : []).map((p) => ({ ...p, items: (p.items || []).map((i) => ({ ...i, id: i.id || uid() })) }));
+  const ls = s.settings && typeof s.settings.lowStock === 'number' && s.settings.lowStock >= 0 ? s.settings.lowStock : DEFAULT_LOW_STOCK;
+  const products = (Array.isArray(s.products) ? s.products : []).map((p) => ({ ...p, colors: Array.isArray(p.colors) ? p.colors : [], sizes: Array.isArray(p.sizes) ? p.sizes : [], items: (p.items || []).map((i) => ({ ...i, id: i.id || uid() })) }));
+  const batches = (Array.isArray(s.batches) ? s.batches : []).map((b) => ({
+    id: b.id || uid(), name: b.name || '', date: b.date || Date.now(), note: b.note || '',
+    products: Array.isArray(b.products) ? b.products : [],
+    stock: (Array.isArray(b.stock) ? b.stock : []).map((r) => ({ sku: r.sku, color: r.color || '', size: r.size || '', qty: Number(r.qty) || 0 })),
+    items: (Array.isArray(b.items) ? b.items : []).map((i) => ({ ...i, id: i.id || uid(), value: Number(i.value) || 0, mode: i.mode === 'batch' ? 'batch' : 'unit' })),
+  }));
   const orders = (Array.isArray(s.orders) ? s.orders : []).map((o) => ({
     id: o.id || uid(), no: String(o.no == null ? '' : o.no), createdAt: o.createdAt || Date.now(),
     name: o.name != null ? o.name : (o.customer || ''), phone: normPhone(o.phone || ''),
@@ -296,7 +366,7 @@ function migrate(raw) {
   }));
   const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '' }));
   const customers = s.customers && typeof s.customers === 'object' && !Array.isArray(s.customers) ? s.customers : {};
-  return reconcile({ v: 2, demo: !!s.demo, products, orders, ads, customers, settings: { riskThreshold: th, returnFee: fee } });
+  return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls } });
 }
 
 /* ---------- demo data (clearly marked, removable) ---------- */
@@ -335,6 +405,7 @@ const sb = configured && window.supabase ? window.supabase.createClient(SUPABASE
 function toRecords(s) {
   const m = new Map();
   s.products.forEach((p) => m.set('product:' + p.id, { kind: 'product', id: p.id, data: p }));
+  s.batches.forEach((b) => m.set('batch:' + b.id, { kind: 'batch', id: b.id, data: b }));
   s.orders.forEach((o) => m.set('order:' + o.id, { kind: 'order', id: o.id, data: o }));
   s.ads.forEach((a) => m.set('ad:' + a.id, { kind: 'ad', id: a.id, data: a }));
   Object.keys(s.customers).forEach((ph) => m.set('customer:' + ph, { kind: 'customer', id: ph, data: s.customers[ph] }));
@@ -342,9 +413,10 @@ function toRecords(s) {
   return m;
 }
 function fromRows(rows) {
-  const s = { products: [], orders: [], ads: [], customers: {}, settings: {} };
+  const s = { products: [], batches: [], orders: [], ads: [], customers: {}, settings: {} };
   rows.forEach((r) => {
     if (r.kind === 'product') s.products.push(r.data);
+    else if (r.kind === 'batch') s.batches.push(r.data);
     else if (r.kind === 'order') s.orders.push(r.data);
     else if (r.kind === 'ad') s.ads.push(r.data);
     else if (r.kind === 'customer') s.customers[r.id] = r.data;
@@ -584,7 +656,7 @@ function Dashboard({ state, setState, toast, per, setPer }) {
       });
     });
     return { sales, net, pending, fund, ship, cnt, count: list.length, perf: Object.values(perf).sort((a, b) => b.net - a.net) };
-  }, [list, state.settings.returnFee]);
+  }, [list, state.settings.returnFee, state.batches]);
 
   const rate =pct(agg.cnt.returned, agg.count);
   const finalNet = agg.net - adsTotal;
@@ -709,10 +781,40 @@ function Dashboard({ state, setState, toast, per, setPer }) {
 }
 
 /* ---------- Products ---------- */
-const blankProduct = () => ({ id: uid(), name: '', sku: '', price: '', baseCost: '', items: [] });
+const blankProduct = () => ({ id: uid(), name: '', sku: '', price: '', baseCost: '', colors: [], sizes: [], items: [] });
+
+function TagInput({ id, label, values, onChange, placeholder }) {
+  const [txt, setTxt] = useState('');
+  const add = () => {
+    const parts = txt.split(/[,،\n]+/).map((x) => x.trim()).filter(Boolean);
+    if (!parts.length) return;
+    const next = [...values];
+    parts.forEach((x) => { if (!next.includes(x)) next.push(x); });
+    onChange(next); setTxt('');
+  };
+  return (
+    <div>
+      <label className="lbl" htmlFor={id}>{label}</label>
+      <div className="flex gap-2">
+        <input id={id} className="input" value={txt} placeholder={placeholder} onChange={(e) => setTxt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add} />
+        <button type="button" className="btn btn-sm" onClick={add}>إضافة</button>
+      </div>
+      {values.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-2">
+          {values.map((v) => (
+            <span key={v} className="pill pill-normal">{v}
+              <button type="button" aria-label={'حذف ' + v} className="ms-1" style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }} onClick={() => onChange(values.filter((x) => x !== v))}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function ProductForm({ initial, onSave, onClose, skus }) {
-  const [p, setP] = useState(() => ({ ...initial, items: initial.items.map((i) => ({ ...i })) }));
+  const [p, setP] = useState(() => ({ ...initial, colors: [...(initial.colors || [])], sizes: [...(initial.sizes || [])], items: initial.items.map((i) => ({ ...i })) }));
   const [err, setErr] = useState('');
   const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
   const setItem = (id, k, v) => setP((x) => ({ ...x, items: x.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
@@ -741,6 +843,11 @@ function ProductForm({ initial, onSave, onClose, skus }) {
         <Field id="p-sku" label="كود المنتج (SKU)"><input id="p-sku" className="input num" dir="ltr" value={p.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
         <Field id="p-price" label="سعر البيع (ج)"><input id="p-price" type="number" min="0" className="input" value={p.price} onChange={(e) => set('price', e.target.value)} /></Field>
         <Field id="p-cost" label="التكلفة الأساسية للقطعة (ج)"><input id="p-cost" type="number" min="0" className="input" value={p.baseCost} onChange={(e) => set('baseCost', e.target.value)} /></Field>
+      </div>
+
+      <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <TagInput id="p-colors" label="الألوان المتاحة (لون أو أكثر مفصولة بفاصلة)" values={p.colors} onChange={(v) => set('colors', v)} placeholder="مثال: أسود، أبيض، رمادي" />
+        <TagInput id="p-sizes" label="المقاسات المتاحة" values={p.sizes} onChange={(v) => set('sizes', v)} placeholder="مثال: S, M, L, XL" />
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
@@ -827,6 +934,8 @@ function Products({ state, setState, toast }) {
                 </div>
                 <div className="text-sm grid grid-cols-2 gap-y-1">
                   <span className="muted">تكلفة المصنع</span><Money v={p.baseCost} />
+                  <span className="muted">الألوان</span><span>{(p.colors || []).join('، ') || '—'}</span>
+                  <span className="muted">المقاسات</span><span>{(p.sizes || []).join('، ') || '—'}</span>
                   <span className="muted">بنود إضافية</span><span className="num">{p.items.length}</span>
                   <span className="muted">ربح فوري / قطعة</span><Money v={c.immediate} cls="k-good" />
                   <span className="muted">معلق / قطعة</span><Money v={c.pendingOut} cls="k-pending" />
@@ -842,6 +951,264 @@ function Products({ state, setState, toast }) {
       )}
       {edit && <ProductForm initial={edit} onClose={() => setEdit(null)} onSave={save}
         skus={state.products.filter((x) => x.id !== edit.id).map((x) => x.sku.toLowerCase())} />}
+    </div>
+  );
+}
+
+/* ---------- Inventory ---------- */
+const blankBatch = () => ({ id: uid(), name: '', date: Date.now(), note: '', products: [], stock: [], items: [] });
+const BATCH_MODES = { unit: 'لكل قطعة', batch: 'إجمالي يتوزع على كل قطع الدفعة' };
+
+function BatchForm({ state, initial, onSave, onClose }) {
+  const [b, setB] = useState(() => ({
+    ...initial, date: dstr(initial.date),
+    products: initial.products.map((x) => ({ ...x })), stock: initial.stock.map((x) => ({ ...x })), items: initial.items.map((x) => ({ ...x })),
+  }));
+  const [add, setAdd] = useState('');
+  const [err, setErr] = useState('');
+  const set = (k, v) => setB((x) => ({ ...x, [k]: v }));
+  const addable = state.products.filter((p) => !b.products.some((x) => x.sku === p.sku));
+  const addProduct = () => {
+    const sku = add || (addable[0] ? addable[0].sku : '');
+    const p = state.products.find((x) => x.sku === sku);
+    if (!p) return;
+    setB((x) => ({ ...x, products: [...x.products, { sku: p.sku, name: p.name, baseCost: p.baseCost }] }));
+    setAdd('');
+  };
+  const removeProduct = (sku) => setB((x) => ({ ...x, products: x.products.filter((p) => p.sku !== sku), stock: x.stock.filter((r) => r.sku !== sku) }));
+  const setBase = (sku, v) => setB((x) => ({ ...x, products: x.products.map((p) => (p.sku === sku ? { ...p, baseCost: v } : p)) }));
+  const findRow = (x, sku, c, z) => x.stock.findIndex((r) => r.sku === sku && (r.color || '') === c && (r.size || '') === z);
+  const qtyOf = (sku, c, z) => { const i = findRow(b, sku, c, z); return i >= 0 ? b.stock[i].qty : ''; };
+  const setQty = (sku, c, z, v) => setB((x) => {
+    const i = findRow(x, sku, c, z);
+    const row = { sku, color: c, size: z, qty: v };
+    return { ...x, stock: i >= 0 ? x.stock.map((r, j) => (j === i ? row : r)) : [...x.stock, row] };
+  });
+  const addItem = (name) => setB((x) => ({ ...x, items: [...x.items, { id: uid(), name: name || '', value: '', mode: name ? 'batch' : 'unit', cat: 'basic' }] }));
+  const setItem = (id, k, v) => setB((x) => ({ ...x, items: x.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
+  const delItem = (id) => setB((x) => ({ ...x, items: x.items.filter((i) => i.id !== id) }));
+
+  const tq = b.stock.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+  const per = batchPerPiece({ stock: b.stock.map((r) => ({ ...r, qty: Number(r.qty) || 0 })), items: b.items.map((i) => ({ ...i, value: Number(i.value) || 0 })) });
+  const perTotal = per.reduce((s, i) => s + i.value, 0);
+
+  const save = () => {
+    if (!b.name.trim()) return setErr('اكتب اسم المخزون (مثال: شحنة نوفمبر).');
+    if (!b.products.length) return setErr('أضف منتجاً واحداً على الأقل.');
+    if (tq <= 0) return setErr('اكتب كمية قطعة واحدة على الأقل.');
+    const date = initial && b.date === dstr(initial.date) ? initial.date : mkCreatedAt(b.date);
+    onSave({
+      ...b, date, name: b.name.trim(), note: (b.note || '').trim(),
+      products: b.products.map((p) => ({ ...p, baseCost: p.baseCost === '' || p.baseCost == null ? '' : Number(p.baseCost) })),
+      stock: b.stock.map((r) => ({ ...r, color: r.color || '', size: r.size || '', qty: Number(r.qty) || 0 })).filter((r) => r.qty > 0),
+      items: b.items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), value: Number(i.value) || 0 })),
+    });
+  };
+
+  return (
+    <Modal title={initial.name ? 'تعديل المخزون' : 'مخزون جديد'} onClose={onClose}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+        <Field id="b-name" label="اسم المخزون"><input id="b-name" className="input" placeholder="مثال: شحنة نوفمبر" value={b.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field id="b-date" label="تاريخ الشراء"><input id="b-date" type="date" className="input" value={b.date} onChange={(e) => set('date', e.target.value)} /></Field>
+        <Field id="b-note" label="ملاحظة (اختياري)"><input id="b-note" className="input" value={b.note} onChange={(e) => set('note', e.target.value)} /></Field>
+      </div>
+
+      <div className="flex items-end justify-between gap-2 flex-wrap mt-5 mb-2">
+        <h3 className="font-bold">المنتجات والكميات</h3>
+        <div className="flex gap-2 items-end flex-wrap">
+          <Field id="b-add" label="إضافة منتج موجود">
+            <select id="b-add" className="input input-sm" value={add || (addable[0] ? addable[0].sku : '')} onChange={(e) => setAdd(e.target.value)} disabled={!addable.length}>
+              {addable.length === 0 && <option value="">كل المنتجات مضافة</option>}
+              {addable.map((p) => <option key={p.id} value={p.sku}>{p.name} — {p.sku}</option>)}
+            </select>
+          </Field>
+          <button className="btn btn-sm btn-primary" onClick={addProduct} disabled={!addable.length}>+ إضافة</button>
+        </div>
+      </div>
+      {state.products.length === 0 && <p className="k-bad text-sm">أضف منتجات من قسم المنتجات أولاً.</p>}
+      {b.products.length === 0 ? <p className="muted text-sm card p-4">اختر منتجاً من القائمة واضغط إضافة، ثم اكتب كمية كل لون ومقاس.</p> : (
+        <div className="flex flex-col gap-3">
+          {b.products.map((bp) => {
+            const prod = state.products.find((x) => x.sku === bp.sku);
+            const vs = prod ? variantsOf(prod) : [];
+            const orphans = b.stock.filter((r) => r.sku === bp.sku && !vs.some((v) => v.color === (r.color || '') && v.size === (r.size || '')));
+            const all = [...vs, ...orphans.map((r) => ({ color: r.color || '', size: r.size || '' }))];
+            const sub = b.stock.filter((r) => r.sku === bp.sku).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+            return (
+              <div key={bp.sku} className="card p-3" style={{ background: 'var(--bg)' }}>
+                <div className="flex items-end justify-between gap-2 flex-wrap">
+                  <div><div className="font-bold">{bp.name}</div><div className="num muted text-xs">{bp.sku} • الإجمالي: {sub} قطعة</div></div>
+                  <div className="flex items-end gap-2">
+                    <Field id={'b-base-' + bp.sku} label="سعر القطعة في هذه الدفعة (ج)">
+                      <input id={'b-base-' + bp.sku} type="number" min="0" className="input input-sm" style={{ width: 150 }} value={bp.baseCost} onChange={(e) => setBase(bp.sku, e.target.value)} />
+                    </Field>
+                    <button className="btn btn-sm btn-danger" onClick={() => removeProduct(bp.sku)}>إزالة</button>
+                  </div>
+                </div>
+                <div className="grid gap-2 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))' }}>
+                  {all.map((v) => (
+                    <Field key={v.color + '|' + v.size} id={'b-q-' + bp.sku + '-' + v.color + '-' + v.size} label={variantLabel(v.color, v.size)}>
+                      <input id={'b-q-' + bp.sku + '-' + v.color + '-' + v.size} type="number" min="0" className="input input-sm" placeholder="0" value={qtyOf(bp.sku, v.color, v.size)} onChange={(e) => setQty(bp.sku, v.color, v.size, e.target.value)} />
+                    </Field>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 flex-wrap mt-5 mb-2">
+        <h3 className="font-bold">تكاليف هذا المخزون</h3>
+        <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-sm" onClick={() => addItem('شحن')}>+ شحن</button>
+          <button className="btn btn-sm" onClick={() => addItem('منتج تالف / مرتجع')}>+ منتج تالف / مرتجع</button>
+          <button className="btn btn-sm btn-primary" onClick={() => addItem('')}>+ بند جديد</button>
+        </div>
+      </div>
+      {b.items.length === 0 ? <p className="muted text-sm card p-4">لا توجد تكاليف. أضف مثلاً الشحن الذي دفعته على الدفعة كلها وسيتوزع على القطع.</p> : (
+        <div className="flex flex-col gap-2">
+          {b.items.map((i) => (
+            <div key={i.id} className="card p-3 grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', background: 'var(--bg)' }}>
+              <Field id={'bi-n-' + i.id} label="اسم البند"><input id={'bi-n-' + i.id} className="input" value={i.name} onChange={(e) => setItem(i.id, 'name', e.target.value)} /></Field>
+              <Field id={'bi-v-' + i.id} label="القيمة (ج)"><input id={'bi-v-' + i.id} type="number" min="0" className="input" value={i.value} onChange={(e) => setItem(i.id, 'value', e.target.value)} /></Field>
+              <Field id={'bi-m-' + i.id} label="طريقة الحساب">
+                <select id={'bi-m-' + i.id} className="input" value={i.mode} onChange={(e) => setItem(i.id, 'mode', e.target.value)}>
+                  {Object.entries(BATCH_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </Field>
+              <Field id={'bi-c-' + i.id} label="التصنيف المالي">
+                <select id={'bi-c-' + i.id} className="input" value={i.cat} onChange={(e) => setItem(i.id, 'cat', e.target.value)}>
+                  {Object.entries(CATS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+              </Field>
+              <button className="btn btn-sm btn-danger" onClick={() => delItem(i.id)}>حذف البند</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="card p-3 mt-4 text-sm" style={{ background: 'var(--bg)' }}>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          <span>إجمالي القطع: <span className="num font-semibold">{tq}</span></span>
+          <span>تكلفة المخزون على كل قطعة: <Money v={perTotal} cls="k-warn font-semibold" /></span>
+        </div>
+        <div className="muted text-xs mt-1">البند "إجمالي" يُقسَّم على {tq || 'عدد'} قطعة، ويُخصم من كل أوردر يسحب من هذا المخزون مع تكاليف المنتج نفسها.</div>
+      </div>
+      {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
+      <div className="flex gap-2 mt-4 justify-end">
+        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn btn-primary" onClick={save}>حفظ المخزون</button>
+      </div>
+    </Modal>
+  );
+}
+
+function Inventory({ state, setState, toast }) {
+  const ask = useContext(ConfirmCtx);
+  const [edit, setEdit] = useState(null);
+  const low = state.settings.lowStock;
+  const used = useMemo(() => usedMap(state.orders, null), [state.orders]);
+  const perf = useMemo(() => {
+    const m = {};
+    state.orders.forEach((o) => {
+      if (o.status !== 'delivered') return;
+      calcOrder(o).perLine.forEach((l) => { if (!l.batchId) return; const r = m[l.batchId] || (m[l.batchId] = { sales: 0, net: 0 }); r.sales += l.rev; r.net += l.immediate; });
+    });
+    return m;
+  }, [state.orders, state.batches, state.settings.returnFee]);
+  const list = useMemo(() => [...state.batches].sort((a, b) => b.date - a.date), [state.batches]);
+  const totals = list.reduce((t, b) => {
+    const q = batchTotalQty(b);
+    const sold = b.stock.reduce((s, r) => s + (used.get(b.id + '|' + vKey(r.sku, r.color, r.size)) || 0), 0);
+    return { bought: t.bought + q, rem: t.rem + (q - sold) };
+  }, { bought: 0, rem: 0 });
+
+  const save = (nb) => {
+    setState((s) => { const exists = s.batches.some((x) => x.id === nb.id); return { ...s, batches: exists ? s.batches.map((x) => (x.id === nb.id ? nb : x)) : [...s.batches, nb] }; });
+    setEdit(null); toast('تم حفظ المخزون');
+  };
+  const del = (b) => {
+    const linked = state.orders.filter((o) => o.lines.some((l) => l.batchId === b.id)).length;
+    ask(`حذف المخزون "${b.name}"؟` + (linked ? ` يوجد ${linked} أوردر مرتبط به وسيُحسب بتكلفة المنتج العادية بدون تكاليف هذا المخزون.` : ''),
+      () => { setState((s) => ({ ...s, batches: s.batches.filter((x) => x.id !== b.id) })); toast('تم حذف المخزون'); });
+  };
+  const copy = (b) => setEdit({ ...b, id: uid(), name: b.name + ' (نسخة)', date: Date.now(), products: b.products.map((x) => ({ ...x })), stock: b.stock.map((x) => ({ ...x })), items: b.items.map((x) => ({ ...x, id: uid() })) });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div className="grid gap-3 flex-1" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 220px))' }}>
+          <div className="card p-3"><div className="text-xs muted">إجمالي القطع المشتراة</div><div className="display text-xl font-extrabold num">{totals.bought}</div></div>
+          <div className="card p-3"><div className="text-xs muted">المتبقي في المخزون</div><div className="display text-xl font-extrabold num k-good">{totals.rem}</div></div>
+        </div>
+        <div className="flex items-end gap-2 flex-wrap">
+          <Field id="low-stock" label="تنبيه عند بقاء (قطعة) أو أقل">
+            <input id="low-stock" type="number" min="0" className="input" style={{ width: 120 }} value={low}
+              onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0); setState((s) => ({ ...s, settings: { ...s.settings, lowStock: v } })); }} />
+          </Field>
+          <button className="btn btn-primary" onClick={() => setEdit(blankBatch())}>+ مخزون جديد</button>
+        </div>
+      </div>
+      <p className="muted text-xs m-0">كل مخزون هو دفعة شراء بتكاليفها الخاصة (شحن، تالف…). الأوردر يسحب من أقدم دفعة بها كمية، ويُخصم عليه سعر القطعة وتكاليف الدفعة مع تكاليف المنتج. المرتجع يرجع للمخزون.</p>
+
+      {list.length === 0 ? (
+        <div className="card p-8 text-center"><p className="muted mb-3">لا يوجد مخزون بعد.</p><button className="btn btn-primary" onClick={() => setEdit(blankBatch())}>أضف أول مخزون</button></div>
+      ) : (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>
+          {list.map((b) => {
+            const q = batchTotalQty(b);
+            const rows = b.stock.map((r) => { const sold = used.get(b.id + '|' + vKey(r.sku, r.color, r.size)) || 0; return { ...r, sold, rem: r.qty - sold }; });
+            const sold = rows.reduce((s, r) => s + r.sold, 0);
+            const per = batchPerPiece(b);
+            const perTotal = per.reduce((s, i) => s + i.value, 0);
+            const pf = perf[b.id] || { sales: 0, net: 0 };
+            const pname = (sku) => { const p = b.products.find((x) => x.sku === sku); return p ? p.name : sku; };
+            return (
+              <div key={b.id} className="card p-4 flex flex-col gap-3 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><h3 className="font-bold truncate">{b.name}</h3><div className="num muted text-xs">{fmtDate(b.date)}{b.note ? ' • ' + b.note : ''}</div></div>
+                  <div className="text-sm text-left"><span className="num k-good font-bold">{q - sold}</span><span className="muted"> / </span><span className="num">{q}</span><div className="muted text-xs">متبقي / مشتراة</div></div>
+                </div>
+                <div className="flex h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg)', direction: 'ltr' }}>
+                  <div style={{ width: (q ? (sold / q) * 100 : 0) + '%', background: 'var(--accent)' }} />
+                </div>
+                {(b.items || []).length > 0 && (
+                  <ul className="text-sm m-0 p-0 flex flex-col gap-1" style={{ listStyle: 'none' }}>
+                    {b.items.map((it, i) => (
+                      <li key={it.id} className="flex justify-between gap-2"><span>{it.name} <span className="muted text-xs">({it.mode === 'batch' ? 'إجمالي ' + money(it.value) + ' ج' : 'لكل قطعة'})</span></span><Money v={per[i].value} cls="k-warn" /></li>
+                    ))}
+                    <li className="flex justify-between gap-2 font-semibold" style={{ borderTop: '1px solid var(--line)', paddingTop: 4 }}><span>تكلفة المخزون على القطعة</span><Money v={perTotal} cls="k-warn" /></li>
+                  </ul>
+                )}
+                <div className="scroll-x">
+                  <table className="tbl" style={{ minWidth: 300 }}>
+                    <thead><tr><th>المنتج</th><th>النوع</th><th>مشتراة</th><th>مباعة</th><th>متبقية</th></tr></thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i}>
+                          <td>{pname(r.sku)}</td><td className="text-xs">{variantLabel(r.color, r.size)}</td>
+                          <td className="num">{r.qty}</td><td className="num">{r.sold}</td>
+                          <td><span className={'num font-semibold ' + (r.rem < 0 ? 'k-bad' : r.rem <= low ? 'k-warn' : '')}>{r.rem}</span>{r.rem < 0 && <span className="text-xs k-bad"> (أكثر من المتاح)</span>}{r.rem >= 0 && r.rem <= low && <span className="text-xs k-warn"> (قارب على النفاد)</span>}</td>
+                        </tr>))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
+                  <span className="muted">مبيعات الدفعة: <Money v={pf.sales} cls="" /></span>
+                  <span className="muted">ربحها الفعلي: <Money v={pf.net} cls={pf.net < 0 ? 'k-bad' : 'k-good'} /></span>
+                </div>
+                <div className="flex gap-2 mt-auto flex-wrap">
+                  <button className="btn btn-sm" onClick={() => setEdit(b)}>تعديل</button>
+                  <button className="btn btn-sm" onClick={() => copy(b)}>نسخ</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => del(b)}>حذف</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {edit && <BatchForm state={state} initial={edit} onClose={() => setEdit(null)} onSave={save} />}
     </div>
   );
 }
@@ -880,12 +1247,32 @@ function OrderForm({ state, initial, onSave, onClose }) {
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
     status: initial ? initial.status : 'confirmed', reason: initial ? initial.returnReason : '',
     shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '',
-    rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, qty: l.qty, snap: l }))
-      : [{ id: uid(), sku: state.products[0] ? state.products[0].sku : '', qty: 1, snap: null }],
+    rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
+      : [blankRow(state)],
   }));
   const [err, setErr] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setRow = (id, patch) => setF((x) => ({ ...x, rows: x.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+
+  const usedOthers = useMemo(() => usedMap(state.orders, initial ? initial.id : null), [state.orders]);
+  const draftUse = {};
+  if (f.status !== 'returned') f.rows.forEach((r) => { if (r.batchId) { const k = r.batchId + '|' + vKey(r.sku, r.color, r.size); draftUse[k] = (draftUse[k] || 0) + (Number(r.qty) || 0); } });
+  const updateVariant = (rid, patch) => setF((x) => ({
+    ...x,
+    rows: x.rows.map((r) => {
+      if (r.id !== rid) return r;
+      const nr = { ...r, ...patch };
+      const p = state.products.find((y) => y.sku === nr.sku);
+      if (patch.sku !== undefined) {
+        nr.snap = null; nr.manualBatch = false;
+        nr.color = p && p.colors && p.colors.length === 1 ? p.colors[0] : '';
+        nr.size = p && p.sizes && p.sizes.length === 1 ? p.sizes[0] : '';
+      }
+      const ready = p && (!(p.colors && p.colors.length) || nr.color) && (!(p.sizes && p.sizes.length) || nr.size);
+      if (!nr.manualBatch) { const bt = ready ? pickBatch(state.batches, usedOthers, nr.sku, nr.color, nr.size, Number(nr.qty) || 1) : null; nr.batchId = bt ? bt.id : ''; }
+      return nr;
+    }),
+  }));
 
   const phoneN = normPhone(f.phone);
   const hist = useMemo(() => (validPhone(phoneN) ? state.orders.filter((o) => normPhone(o.phone) === phoneN && (!initial || o.id !== initial.id)) : []), [phoneN, state.orders]);
@@ -897,9 +1284,11 @@ function OrderForm({ state, initial, onSave, onClose }) {
   }, [phoneN]);
 
   const lines = f.rows.map((r) => {
-    if (r.snap && r.snap.sku === r.sku) return { ...r.snap, qty: Math.max(1, Number(r.qty) || 1) };
+    const bt = r.batchId ? state.batches.find((b) => b.id === r.batchId) : null;
+    const opt = { color: r.color, size: r.size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' };
+    if (r.snap && r.snap.sku === r.sku) return { ...r.snap, ...opt, qty: Math.max(1, Number(r.qty) || 1) };
     const p = state.products.find((x) => x.sku === r.sku);
-    return p ? snapshotLine(p, r.qty) : null;
+    return p ? snapshotLine(p, r.qty, opt) : null;
   }).filter(Boolean);
   const c = calcOrder({ lines, status: f.status, released: false, shipDiff: Number(f.shipDiff) || 0 });
   const projected = f.status !== 'delivered' && f.status !== 'returned';
@@ -913,6 +1302,12 @@ function OrderForm({ state, initial, onSave, onClose }) {
     if (!f.governorate.trim()) return setErr('اكتب المحافظة.');
     if (!f.city.trim()) return setErr('اكتب البلد / المدينة أو المنطقة.');
     if (!f.address.trim()) return setErr('اكتب العنوان التفصيلي.');
+    for (const r of f.rows) {
+      const pr = state.products.find((x) => x.sku === r.sku);
+      if (!pr) continue;
+      if (pr.colors && pr.colors.length && !r.color) return setErr(`اختر لون المنتج "${pr.name}".`);
+      if (pr.sizes && pr.sizes.length && !r.size) return setErr(`اختر مقاس المنتج "${pr.name}".`);
+    }
     if (!lines.length) return setErr('اختر منتجاً واحداً على الأقل.');
     if (f.status === 'returned' && !f.reason.trim()) return setErr('اختر سبب المرتجع أو اكتبه.');
     if (f.shipDiff !== '' && isNaN(Number(f.shipDiff))) return setErr('فرق الشحن يجب أن يكون رقماً.');
@@ -959,25 +1354,70 @@ function OrderForm({ state, initial, onSave, onClose }) {
 
       <div className="flex items-center justify-between mt-5 mb-2">
         <h3 className="font-bold">المنتجات</h3>
-        <button className="btn btn-sm" disabled={!state.products.length} onClick={() => setF((x) => ({ ...x, rows: [...x.rows, { id: uid(), sku: state.products[0] ? state.products[0].sku : '', qty: 1, snap: null }] }))}>+ منتج آخر</button>
+        <button className="btn btn-sm" disabled={!state.products.length} onClick={() => setF((x) => ({ ...x, rows: [...x.rows, blankRow(state)] }))}>+ منتج آخر</button>
       </div>
       {state.products.length === 0 && <p className="k-bad text-sm">أضف منتجاً أولاً من قسم المنتجات.</p>}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {f.rows.map((r) => {
-          const known = state.products.some((p) => p.sku === r.sku);
-          const canRefresh = r.snap && known;
+          const p = state.products.find((x) => x.sku === r.sku);
+          const colors = p ? (p.colors || []) : [];
+          const sizes = p ? (p.sizes || []) : [];
+          const canRefresh = r.snap && p;
+          const match = (s2) => s2.sku === r.sku && (s2.color || '') === (r.color || '') && (s2.size || '') === (r.size || '');
+          const opts = state.batches.filter((bt) => bt.stock.some(match));
+          const cur = r.batchId ? state.batches.find((bt) => bt.id === r.batchId) : null;
+          const curRow = cur ? cur.stock.find(match) : null;
+          const avail = cur && curRow ? remaining(cur, curRow, usedOthers) : null;
+          const need = draftUse[r.batchId + '|' + vKey(r.sku, r.color, r.size)] || 0;
+          const needVariant = (colors.length > 0 && !r.color) || (sizes.length > 0 && !r.size);
           return (
-            <div key={r.id} className="grid gap-2 items-end" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px auto' }}>
-              <Field id={'r-p-' + r.id} label="المنتج">
-                <select id={'r-p-' + r.id} className="input" value={r.sku} onChange={(e) => setRow(r.id, { sku: e.target.value, snap: null })}>
-                  {!known && r.snap && <option value={r.snap.sku}>{r.snap.name} — {r.snap.sku} (محذوف)</option>}
-                  {state.products.map((p) => <option key={p.id} value={p.sku}>{p.name} — {p.sku}</option>)}
-                </select>
-              </Field>
-              <Field id={'r-q-' + r.id} label="الكمية"><input id={'r-q-' + r.id} type="number" min="1" className="input" value={r.qty} onChange={(e) => setRow(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
-              <div className="flex gap-1">
-                {canRefresh && <button className="btn btn-sm" title="استخدام التكاليف الحالية للمنتج بدل المسجلة وقت إنشاء الأوردر" onClick={() => setRow(r.id, { snap: null })}>تحديث التكاليف</button>}
-                <button className="btn btn-sm btn-danger" disabled={f.rows.length === 1} onClick={() => setF((x) => ({ ...x, rows: x.rows.filter((y) => y.id !== r.id) }))}>حذف</button>
+            <div key={r.id} className="card p-3" style={{ background: 'var(--bg)' }}>
+              <div className="grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                <Field id={'r-p-' + r.id} label="المنتج">
+                  <select id={'r-p-' + r.id} className="input" value={r.sku} onChange={(e) => updateVariant(r.id, { sku: e.target.value })}>
+                    {!p && r.snap && <option value={r.snap.sku}>{r.snap.name} — {r.snap.sku} (محذوف)</option>}
+                    {state.products.map((pp) => <option key={pp.id} value={pp.sku}>{pp.name} — {pp.sku}</option>)}
+                  </select>
+                </Field>
+                {colors.length > 0 && (
+                  <Field id={'r-c-' + r.id} label="اللون">
+                    <select id={'r-c-' + r.id} className="input" value={r.color} onChange={(e) => updateVariant(r.id, { color: e.target.value })}>
+                      <option value="">اختر اللون</option>
+                      {r.color && !colors.includes(r.color) && <option value={r.color}>{r.color}</option>}
+                      {colors.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </Field>
+                )}
+                {sizes.length > 0 && (
+                  <Field id={'r-s-' + r.id} label="المقاس">
+                    <select id={'r-s-' + r.id} className="input" value={r.size} onChange={(e) => updateVariant(r.id, { size: e.target.value })}>
+                      <option value="">اختر المقاس</option>
+                      {r.size && !sizes.includes(r.size) && <option value={r.size}>{r.size}</option>}
+                      {sizes.map((z) => <option key={z} value={z}>{z}</option>)}
+                    </select>
+                  </Field>
+                )}
+                <Field id={'r-q-' + r.id} label="الكمية"><input id={'r-q-' + r.id} type="number" min="1" className="input" value={r.qty} onChange={(e) => setRow(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
+                <Field id={'r-b-' + r.id} label="المخزون (الدفعة)">
+                  <select id={'r-b-' + r.id} className="input" value={r.batchId} onChange={(e) => setRow(r.id, { batchId: e.target.value, manualBatch: true })}>
+                    <option value="">بدون مخزون (تكلفة المنتج فقط)</option>
+                    {cur && !opts.includes(cur) && <option value={cur.id}>{cur.name} (لا يحتوي هذا النوع)</option>}
+                    {opts.map((bt) => <option key={bt.id} value={bt.id}>{bt.name} — متاح {remaining(bt, bt.stock.find(match), usedOthers)}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-2 flex-wrap">
+                <div className="text-xs">
+                  {needVariant ? <span className="muted">اختر اللون والمقاس لاختيار المخزون تلقائياً.</span>
+                    : avail !== null && need > avail ? <span className="k-bad">الكمية المطلوبة ({need}) أكبر من المتاح ({avail}) في هذا المخزون.</span>
+                    : avail !== null ? <span className="muted">المتاح بعد هذا الأوردر: <span className="num">{avail - need}</span></span>
+                    : r.batchId ? <span className="k-warn">هذا المخزون لا يحتوي هذا اللون والمقاس.</span>
+                    : <span className="muted">لن تُخصم تكاليف مخزون على هذا المنتج.</span>}
+                </div>
+                <div className="flex gap-1">
+                  {canRefresh && <button className="btn btn-sm" title="استخدام التكاليف الحالية للمنتج بدل المسجلة وقت إنشاء الأوردر" onClick={() => setRow(r.id, { snap: null })}>تحديث التكاليف</button>}
+                  <button className="btn btn-sm btn-danger" disabled={f.rows.length === 1} onClick={() => setF((x) => ({ ...x, rows: x.rows.filter((y) => y.id !== r.id) }))}>حذف</button>
+                </div>
               </div>
             </div>
           );
@@ -1018,8 +1458,9 @@ function OrderForm({ state, initial, onSave, onClose }) {
 /* Excel helpers */
 const pick = (row, keys) => { for (const k of keys) if (row[k] !== undefined && row[k] !== '') return row[k]; return ''; };
 
-function rowsToOrders(rows, products, existingNos) {
+function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
   const groups = new Map(); const unknown = new Set(); let skipped = 0;
+  const used = usedMap(orders0, null);
   rows.forEach((r) => {
     const no = String(pick(r, ['رقم الأوردر', 'order', 'order_no', 'no'])).trim();
     const sku = String(pick(r, ['SKU', 'sku', 'كود المنتج'])).trim();
@@ -1042,7 +1483,13 @@ function rowsToOrders(rows, products, existingNos) {
         ship: Number(pick(r, ['فرق الشحن', 'shipDiff'])) || 0,
       });
     }
-    groups.get(no).lines.push(snapshotLine(p, qty));
+    const color = String(pick(r, ['اللون', 'color'])).trim();
+    const size = String(pick(r, ['المقاس', 'size'])).trim();
+    const bname = String(pick(r, ['المخزون', 'batch'])).trim();
+    let bt = bname ? batches.find((x) => x.name === bname) : null;
+    if (!bt) bt = pickBatch(batches, used, p.sku, color, size, qty);
+    if (bt) { const k = bt.id + '|' + vKey(p.sku, color, size); used.set(k, (used.get(k) || 0) + qty); }
+    groups.get(no).lines.push(snapshotLine(p, qty, { color, size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' }));
   });
   const orders = []; let noPhone = 0;
   groups.forEach((g) => {
@@ -1105,20 +1552,20 @@ function Orders({ state, setState, toast, per, setPer }) {
       o.lines.forEach((l, i) => data.push({
         'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
         'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
-        'SKU': l.sku, 'المنتج': l.name, 'الكمية': l.qty, 'الحالة': STATUS[o.status].label, 'سبب المرتجع': o.returnReason || '',
+        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'الحالة': STATUS[o.status].label, 'سبب المرتجع': o.returnReason || '',
         'فرق الشحن': i === 0 ? (o.shipDiff || 0) : '',
         'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
         'أثر الصندوق': i === 0 ? c.fundDelta : '',
       }));
     });
     const ws = XLSX.utils.json_to_sheet(data);
-    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 8, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
+    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 10, 8, 16, 8, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
     const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
     XLSX.utils.book_append_sheet(wb, ws, 'الأوردرات');
     await saveFile('orders.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
   };
   const exportTemplate = async () => {
-    const ws = XLSX.utils.json_to_sheet([{ 'رقم الأوردر': '2001', 'الاسم': 'اسم العميل', 'رقم الهاتف': '01000000000', 'المحافظة': 'القاهرة', 'المدينة / المنطقة': 'مدينة نصر', 'العنوان': 'العنوان التفصيلي', 'ملاحظة': '', 'SKU': state.products[0] ? state.products[0].sku : 'SKU-001', 'الكمية': 1, 'الحالة': 'تم التسليم', 'سبب المرتجع': '', 'التاريخ': fmtDate(Date.now()), 'فرق الشحن': 0 }]);
+    const ws = XLSX.utils.json_to_sheet([{ 'رقم الأوردر': '2001', 'الاسم': 'اسم العميل', 'رقم الهاتف': '01000000000', 'المحافظة': 'القاهرة', 'المدينة / المنطقة': 'مدينة نصر', 'العنوان': 'العنوان التفصيلي', 'ملاحظة': '', 'SKU': state.products[0] ? state.products[0].sku : 'SKU-001', 'اللون': '', 'المقاس': '', 'المخزون': '', 'الكمية': 1, 'الحالة': 'تم التسليم', 'سبب المرتجع': '', 'التاريخ': fmtDate(Date.now()), 'فرق الشحن': 0 }]);
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'استيراد');
     await saveFile('orders-import-template.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
   };
@@ -1129,7 +1576,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       try {
         const wb = XLSX.read(rd.result, { type: 'array' });
         const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        const { orders, unknown, skipped, noPhone } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)));
+        const { orders, unknown, skipped, noPhone } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
         if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
         toast(`تم استيراد ${orders.length} أوردر` + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • SKU غير معروف: ${unknown.slice(0, 3).join('، ')}` : ''));
       } catch (err) { toast('تعذر قراءة الملف. تأكد أنه Excel صحيح.'); }
@@ -1180,7 +1627,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                       <div className="num muted text-xs">{o.phone || 'بدون هاتف'}</div>
                       {(o.governorate || o.city) && <div className="muted text-xs">{[o.governorate, o.city].filter(Boolean).join(' - ')}</div>}
                     </td>
-                    <td className="text-sm">{o.lines.map((l, i) => <div key={i}>{l.name} <span className="muted num">× {l.qty}</span></div>)}</td>
+                    <td className="text-sm">{o.lines.map((l, i) => <div key={i}>{l.name}{(l.color || l.size) && <span className="muted text-xs"> ({[l.color, l.size].filter(Boolean).join(' - ')})</span>} <span className="muted num">× {l.qty}</span>{l.batchName && <span className="muted text-xs"> • {l.batchName}</span>}</div>)}</td>
                     <td><Money v={c.total} /></td>
                     <td>
                       <StatusPill s={o.status} />
@@ -1336,7 +1783,7 @@ function Backup({ state, setState, toast, where }) {
   const ask = useContext(ConfirmCtx);
   const fileRef = useRef(null);
   const exportJson = async () => {
-    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, orders: state.orders, customers: state.customers, ads: state.ads, settings: state.settings };
+    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, orders: state.orders, customers: state.customers, ads: state.ads, settings: state.settings };
     await saveFile('backup-' + dstr(Date.now()) + '.json', JSON.stringify(data, null, 2), toast);
   };
   const restore = (e) => {
@@ -1376,12 +1823,13 @@ function Backup({ state, setState, toast, where }) {
 }
 
 /* ---------- App ---------- */
-const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['products', 'المنتجات والتكاليف', '▤'], ['orders', 'الأوردرات', '☰'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ الاحتياطي', '⇩']];
+const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ الاحتياطي', '⇩']];
 
 function App({ userId, email, onLogout }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
+  BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
   const [msg, setMsg] = useState('');
@@ -1449,6 +1897,7 @@ function App({ userId, email, onLogout }) {
           )}
           {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
+          {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} />}
           {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
           {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} />}
