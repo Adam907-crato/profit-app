@@ -65,6 +65,9 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .nav-btn { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .6rem .8rem; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; text-align: right; white-space: nowrap; }
 .nav-btn:hover { color: var(--fg); background: var(--raised); }
 .nav-btn.on { color: var(--fg); background: var(--raised); box-shadow: inset -3px 0 0 var(--accent); }
+.selbox { width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
+.rbar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 60px; }
+.rbar > div { height: 100%; border-radius: 99px; }
 .tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tbl th { text-align: right; color: var(--muted); font-weight: 500; font-size: .78rem; padding: .6rem .7rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tbl td { padding: .65rem .7rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -113,7 +116,9 @@ const CATS = {
   pending: { label: 'احتياطي معلق (14 يوماً)' },
   fund: { label: 'صندوق المرتجعات' },
   cond: { label: 'مشروط بـ 2000 ج' },
+  tier: { label: 'مشروط متدرج (يتكرر كل شريحة)' },
 };
+const tierCount = (total, it) => { const f = Number(it.from) || 2000, st = Number(it.step) || 1000; return total >= f ? Math.floor((total - f) / st) + 1 : 0; };
 const MODES = { unit: 'لكل قطعة', order: 'مرة واحدة لكل أوردر' };
 const STATUS = {
   confirmed: { label: 'تأكيد / جاري التجهيز', cls: 'pill-confirmed', color: 'var(--pending)' },
@@ -128,7 +133,16 @@ const STATUS_MAP = (() => {
   STATUS_KEYS.forEach((k) => { m[STATUS[k].label] = k; m[k] = k; });
   return m;
 })();
-const REASONS = ['رفض الاستلام', 'مقاس/لون غير مناسب', 'تأخر الشحن', 'خطأ في الطلب'];
+const REASONS = ['رفض الاستلام', 'مقاس/لون غير مناسب', 'تأخر الشحن', 'خطأ في الطلب', 'قطعة تالفة من المصنع', 'تلف أثناء الشحن', 'ضياع الشحنة'];
+const CAUSES = {
+  customer: { label: 'بسبب العميل', color: 'var(--warn)' },
+  shipping: { label: 'بسبب شركة الشحن', color: 'var(--fund)' },
+  factory: { label: 'قطعة بايظة من المصنع (ترجع للمصنع)', color: 'var(--bad)' },
+  store: { label: 'خطأ مننا', color: 'var(--pending)' },
+  other: { label: 'سبب آخر', color: 'var(--muted)' },
+};
+const REASON_CAUSE = { 'رفض الاستلام': 'customer', 'مقاس/لون غير مناسب': 'customer', 'تأخر الشحن': 'shipping', 'خطأ في الطلب': 'store', 'قطعة تالفة من المصنع': 'factory', 'تلف أثناء الشحن': 'shipping', 'ضياع الشحنة': 'shipping' };
+const causeOf = (o) => (o.returnCause && CAUSES[o.returnCause] ? o.returnCause : (REASON_CAUSE[o.returnReason] || 'other'));
 const TAGS = { vip: 'VIP / عميل مميز', normal: 'عادي', strict: 'يُشترط تأكيد مشدد / دفع مقدم' };
 const GOVS = ['القاهرة', 'الجيزة', 'الإسكندرية', 'الدقهلية', 'البحر الأحمر', 'البحيرة', 'الفيوم', 'الغربية', 'الإسماعيلية', 'المنوفية', 'المنيا', 'القليوبية', 'الوادي الجديد', 'السويس', 'الشرقية', 'أسوان', 'أسيوط', 'بني سويف', 'بورسعيد', 'دمياط', 'جنوب سيناء', 'كفر الشيخ', 'مطروح', 'الأقصر', 'قنا', 'شمال سيناء', 'سوهاج'];
 
@@ -201,6 +215,7 @@ function calcOrder(o, now = Date.now()) {
       else if (it.cat === 'pending') pending += amt;
       else if (it.cat === 'fund') fund += amt;
       else if (it.cat === 'cond') cond += amt;
+      else if (it.cat === 'tier') basic += (Number(it.value) || 0) * tierCount(total, it);
     });
     let baseCost = l.baseCost;
     const bt = l.batchId ? BATCHES[l.batchId] : null;
@@ -245,10 +260,11 @@ function calcOrder(o, now = Date.now()) {
   };
 }
 
-function applyStatus(o, status, reason = '') {
+function applyStatus(o, status, reason = '', cause = '') {
   const returnReason = status === 'returned' ? reason : '';
-  if (o.status === status) return { ...o, returnReason };
-  return { ...o, status, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason };
+  const returnCause = status === 'returned' ? (CAUSES[cause] ? cause : (REASON_CAUSE[reason] || 'other')) : '';
+  if (o.status === status) return { ...o, returnReason, returnCause };
+  return { ...o, status, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
 }
 
 const snapshotLine = (p, qty, opt = {}) => ({
@@ -362,11 +378,12 @@ function migrate(raw) {
     name: o.name != null ? o.name : (o.customer || ''), phone: normPhone(o.phone || ''),
     governorate: o.governorate || '', city: o.city || '', address: o.address || '', note: o.note || '',
     lines: o.lines || [], status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
-    returnReason: o.returnReason || '', shipDiff: Number(o.shipDiff) || 0,
+    returnReason: o.returnReason || '', returnCause: o.status === 'returned' ? causeOf(o) : '', shipDiff: Number(o.shipDiff) || 0,
   }));
   const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '' }));
   const customers = s.customers && typeof s.customers === 'object' && !Array.isArray(s.customers) ? s.customers : {};
-  return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls } });
+  const alerts = (Array.isArray(s.alerts) ? s.alerts : []).map((a) => ({ id: a.id || uid(), type: 'rejected', at: a.at || Date.now(), text: String(a.text || '') }));
+  return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, alerts, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls } });
 }
 
 /* ---------- demo data (clearly marked, removable) ---------- */
@@ -376,7 +393,7 @@ function demoState() {
   const tee = { id: uid(), name: 'تيشيرت قطن', sku: 'TS-014', price: 320, baseCost: 110, items: DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond') };
   const mk = (no, name, phone, gov, city, address, status, lines, ago, x = {}) => {
     const base = { id: uid(), no, createdAt: t - ago * DAY, name, phone, governorate: gov, city, address, note: x.note || '', lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: x.ship || 0 };
-    const o = applyStatus(base, status, x.reason || '');
+    const o = applyStatus(base, status, x.reason || '', x.cause || '');
     if (status === 'delivered') o.deliveredAt = t - ago * DAY;
     return o;
   };
@@ -408,17 +425,19 @@ function toRecords(s) {
   s.batches.forEach((b) => m.set('batch:' + b.id, { kind: 'batch', id: b.id, data: b }));
   s.orders.forEach((o) => m.set('order:' + o.id, { kind: 'order', id: o.id, data: o }));
   s.ads.forEach((a) => m.set('ad:' + a.id, { kind: 'ad', id: a.id, data: a }));
+  s.alerts.forEach((a) => m.set('alert:' + a.id, { kind: 'alert', id: a.id, data: a }));
   Object.keys(s.customers).forEach((ph) => m.set('customer:' + ph, { kind: 'customer', id: ph, data: s.customers[ph] }));
   m.set('settings:main', { kind: 'settings', id: 'main', data: s.settings });
   return m;
 }
 function fromRows(rows) {
-  const s = { products: [], batches: [], orders: [], ads: [], customers: {}, settings: {} };
+  const s = { products: [], batches: [], orders: [], ads: [], alerts: [], customers: {}, settings: {} };
   rows.forEach((r) => {
     if (r.kind === 'product') s.products.push(r.data);
     else if (r.kind === 'batch') s.batches.push(r.data);
     else if (r.kind === 'order') s.orders.push(r.data);
     else if (r.kind === 'ad') s.ads.push(r.data);
+    else if (r.kind === 'alert') s.alerts.push(r.data);
     else if (r.kind === 'customer') s.customers[r.id] = r.data;
     else if (r.kind === 'settings') s.settings = r.data;
   });
@@ -557,7 +576,7 @@ function Stat({ label, children, tone = '', note, action, strong }) {
 function StatusPill({ s }) { return <span className={'pill ' + STATUS[s].cls}>{STATUS[s].label}</span>; }
 function RiskBadge() { return <span className="pill pill-returned" title="نسبة مرتجعات هذا العميل عالية">⚠ مرتجعات عالية</span>; }
 
-function ReasonPicker({ value, onChange, idp }) {
+function ReasonPicker({ value, onChange, cause, onCause, idp }) {
   const [other, setOther] = useState(() => !!value && !REASONS.includes(value));
   const sel = other ? '__other' : (REASONS.includes(value) ? value : '');
   return (
@@ -565,7 +584,7 @@ function ReasonPicker({ value, onChange, idp }) {
       <Field id={idp + '-reason'} label="سبب المرتجع (مطلوب)">
         <select id={idp + '-reason'} className="input" value={sel} onChange={(e) => {
           const v = e.target.value;
-          if (v === '__other') { setOther(true); onChange(''); } else { setOther(false); onChange(v); }
+          if (v === '__other') { setOther(true); onChange(''); onCause('other'); } else { setOther(false); onChange(v); onCause(REASON_CAUSE[v] || 'other'); }
         }}>
           <option value="">اختر السبب</option>
           {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -573,19 +592,25 @@ function ReasonPicker({ value, onChange, idp }) {
         </select>
       </Field>
       {other && <Field id={idp + '-reason-custom'} label="اكتب السبب"><input id={idp + '-reason-custom'} className="input" value={value} onChange={(e) => onChange(e.target.value)} /></Field>}
+      <Field id={idp + '-cause'} label="المسؤول عن المرتجع">
+        <select id={idp + '-cause'} className="input" value={cause} onChange={(e) => onCause(e.target.value)}>
+          {Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+      </Field>
     </div>
   );
 }
 function ReasonModal({ onConfirm, onClose, no }) {
   const [r, setR] = useState('');
+  const [cz, setCz] = useState('other');
   const [err, setErr] = useState('');
   return (
     <Modal title={`سبب مرتجع الأوردر #${no}`} onClose={onClose} narrow top>
-      <ReasonPicker value={r} onChange={setR} idp="rm" />
+      <ReasonPicker value={r} onChange={setR} cause={cz} onCause={setCz} idp="rm" />
       {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
       <div className="flex gap-2 mt-4 justify-end">
         <button className="btn" onClick={onClose}>إلغاء</button>
-        <button className="btn btn-primary" onClick={() => (r.trim() ? onConfirm(r.trim()) : setErr('اختر سبب المرتجع أو اكتبه.'))}>تأكيد المرتجع</button>
+        <button className="btn btn-primary" onClick={() => (r.trim() ? onConfirm(r.trim(), cz) : setErr('اختر سبب المرتجع أو اكتبه.'))}>تأكيد المرتجع</button>
       </div>
     </Modal>
   );
@@ -631,6 +656,250 @@ async function saveFile(filename, data, toast) {
   } catch (e) { toast('تعذر تنزيل الملف'); }
 }
 
+
+/* ---------- stock check, alerts, stats ---------- */
+function stockByVariant(state) {
+  const used = usedMap(state.orders, null); const m = {};
+  state.batches.forEach((b) => b.stock.forEach((r) => {
+    const k = vKey(r.sku, r.color, r.size);
+    const pr = state.products.find((x) => x.sku === r.sku);
+    const o = m[k] || (m[k] = { key: k, sku: r.sku, name: pr ? pr.name : ((b.products.find((x) => x.sku === r.sku) || {}).name || r.sku), color: r.color || '', size: r.size || '', rem: 0 });
+    o.rem += remaining(b, r, used);
+  }));
+  return m;
+}
+function buildAlerts(state) {
+  const low = state.settings.lowStock; const out = [];
+  Object.values(stockByVariant(state)).forEach((v) => {
+    const label = `${v.name} (${variantLabel(v.color, v.size)})`;
+    if (v.rem <= 0) out.push({ id: 'out:' + v.key, type: 'out', text: `${label} — المخزون خلص`, at: 0 });
+    else if (v.rem <= low) out.push({ id: 'low:' + v.key, type: 'low', text: `${label} — باقي ${v.rem} قطعة فقط`, at: 0 });
+  });
+  const rank = { out: 0, low: 1 };
+  out.sort((a, b) => rank[a.type] - rank[b.type] || a.text.localeCompare(b.text, 'ar'));
+  [...(state.alerts || [])].sort((a, b) => b.at - a.at).forEach((a) => out.push({ ...a, type: 'rejected' }));
+  return out;
+}
+function stockProblem(state, rows, initial) {
+  const used = usedMap(state.orders, initial ? initial.id : null);
+  const need = {};
+  for (const r of rows) {
+    const pr = state.products.find((x) => x.sku === r.sku);
+    const label = `${pr ? pr.name : r.sku} (${variantLabel(r.color, r.size)})`;
+    const same = (l) => l.sku === r.sku && (l.color || '') === (r.color || '') && (l.size || '') === (r.size || '') && (l.batchId || '') === (r.batchId || '');
+    if (initial && initial.status !== 'returned' && initial.lines.some((l) => same(l) && l.qty >= (Number(r.qty) || 0))) continue;
+    const bt = r.batchId ? state.batches.find((b) => b.id === r.batchId) : null;
+    const row = bt ? bt.stock.find((x) => x.sku === r.sku && (x.color || '') === (r.color || '') && (x.size || '') === (r.size || '')) : null;
+    if (!bt || !row) return `لا يوجد مخزون متاح لـ ${label}. أضف مخزون أولاً من قسم المخزون.`;
+    const k = bt.id + '|' + vKey(r.sku, r.color, r.size);
+    need[k] = (need[k] || 0) + (Number(r.qty) || 0);
+    const avail = remaining(bt, row, used);
+    if (need[k] > avail) return `المخزون غير كافٍ لـ ${label} في "${bt.name}": المتاح ${Math.max(0, avail)} والمطلوب ${need[k]}.`;
+  }
+  return '';
+}
+const refreshCosts = (o, products) => ({ ...o, lines: o.lines.map((l) => { const p = products.find((x) => x.sku === l.sku); return p ? { ...l, baseCost: Number(p.baseCost) || 0, items: p.items.map((i) => ({ ...i })) } : l; }) });
+
+function productStats(state, sku) {
+  const now = Date.now();
+  const st = { sku, name: sku, orders: 0, delivered: 0, returned: 0, active: 0, units: 0, retUnits: 0, activeUnits: 0, sales: 0, net: 0, pending: 0, first: null, colors: {}, sizes: {}, grid: {}, batches: {}, recent: [] };
+  const pr = state.products.find((x) => x.sku === sku);
+  if (pr) st.name = pr.name;
+  const orders = state.orders.filter((o) => o.lines.some((l) => l.sku === sku)).sort((a, b) => b.createdAt - a.createdAt);
+  orders.forEach((o) => {
+    const c = calcOrder(o, now);
+    st.orders++;
+    if (o.status === 'delivered') st.delivered++; else if (o.status === 'returned') st.returned++; else st.active++;
+    o.lines.forEach((l, i) => {
+      if (l.sku !== sku) return;
+      if (!pr) st.name = l.name;
+      const pl = c.perLine[i];
+      const col = l.color || 'بدون لون', sz = l.size || 'بدون مقاس';
+      const cc = st.colors[col] || (st.colors[col] = { units: 0, ret: 0, sales: 0, net: 0 });
+      const ss = st.sizes[sz] || (st.sizes[sz] = { units: 0, ret: 0 });
+      const gk = col + '|' + sz; const gg = st.grid[gk] || (st.grid[gk] = { col, sz, units: 0, ret: 0 });
+      if (o.status === 'delivered') {
+        st.units += l.qty; st.sales += pl.rev; st.net += pl.immediate; st.pending += pl.pendingOut;
+        cc.units += l.qty; cc.sales += pl.rev; cc.net += pl.immediate; ss.units += l.qty; gg.units += l.qty;
+        if (st.first == null || o.createdAt < st.first) st.first = o.createdAt;
+        const bn = l.batchName || (l.batchId && BATCHES[l.batchId] ? BATCHES[l.batchId].name : 'بدون مخزون');
+        const bb = st.batches[bn] || (st.batches[bn] = { units: 0, net: 0 }); bb.units += l.qty; bb.net += pl.immediate;
+      } else if (o.status === 'returned') { st.retUnits += l.qty; cc.ret += l.qty; ss.ret += l.qty; gg.ret += l.qty; }
+      else st.activeUnits += l.qty;
+      if (st.recent.length < 8 && !st.recent.some((x) => x.no === o.no)) st.recent.push({ no: o.no, at: o.createdAt, status: o.status, qty: o.lines.filter((x) => x.sku === sku).reduce((t, x) => t + x.qty, 0), name: o.name });
+    });
+  });
+  return st;
+}
+
+function useSelect() {
+  const [on, setOn] = useState(false);
+  const [sel, setSel] = useState(() => new Set());
+  return {
+    on, sel, count: sel.size, has: (id) => sel.has(id),
+    toggle: (id) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    start: (id) => { setOn(true); if (id) setSel(new Set([id])); },
+    stop: () => { setOn(false); setSel(new Set()); },
+    setAll: (ids) => setSel(new Set(ids)),
+  };
+}
+function SelToggle({ s }) { return <button className={'btn btn-sm' + (s.on ? ' btn-primary' : '')} onClick={() => (s.on ? s.stop() : s.start())}>{s.on ? 'إلغاء التحديد' : '☑ تحديد'}</button>; }
+function SelBox({ s, id, label }) {
+  return s.on
+    ? <input type="checkbox" className="selbox" checked={s.has(id)} onChange={() => s.toggle(id)} aria-label={'تحديد ' + (label || '')} />
+    : <button className="btn btn-sm" onClick={() => s.start(id)} aria-label={'تحديد ' + (label || '')}>تحديد</button>;
+}
+function SelBar({ s, ids, children }) {
+  if (!s.on) return null;
+  return (
+    <div className="card p-3 flex items-center gap-2 flex-wrap" style={{ borderColor: 'var(--accent)' }} role="region" aria-label="أدوات التحديد">
+      <span className="font-semibold text-sm">محدد: <span className="num">{s.count}</span> من <span className="num">{ids.length}</span></span>
+      <button className="btn btn-sm" onClick={() => s.setAll(s.count === ids.length ? [] : ids)}>{s.count === ids.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}</button>
+      <span className="flex gap-2 flex-wrap">{s.count > 0 ? children : <span className="muted text-xs">اختر عناصر لتظهر الإجراءات.</span>}</span>
+    </div>
+  );
+}
+
+function NotifBell({ state, setState }) {
+  const [open, setOpen] = useState(false);
+  const [flt, setFlt] = useState('all');
+  const items = useMemo(() => buildAlerts(state), [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock]);
+  const cnt = (t) => items.filter((x) => x.type === t).length;
+  const shown = items.filter((x) => flt === 'all' || x.type === flt);
+  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')]];
+  const TY = { out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'] };
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات، عددها ' + items.length} style={{ position: 'relative' }}>
+        <span aria-hidden="true">🔔</span>
+        {items.length > 0 && <span className="num" style={{ position: 'absolute', top: -6, insetInlineEnd: -6, background: 'var(--bad)', color: '#fff', borderRadius: 99, minWidth: 20, height: 20, fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{items.length}</span>}
+      </button>
+      {open && (
+        <Modal title="الإشعارات" onClose={() => setOpen(false)}>
+          <div className="seg mb-3" role="group" aria-label="فلتر الإشعارات" style={{ flexWrap: 'wrap' }}>
+            {chips.map(([k, l, n]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} ({n})</button>)}
+          </div>
+          {shown.length === 0 ? <p className="muted text-sm">لا توجد إشعارات.</p> : (
+            <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
+              {shown.map((a) => (
+                <li key={a.id} className="card p-3 flex items-start justify-between gap-2" style={{ background: 'var(--bg)' }}>
+                  <div className="min-w-0"><span className={'pill ' + TY[a.type][1]}>{TY[a.type][0]}</span><div className="text-sm mt-1">{a.text}</div>{a.at > 0 && <div className="num muted text-xs mt-1">{fmtDate(a.at)}</div>}</div>
+                  {a.type === 'rejected' && <button className="btn btn-sm" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>حذف</button>}
+                </li>))}
+            </ul>
+          )}
+          {cnt('rejected') > 0 && (flt === 'all' || flt === 'rejected') && (
+            <div className="mt-3"><button className="btn btn-sm btn-danger" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح كل الأوردرات المرفوضة</button></div>
+          )}
+          <p className="muted text-xs mt-3 mb-0">تنبيه المخزون القليل بيتحدد من قسم المخزون (تنبيه عند بقاء ... قطعة).</p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ProductDetail({ state, sku, onClose }) {
+  const st = useMemo(() => productStats(state, sku), [state.orders, state.batches, state.products, sku]);
+  const stock = Object.values(stockByVariant(state)).filter((v) => v.sku === sku);
+  const days = st.first ? Math.max(1, Math.ceil((Date.now() - st.first) / DAY)) : 0;
+  const closed = st.delivered + st.returned;
+  const TH = ({ children }) => <th>{children}</th>;
+  return (
+    <Modal title={st.name} onClose={onClose}>
+      <div className="num muted text-sm mb-3">{sku}{st.first ? ' • أول بيع: ' + fmtDate(st.first) + ' (من ' + days + ' يوم)' : ' • لم يُبَع بعد'}</div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        <Stat label="قطع مباعة (مسلّمة)"><span className="num">{st.units}</span></Stat>
+        <Stat label="إجمالي المبيعات"><Money v={st.sales} /></Stat>
+        <Stat label="صافي الربح" tone={st.net < 0 ? 'k-bad' : 'k-good'} note="بعد كل التكاليف وقبل الإعلانات"><Money v={st.net} /></Stat>
+        <Stat label="عدد الأوردرات" note={`${st.delivered} مسلّم • ${st.returned} مرتجع • ${st.active} جاري`}><span className="num">{st.orders}</span></Stat>
+        <Stat label="نسبة المرتجع" tone={pct(st.returned, closed) >= 30 ? 'k-bad' : ''} note={`${st.retUnits} قطعة مرتجعة`}><span className="num">{fmtPct(pct(st.returned, closed))}</span></Stat>
+        <Stat label="ربح القطعة (متوسط)"><Money v={st.units ? st.net / st.units : 0} /></Stat>
+        <Stat label="معدل البيع / يوم"><span className="num">{days ? Math.round((st.units / days) * 100) / 100 : 0}</span></Stat>
+        <Stat label="ربح معلق" tone="k-pending"><Money v={st.pending} /></Stat>
+      </div>
+
+      <h3 className="font-bold mt-5 mb-2">المبيعات حسب اللون</h3>
+      <div className="scroll-x"><table className="tbl" style={{ minWidth: 420 }}>
+        <thead><tr><TH>اللون</TH><TH>مباعة</TH><TH>مرتجعة</TH><TH>مبيعات</TH><TH>صافي الربح</TH></tr></thead>
+        <tbody>{Object.entries(st.colors).sort((a, b) => b[1].units - a[1].units).map(([c, v]) => <tr key={c}><td>{c}</td><td className="num font-semibold">{v.units}</td><td className="num">{v.ret}</td><td><Money v={v.sales} /></td><td><Money v={v.net} cls={v.net < 0 ? 'k-bad' : 'k-good'} /></td></tr>)}
+        {Object.keys(st.colors).length === 0 && <tr><td colSpan="5" className="muted">لا توجد أوردرات.</td></tr>}</tbody>
+      </table></div>
+
+      <h3 className="font-bold mt-5 mb-2">لون × مقاس</h3>
+      <div className="scroll-x"><table className="tbl" style={{ minWidth: 380 }}>
+        <thead><tr><TH>اللون</TH><TH>المقاس</TH><TH>مباعة</TH><TH>مرتجعة</TH></tr></thead>
+        <tbody>{Object.values(st.grid).sort((a, b) => b.units - a.units).map((g) => <tr key={g.col + g.sz}><td>{g.col}</td><td>{g.sz}</td><td className="num font-semibold">{g.units}</td><td className="num">{g.ret}</td></tr>)}</tbody>
+      </table></div>
+
+      <h3 className="font-bold mt-5 mb-2">حسب المقاس</h3>
+      <div className="flex flex-wrap gap-2">{Object.entries(st.sizes).sort((a, b) => b[1].units - a[1].units).map(([z, v]) => <span key={z} className="pill pill-normal">{z}: {v.units} مباعة{v.ret ? ' / ' + v.ret + ' مرتجعة' : ''}</span>)}</div>
+
+      {Object.keys(st.batches).length > 0 && (<>
+        <h3 className="font-bold mt-5 mb-2">حسب الشحنة</h3>
+        <div className="scroll-x"><table className="tbl" style={{ minWidth: 320 }}>
+          <thead><tr><TH>الشحنة</TH><TH>مباعة</TH><TH>صافي الربح</TH></tr></thead>
+          <tbody>{Object.entries(st.batches).map(([n, v]) => <tr key={n}><td>{n}</td><td className="num">{v.units}</td><td><Money v={v.net} cls={v.net < 0 ? 'k-bad' : 'k-good'} /></td></tr>)}</tbody>
+        </table></div>
+      </>)}
+
+      {stock.length > 0 && (<>
+        <h3 className="font-bold mt-5 mb-2">المتبقي في المخزون الآن</h3>
+        <div className="flex flex-wrap gap-2">{stock.map((v) => <span key={v.key} className={'pill ' + (v.rem <= 0 ? 'pill-returned' : v.rem <= state.settings.lowStock ? 'pill-noanswer' : 'pill-normal')}>{variantLabel(v.color, v.size)}: {Math.max(0, v.rem)}</span>)}</div>
+      </>)}
+
+      {st.recent.length > 0 && (<>
+        <h3 className="font-bold mt-5 mb-2">آخر الأوردرات</h3>
+        <div className="scroll-x"><table className="tbl" style={{ minWidth: 380 }}>
+          <thead><tr><TH>#</TH><TH>التاريخ</TH><TH>العميل</TH><TH>الكمية</TH><TH>الحالة</TH></tr></thead>
+          <tbody>{st.recent.map((r) => <tr key={r.no}><td className="num">{r.no}</td><td className="num text-sm">{fmtDate(r.at)}</td><td>{r.name}</td><td className="num">{r.qty}</td><td><StatusPill s={r.status} /></td></tr>)}</tbody>
+        </table></div>
+      </>)}
+    </Modal>
+  );
+}
+
+function Winners({ state }) {
+  const [sortBy, setSortBy] = useState('units');
+  const [detail, setDetail] = useState(null);
+  const rows = useMemo(() => {
+    const skus = new Set(state.products.map((x) => x.sku));
+    state.orders.forEach((o) => o.lines.forEach((l) => skus.add(l.sku)));
+    return [...skus].map((k) => productStats(state, k));
+  }, [state.orders, state.products, state.batches]);
+  const sorted = [...rows].sort((a, b) => (sortBy === 'net' ? b.net - a.net : sortBy === 'sales' ? b.sales - a.sales : b.units - a.units) || b.net - a.net);
+  const maxU = Math.max(1, ...rows.map((r) => r.units));
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="muted text-sm m-0">كل المنتجات مرتبة من الأول للآخر. اضغط على اسم المنتج لتفاصيله من أول بيع.</p>
+        <div className="seg" role="group" aria-label="الترتيب حسب">
+          {[['units', 'الأكثر بيعاً'], ['net', 'صافي الربح'], ['sales', 'المبيعات']].map(([k, l]) => <button key={k} className={sortBy === k ? 'on' : ''} onClick={() => setSortBy(k)}>{l}</button>)}
+        </div>
+      </div>
+      {sorted.length === 0 ? <div className="card p-8 text-center muted">لا توجد منتجات بعد.</div> : (
+        <div className="card scroll-x">
+          <table className="tbl" style={{ minWidth: 640 }}>
+            <thead><tr><th>الترتيب</th><th>المنتج</th><th>قطع مباعة</th><th>إجمالي المبيعات</th><th>صافي الربح</th><th>أوردرات</th><th>مرتجع</th></tr></thead>
+            <tbody>
+              {sorted.map((r, i) => (
+                <tr key={r.sku}>
+                  <td><span className="num font-bold">{i + 1}</span></td>
+                  <td><button className="btn btn-sm" style={{ fontWeight: 700 }} onClick={() => setDetail(r.sku)}>{r.name}</button> <span className="num muted text-xs">{r.sku}</span></td>
+                  <td style={{ minWidth: 110 }}><span className="num font-semibold">{r.units}</span><Bar pct={(r.units / maxU) * 100} /></td>
+                  <td><Money v={r.sales} /></td>
+                  <td><Money v={r.net} cls={r.net < 0 ? 'k-bad' : r.net > 0 ? 'k-good' : 'muted'} /></td>
+                  <td className="num">{r.orders}</td>
+                  <td><span className={'num ' + (pct(r.returned, r.delivered + r.returned) >= 30 ? 'k-bad' : '')}>{fmtPct(pct(r.returned, r.delivered + r.returned))}</span></td>
+                </tr>))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {detail && <ProductDetail state={state} sku={detail} onClose={() => setDetail(null)} />}
+    </div>
+  );
+}
+
 /* ---------- Dashboard ---------- */
 function Dashboard({ state, setState, toast, per, setPer }) {
   const ask = useContext(ConfirmCtx);
@@ -638,6 +907,7 @@ function Dashboard({ state, setState, toast, per, setPer }) {
   const list = useMemo(() => state.orders.filter((o) => inPeriod(o.createdAt, per)), [state.orders, per]);
   const adsList = useMemo(() => state.ads.filter((a) => inPeriod(a.date, per)).sort((a, b) => b.date - a.date), [state.ads, per]);
   const adsTotal = adsList.reduce((s, a) => s + a.amount, 0);
+  const [detail, setDetail] = useState(null);
 
   const agg = useMemo(() => {
     let sales = 0, net = 0, pending = 0, fund = 0, ship = 0;
@@ -729,6 +999,32 @@ function Dashboard({ state, setState, toast, per, setPer }) {
             </ul>
           )}
         </div>
+      </div>
+
+      <div className="card p-4 min-w-0">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="font-bold m-0">أفضل 10 منتجات مبيعاً</h3>
+          <button className="btn btn-sm" onClick={() => { location.hash = 'winners'; }}>المزيد ←</button>
+        </div>
+        {(() => {
+          const top = [...agg.perf].filter((r) => r.delivered > 0).sort((a, b) => b.delivered - a.delivered || b.net - a.net).slice(0, 10);
+          const mx = Math.max(1, ...top.map((r) => r.delivered));
+          if (!top.length) return <p className="muted text-sm m-0">لا توجد مبيعات مسلّمة في هذه الفترة.</p>;
+          return (
+            <ol className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
+              {top.map((r, i) => (
+                <li key={r.sku} className="flex items-center gap-3">
+                  <span className="num font-bold" style={{ width: 24 }}>{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between gap-2 text-sm"><button className="btn btn-sm truncate" onClick={() => setDetail(r.sku)}>{r.name}</button><span className="num font-semibold">{r.delivered} قطعة</span></div>
+                    <Bar pct={(r.delivered / mx) * 100} />
+                  </div>
+                  <Money v={r.net} cls={r.net < 0 ? 'k-bad' : 'k-good'} />
+                </li>))}
+            </ol>
+          );
+        })()}
+        {detail && <ProductDetail state={state} sku={detail} onClose={() => setDetail(null)} />}
       </div>
 
       <div className="card p-4 min-w-0">
@@ -872,10 +1168,19 @@ function ProductForm({ initial, onSave, onClose, skus }) {
                 </select>
               </Field>
               <Field id={'i-c-' + i.id} label="التصنيف المالي">
-                <select id={'i-c-' + i.id} className="input" value={i.cat} onChange={(e) => setItem(i.id, 'cat', e.target.value)}>
+                <select id={'i-c-' + i.id} className="input" value={i.cat} onChange={(e) => { const v = e.target.value; setItem(i.id, 'cat', v); if (v === 'tier') { if (!i.from) setItem(i.id, 'from', 2000); if (!i.step) setItem(i.id, 'step', 1000); } }}>
                   {Object.entries(CATS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select>
               </Field>
+              {i.cat === 'tier' && (
+                <>
+                  <Field id={'i-f-' + i.id} label="يبدأ من إجمالي أوردر (ج)"><input id={'i-f-' + i.id} type="number" min="1" className="input" value={i.from || ''} onChange={(e) => setItem(i.id, 'from', e.target.value)} /></Field>
+                  <Field id={'i-s-' + i.id} label="ويتكرر كل (ج)"><input id={'i-s-' + i.id} type="number" min="1" className="input" value={i.step || ''} onChange={(e) => setItem(i.id, 'step', e.target.value)} /></Field>
+                  <div className="text-xs muted" style={{ gridColumn: '1 / -1' }}>
+                    يُخصم {money(Number(i.value) || 0)} ج عند {Number(i.from) || 2000} ج، ومرة تانية عند {(Number(i.from) || 2000) + (Number(i.step) || 1000)} ج، وهكذا كل {Number(i.step) || 1000} ج. وتحت {Number(i.from) || 2000} ج لا يُخصم شيء.
+                  </div>
+                </>
+              )}
               <button className="btn btn-sm btn-danger" onClick={() => delItem(i.id)}>حذف البند</button>
             </div>
           ))}
@@ -906,6 +1211,23 @@ function ProductForm({ initial, onSave, onClose, skus }) {
 function Products({ state, setState, toast }) {
   const ask = useContext(ConfirmCtx);
   const [edit, setEdit] = useState(null);
+  const sel = useSelect();
+  const allIds = state.products.map((x) => x.id);
+  const selSkus = () => state.products.filter((x) => sel.has(x.id)).map((x) => x.sku);
+  const updateCosts = (onlyOpen) => {
+    const skus = new Set(selSkus());
+    const hit = (o) => o.lines.some((l) => skus.has(l.sku)) && (!onlyOpen || (o.status !== 'delivered' && o.status !== 'returned'));
+    const n = state.orders.filter(hit).length;
+    if (!n) return toast('لا توجد أوردرات تحتوي المنتجات المحددة.');
+    ask(`تحديث التكاليف في ${n} أوردر${onlyOpen ? ' (غير المسلّمة فقط)' : ''} لتطابق تكاليف المنتجات الحالية؟ سيتغير ربح هذه الأوردرات.`, () => {
+      setState((st) => ({ ...st, orders: st.orders.map((o) => (hit(o) ? refreshCosts(o, st.products) : o)) }));
+      toast(`تم تحديث التكاليف في ${n} أوردر`);
+    }, 'تحديث التكاليف');
+  };
+  const delSelected = () => {
+    const ids = new Set(sel.sel);
+    ask(`حذف ${ids.size} منتج؟ الأوردرات السابقة تحتفظ ببياناتها.`, () => { setState((s) => ({ ...s, products: s.products.filter((x) => !ids.has(x.id)) })); sel.stop(); toast('تم حذف المنتجات المحددة'); });
+  };
   const save = (p) => {
     setState((s) => {
       const exists = s.products.some((x) => x.id === p.id);
@@ -918,8 +1240,13 @@ function Products({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="muted text-sm m-0">كل منتج له بنود تكلفة خاصة به. الأوردرات القديمة تحتفظ بالبنود التي كانت وقت إنشائها.</p>
-        <button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button>
+        <div className="flex gap-2"><SelToggle s={sel} /><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
       </div>
+      <SelBar s={sel} ids={allIds}>
+        <button className="btn btn-sm btn-primary" onClick={() => updateCosts(false)}>تحديث التكاليف في كل أوردراتها</button>
+        <button className="btn btn-sm" onClick={() => updateCosts(true)}>تحديث في الأوردرات غير المسلّمة فقط</button>
+        <button className="btn btn-sm btn-danger" onClick={delSelected}>حذف المحدد</button>
+      </SelBar>
       {state.products.length === 0 ? (
         <div className="card p-8 text-center"><p className="muted mb-3">لم تضف أي منتج بعد.</p><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>أضف أول منتج</button></div>
       ) : (
@@ -940,7 +1267,8 @@ function Products({ state, setState, toast }) {
                   <span className="muted">ربح فوري / قطعة</span><Money v={c.immediate} cls="k-good" />
                   <span className="muted">معلق / قطعة</span><Money v={c.pendingOut} cls="k-pending" />
                 </div>
-                <div className="flex gap-2 mt-auto">
+                <div className="flex gap-2 mt-auto items-center">
+                  <SelBox s={sel} id={p.id} label={p.name} />
                   <button className="btn btn-sm" onClick={() => setEdit(p)}>تعديل</button>
                   <button className="btn btn-sm btn-danger" onClick={() => del(p)}>حذف</button>
                 </div>
@@ -1079,7 +1407,7 @@ function BatchForm({ state, initial, onSave, onClose }) {
               </Field>
               <Field id={'bi-c-' + i.id} label="التصنيف المالي">
                 <select id={'bi-c-' + i.id} className="input" value={i.cat} onChange={(e) => setItem(i.id, 'cat', e.target.value)}>
-                  {Object.entries(CATS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  {Object.entries(CATS).filter(([k]) => k !== 'tier').map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select>
               </Field>
               <button className="btn btn-sm btn-danger" onClick={() => delItem(i.id)}>حذف البند</button>
@@ -1107,6 +1435,12 @@ function BatchForm({ state, initial, onSave, onClose }) {
 function Inventory({ state, setState, toast }) {
   const ask = useContext(ConfirmCtx);
   const [edit, setEdit] = useState(null);
+  const sel = useSelect();
+  const delSelected = () => {
+    const ids = new Set(sel.sel);
+    const linked = state.orders.filter((o) => o.lines.some((l) => ids.has(l.batchId))).length;
+    ask(`حذف ${ids.size} مخزون؟` + (linked ? ` يوجد ${linked} أوردر مرتبط وسيُحسب بتكلفة المنتج العادية.` : ''), () => { setState((s) => ({ ...s, batches: s.batches.filter((x) => !ids.has(x.id)) })); sel.stop(); toast('تم حذف المخزون المحدد'); });
+  };
   const low = state.settings.lowStock;
   const used = useMemo(() => usedMap(state.orders, null), [state.orders]);
   const perf = useMemo(() => {
@@ -1147,9 +1481,13 @@ function Inventory({ state, setState, toast }) {
             <input id="low-stock" type="number" min="0" className="input" style={{ width: 120 }} value={low}
               onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0); setState((s) => ({ ...s, settings: { ...s.settings, lowStock: v } })); }} />
           </Field>
+          <SelToggle s={sel} />
           <button className="btn btn-primary" onClick={() => setEdit(blankBatch())}>+ مخزون جديد</button>
         </div>
       </div>
+      <SelBar s={sel} ids={state.batches.map((x) => x.id)}>
+        <button className="btn btn-sm btn-danger" onClick={delSelected}>حذف المحدد</button>
+      </SelBar>
       <p className="muted text-xs m-0">كل مخزون هو دفعة شراء بتكاليفها الخاصة (شحن، تالف…). الأوردر يسحب من أقدم دفعة بها كمية، ويُخصم عليه سعر القطعة وتكاليف الدفعة مع تكاليف المنتج. المرتجع يرجع للمخزون.</p>
 
       {list.length === 0 ? (
@@ -1198,7 +1536,8 @@ function Inventory({ state, setState, toast }) {
                   <span className="muted">مبيعات الدفعة: <Money v={pf.sales} cls="" /></span>
                   <span className="muted">ربحها الفعلي: <Money v={pf.net} cls={pf.net < 0 ? 'k-bad' : 'k-good'} /></span>
                 </div>
-                <div className="flex gap-2 mt-auto flex-wrap">
+                <div className="flex gap-2 mt-auto flex-wrap items-center">
+                  <SelBox s={sel} id={b.id} label={b.name} />
                   <button className="btn btn-sm" onClick={() => setEdit(b)}>تعديل</button>
                   <button className="btn btn-sm" onClick={() => copy(b)}>نسخ</button>
                   <button className="btn btn-sm btn-danger" onClick={() => del(b)}>حذف</button>
@@ -1209,6 +1548,326 @@ function Inventory({ state, setState, toast }) {
         </div>
       )}
       {edit && <BatchForm state={state} initial={edit} onClose={() => setEdit(null)} onSave={save} />}
+    </div>
+  );
+}
+
+/* ---------- Reports ---------- */
+function Bar({ pct, color }) { return <div className="rbar" style={{ direction: 'ltr' }}><div style={{ width: Math.max(0, Math.min(100, pct || 0)) + '%', background: color || 'var(--accent)' }} /></div>; }
+function RSection({ title, hint, children }) {
+  return (
+    <section className="card p-4 flex flex-col gap-3 min-w-0">
+      <div><h3 className="font-bold m-0">{title}</h3>{hint && <p className="muted text-xs mt-1 mb-0">{hint}</p>}</div>
+      {children}
+    </section>
+  );
+}
+const pctOf = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+
+function Reports({ state }) {
+  const [per, setPer] = useState({ key: 'all' });
+  const [win, setWin] = useState(14);
+  const low = state.settings.lowStock;
+
+  const R = useMemo(() => {
+    const now = Date.now();
+    const orders = state.orders.filter((o) => inPeriod(o.createdAt, per));
+    const causes = {}; Object.keys(CAUSES).forEach((k) => { causes[k] = { n: 0, loss: 0, reasons: {} }; });
+    const bb = {}, vm = {}, pm = {}, gm = {}, cm = {};
+    let closed = 0, returned = 0, delivered = 0, totalLoss = 0, sales = 0, net = 0;
+    orders.forEach((o) => {
+      const c = calcOrder(o);
+      const isRet = o.status === 'returned', isDel = o.status === 'delivered';
+      const isClosed = isRet || isDel;
+      const cz = isRet ? causeOf(o) : '';
+      if (isClosed) closed++;
+      if (isDel) { delivered++; sales += c.revenue; net += c.immediate; }
+      if (isRet) {
+        returned++;
+        const loss = -(c.fundDelta + c.immediate);
+        causes[cz].n++; causes[cz].loss += loss; totalLoss += loss;
+        const rs = o.returnReason || 'بدون سبب'; causes[cz].reasons[rs] = (causes[cz].reasons[rs] || 0) + 1;
+      }
+      const seen = new Set();
+      o.lines.forEach((l, i) => {
+        const pl = c.perLine[i] || { rev: 0, immediate: 0 };
+        const bid = l.batchId || '';
+        const bs = bb[bid] || (bb[bid] = { id: bid, closed: 0, returned: 0, causeN: {}, sold: 0, retQty: 0, defQty: 0, sales: 0, net: 0 });
+        if (isClosed && !seen.has(bid)) { seen.add(bid); bs.closed++; if (isRet) { bs.returned++; bs.causeN[cz] = (bs.causeN[cz] || 0) + 1; } }
+        if (isDel) { bs.sold += l.qty; bs.sales += pl.rev; bs.net += pl.immediate; }
+        if (isRet) { bs.retQty += l.qty; if (cz === 'factory') bs.defQty += l.qty; }
+        const vk = vKey(l.sku, l.color, l.size);
+        const v = vm[vk] || (vm[vk] = { sku: l.sku, name: l.name, color: l.color || '', size: l.size || '', sold: 0, ret: 0, net: 0 });
+        const pr = pm[l.sku] || (pm[l.sku] = { sku: l.sku, name: l.name, sold: 0, ret: 0, net: 0, reasons: {} });
+        if (isDel) { v.sold += l.qty; v.net += pl.immediate; pr.sold += l.qty; pr.net += pl.immediate; }
+        if (isRet) { v.ret += l.qty; pr.ret += l.qty; const rs = o.returnReason || 'بدون سبب'; pr.reasons[rs] = (pr.reasons[rs] || 0) + 1; }
+      });
+      if (isClosed) {
+        const gv = o.governorate || 'غير محدد';
+        const g = gm[gv] || (gm[gv] = { gov: gv, n: 0, ret: 0, net: 0 });
+        g.n++; if (isRet) g.ret++; if (isDel) g.net += c.immediate; else g.net += c.immediate;
+      }
+      if (isDel) {
+        const k = o.phone || o.name;
+        const cu = cm[k] || (cm[k] = { name: o.name, phone: o.phone, n: 0, net: 0 });
+        cu.n++; cu.net += c.immediate;
+      }
+    });
+
+    // batches (all-time stock, period-filtered sales)
+    const usedAll = usedMap(state.orders, null);
+    const baseOf = (b, sku) => {
+      const bp = b.products.find((x) => x.sku === sku); const pr = state.products.find((x) => x.sku === sku);
+      const v = bp && bp.baseCost !== '' && bp.baseCost != null ? Number(bp.baseCost) : (pr ? Number(pr.baseCost) : 0);
+      return Number(v) || 0;
+    };
+    const batches = state.batches.map((b) => {
+      const st = bb[b.id] || { closed: 0, returned: 0, causeN: {}, sold: 0, retQty: 0, defQty: 0, sales: 0, net: 0 };
+      const q = batchTotalQty(b);
+      const tq = Math.max(1, q);
+      const itemsTotal = (b.items || []).reduce((t, it) => t + (it.mode === 'batch' ? Number(it.value) || 0 : (Number(it.value) || 0) * q), 0);
+      const goods = b.stock.reduce((t, r) => t + r.qty * baseOf(b, r.sku), 0);
+      let remQty = 0, remCap = 0;
+      b.stock.forEach((r) => { const rem = Math.max(0, remaining(b, r, usedAll)); remQty += rem; remCap += rem * (baseOf(b, r.sku) + (batchPerPiece(b).reduce((t, i) => t + i.value, 0))); });
+      return { ...st, id: b.id, name: b.name, date: b.date, q, invested: goods + itemsTotal, remQty, remCap, perPiece: st.sold ? st.net / st.sold : 0, soldPct: pctOf(q - remQty, q) };
+    });
+    if (bb['']) batches.push({ ...bb[''], id: '', name: 'بدون مخزون', q: 0, invested: 0, remQty: 0, remCap: 0, perPiece: bb[''].sold ? bb[''].net / bb[''].sold : 0, soldPct: 0, noBatch: true });
+
+    // forecast
+    const since = now - win * DAY;
+    const speed = {};
+    state.orders.forEach((o) => {
+      if (o.createdAt < since || o.status === 'returned' || o.status === 'noanswer') return;
+      o.lines.forEach((l) => { const k = vKey(l.sku, l.color, l.size); speed[k] = (speed[k] || 0) + l.qty; });
+    });
+    const stockV = {};
+    state.batches.forEach((b) => b.stock.forEach((r) => {
+      const k = vKey(r.sku, r.color, r.size);
+      const pr = state.products.find((x) => x.sku === r.sku);
+      const o = stockV[k] || (stockV[k] = { sku: r.sku, name: pr ? pr.name : ((b.products.find((x) => x.sku === r.sku) || {}).name || r.sku), color: r.color || '', size: r.size || '', rem: 0, cost: baseOf(b, r.sku) });
+      o.rem += Math.max(0, remaining(b, r, usedAll));
+    }));
+    const forecast = Object.entries(stockV).map(([k, v]) => {
+      const perDay = (speed[k] || 0) / win;
+      const days = perDay > 0 ? v.rem / perDay : Infinity;
+      return { ...v, perDay, days, need30: perDay > 0 ? Math.max(0, Math.ceil(perDay * 30 - v.rem)) : 0 };
+    }).filter((v) => v.rem > 0 || v.perDay > 0).sort((a, b) => a.days - b.days);
+    const dead = forecast.filter((v) => v.rem > 0 && !(state.orders.some((o) => o.createdAt >= now - 30 * DAY && o.status !== 'returned' && o.status !== 'noanswer' && o.lines.some((l) => vKey(l.sku, l.color, l.size) === vKey(v.sku, v.color, v.size)))));
+
+    const adsTotal = state.ads.filter((a) => inPeriod(a.date, per)).reduce((t, a) => t + a.amount, 0);
+    const variants = Object.values(vm), prods = Object.values(pm);
+    return {
+      closed, returned, delivered, totalLoss, sales, net, causes, batches, forecast, dead, adsTotal,
+      variants: variants.sort((a, b) => b.sold - a.sold || b.net - a.net),
+      prods,
+      govs: Object.values(gm).sort((a, b) => pctOf(b.ret, b.n) - pctOf(a.ret, a.n) || b.n - a.n),
+      custs: Object.values(cm).sort((a, b) => b.net - a.net),
+    };
+  }, [state.orders, state.batches, state.products, state.ads, per, win, state.settings.returnFee]);
+
+  const retPct = pctOf(R.returned, R.closed);
+  const topCause = Object.entries(R.causes).sort((a, b) => b[1].n - a[1].n)[0];
+  const bestV = R.variants.find((v) => v.sold > 0);
+  const worstP = [...R.prods].filter((x) => x.ret > 0).sort((a, b) => pctOf(b.ret, b.sold + b.ret) - pctOf(a.ret, a.sold + a.ret))[0];
+  const bestB = [...R.batches].filter((b) => b.sold > 0 && !b.noBatch).sort((a, b) => b.perPiece - a.perPiece)[0];
+  const soon = R.forecast.filter((v) => v.days < 7 && v.rem > 0);
+  const worstG = R.govs.filter((g) => g.n >= 2 && g.ret > 0)[0];
+  const insights = [];
+  if (bestV) insights.push(`الأكثر مبيعاً: ${bestV.name} (${variantLabel(bestV.color, bestV.size)}) — ${bestV.sold} قطعة.`);
+  if (worstP) insights.push(`أعلى منتج مرتجعات: ${worstP.name} بنسبة ${pctOf(worstP.ret, worstP.sold + worstP.ret)}%.`);
+  if (topCause && topCause[1].n > 0) insights.push(`أكتر سبب مرتجعات: ${CAUSES[topCause[0]].label} (${topCause[1].n} أوردر).`);
+  if (bestB) insights.push(`أفضل شحنة: ${bestB.name} بربح ${money(bestB.perPiece)} ج للقطعة.`);
+  if (soon.length) insights.push(`قاربت على النفاد خلال أسبوع: ${soon.slice(0, 3).map((v) => v.name + ' (' + variantLabel(v.color, v.size) + ')').join('، ')}.`);
+  if (worstG) insights.push(`أعلى محافظة مرتجعات: ${worstG.gov} (${pctOf(worstG.ret, worstG.n)}%).`);
+  if (R.dead.length) insights.push(`${R.dead.length} نوع مخزون راكد (مفيش عليه مبيعات من 30 يوم).`);
+
+  const dayTxt = (d) => (d === Infinity ? 'لا توجد مبيعات' : d < 1 ? 'أقل من يوم' : Math.round(d) + ' يوم');
+  const retTotal = R.returned;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PeriodBar per={per} setPer={setPer} />
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+        <Stat label="أوردرات منتهية (تسليم + مرتجع)"><span className="num">{R.closed}</span></Stat>
+        <Stat label="نسبة المرتجعات" tone={retPct >= 30 ? 'k-bad' : ''}><span className="num">{retPct}%</span></Stat>
+        <Stat label="خسارة المرتجعات" tone="k-bad" note="غرامة المرتجع + فرق الشحن"><Money v={R.totalLoss} /></Stat>
+        <Stat label="صافي الربح" tone="k-good" note="قبل الإعلانات"><Money v={R.net} /></Stat>
+      </div>
+
+      <RSection title="خلاصة سريعة">
+        {insights.length === 0 ? <p className="muted text-sm m-0">لسه مفيش بيانات كفاية.</p> : (
+          <ul className="m-0 ps-5 text-sm flex flex-col gap-1">{insights.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        )}
+      </RSection>
+
+      <RSection title="أسباب المرتجعات (مين المسؤول؟)" hint="النسبة من إجمالي المرتجعات في الفترة، والخسارة = غرامة المرتجع + فرق الشحن.">
+        {retTotal === 0 ? <p className="muted text-sm m-0">لا توجد مرتجعات في هذه الفترة.</p> : (
+          <div className="flex flex-col gap-3">
+            {Object.entries(R.causes).filter(([, c]) => c.n > 0).sort((a, b) => b[1].n - a[1].n).map(([k, c]) => (
+              <div key={k}>
+                <div className="flex justify-between gap-2 text-sm flex-wrap">
+                  <span className="font-semibold">{CAUSES[k].label}</span>
+                  <span><span className="num">{c.n}</span> أوردر • <span className="num">{pctOf(c.n, retTotal)}%</span> من المرتجعات • خسارة <Money v={c.loss} cls="k-bad" /></span>
+                </div>
+                <Bar pct={pctOf(c.n, retTotal)} color={CAUSES[k].color} />
+                <div className="text-xs muted mt-1">{Object.entries(c.reasons).map(([r, n]) => r + ' (' + n + ')').join(' • ')}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="مرتجعات كل شحنة" hint="نسبة المرتجع من الأوردرات المنتهية اللي سحبت من الشحنة، موزعة حسب المسؤول. القطع التالفة هي اللي ترجع للمصنع.">
+        {R.batches.length === 0 ? <p className="muted text-sm m-0">أضف مخزون أولاً.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 640 }}>
+              <thead><tr><th>الشحنة</th><th>أوردرات</th><th>مرتجع</th><th>النسبة</th>{Object.entries(CAUSES).filter(([k]) => k !== 'other' && k !== 'store').map(([k, v]) => <th key={k}>{v.label.replace(' (ترجع للمصنع)', '')}</th>)}<th>قطع تالفة للمصنع</th></tr></thead>
+              <tbody>
+                {R.batches.map((b) => (
+                  <tr key={b.id || 'none'}>
+                    <td className="font-semibold">{b.name}</td><td className="num">{b.closed}</td><td className="num">{b.returned}</td>
+                    <td><span className={'num ' + (pctOf(b.returned, b.closed) >= 30 ? 'k-bad' : '')}>{pctOf(b.returned, b.closed)}%</span></td>
+                    {['customer', 'shipping', 'factory'].map((k) => <td key={k} className="num">{b.causeN[k] || 0} <span className="muted text-xs">({pctOf(b.causeN[k] || 0, b.closed)}%)</span></td>)}
+                    <td className="num">{b.defQty}</td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="مقارنة أرباح الشحنات" hint="الربح الفعلي بعد خصم تكاليف الشحنة. الأفضل = أعلى ربح للقطعة المباعة. رأس المال الراكد = تكلفة القطع اللي لسه متباعتش.">
+        {R.batches.filter((b) => !b.noBatch).length === 0 ? <p className="muted text-sm m-0">لا توجد شحنات.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 720 }}>
+              <thead><tr><th>الشحنة</th><th>اشتريت بـ</th><th>نسبة البيع</th><th>مباعة</th><th>مبيعات</th><th>صافي الربح</th><th>ربح القطعة</th><th>راكد</th></tr></thead>
+              <tbody>
+                {[...R.batches].filter((b) => !b.noBatch).sort((a, b) => b.perPiece - a.perPiece).map((b, i) => (
+                  <tr key={b.id}>
+                    <td className="font-semibold">{b.name}{i === 0 && b.sold > 0 && <span className="pill pill-delivered ms-2">الأفضل</span>}</td>
+                    <td><Money v={b.invested} /></td>
+                    <td style={{ minWidth: 90 }}><span className="num text-xs">{b.soldPct}%</span><Bar pct={b.soldPct} /></td>
+                    <td className="num">{b.sold}</td><td><Money v={b.sales} /></td>
+                    <td><Money v={b.net} cls={b.net < 0 ? 'k-bad' : 'k-good'} /></td>
+                    <td><Money v={b.perPiece} cls={b.perPiece < 0 ? 'k-bad' : ''} /></td>
+                    <td><Money v={b.remCap} cls="k-warn" /></td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="الأكثر مبيعاً (اللون والمقاس)" hint="اشتري منها أكتر في الدفعة الجاية. المرتجع % بيبين لو النوع ده بيرجع كتير.">
+        {R.variants.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 560 }}>
+              <thead><tr><th>#</th><th>المنتج</th><th>النوع</th><th>مباعة</th><th>مرتجعة</th><th>مرتجع %</th><th>صافي الربح</th></tr></thead>
+              <tbody>
+                {R.variants.slice(0, 12).map((v, i) => (
+                  <tr key={v.sku + v.color + v.size}>
+                    <td className="num muted">{i + 1}</td><td>{v.name}</td><td className="text-sm">{variantLabel(v.color, v.size)}</td>
+                    <td className="num font-semibold">{v.sold}</td><td className="num">{v.ret}</td>
+                    <td><span className={'num ' + (pctOf(v.ret, v.sold + v.ret) >= 30 ? 'k-bad' : '')}>{pctOf(v.ret, v.sold + v.ret)}%</span></td>
+                    <td><Money v={v.net} cls={v.net < 0 ? 'k-bad' : 'k-good'} /></td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="أكتر المنتجات مرتجعاً" hint="المنتج اللي نسبة مرتجعه عالية محتاج مراجعة (جودة، مقاس، وصف، أو مصنع).">
+        {R.prods.filter((x) => x.ret > 0).length === 0 ? <p className="muted text-sm m-0">لا توجد مرتجعات.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 520 }}>
+              <thead><tr><th>المنتج</th><th>مباعة</th><th>مرتجعة</th><th>نسبة المرتجع</th><th>أكتر سبب</th></tr></thead>
+              <tbody>
+                {[...R.prods].filter((x) => x.ret > 0).sort((a, b) => pctOf(b.ret, b.sold + b.ret) - pctOf(a.ret, a.sold + a.ret)).map((x) => {
+                  const top = Object.entries(x.reasons).sort((a, b) => b[1] - a[1])[0];
+                  return (
+                    <tr key={x.sku}>
+                      <td>{x.name}</td><td className="num">{x.sold}</td><td className="num">{x.ret}</td>
+                      <td style={{ minWidth: 110 }}><span className="num text-xs">{pctOf(x.ret, x.sold + x.ret)}%</span><Bar pct={pctOf(x.ret, x.sold + x.ret)} color="var(--bad)" /></td>
+                      <td className="text-sm">{top ? top[0] : '—'}</td>
+                    </tr>);
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="توقّع نفاد المخزون" hint="بناءً على سرعة البيع في آخر فترة (الأوردرات غير المرتجعة). الكمية المقترحة تكفي 30 يوم.">
+        <div className="seg" role="group" aria-label="فترة حساب السرعة">
+          {[7, 14, 30].map((d) => <button key={d} className={win === d ? 'on' : ''} onClick={() => setWin(d)}>آخر {d} يوم</button>)}
+        </div>
+        {R.forecast.length === 0 ? <p className="muted text-sm m-0">لا يوجد مخزون.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 640 }}>
+              <thead><tr><th>المنتج</th><th>النوع</th><th>المتبقي</th><th>سرعة البيع / يوم</th><th>يكفي</th><th>هينفد في</th><th>اطلب (30 يوم)</th></tr></thead>
+              <tbody>
+                {R.forecast.map((v) => (
+                  <tr key={v.sku + v.color + v.size}>
+                    <td>{v.name}</td><td className="text-sm">{variantLabel(v.color, v.size)}</td>
+                    <td><span className={'num font-semibold ' + (v.rem <= low ? 'k-warn' : '')}>{v.rem}</span></td>
+                    <td className="num">{(Math.round(v.perDay * 100) / 100).toString()}</td>
+                    <td><span className={v.days < 7 ? 'k-bad' : v.days < 14 ? 'k-warn' : ''}>{dayTxt(v.days)}</span></td>
+                    <td className="num text-sm">{v.days === Infinity || v.rem === 0 ? '—' : fmtDate(Date.now() + v.days * DAY)}</td>
+                    <td className="num">{v.need30 > 0 ? v.need30 : '—'}</td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      {R.dead.length > 0 && (
+        <RSection title="مخزون راكد" hint="أنواع لسه موجودة ومتباعتش في آخر 30 يوم. فكّر في خصم أو عرض.">
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 420 }}>
+              <thead><tr><th>المنتج</th><th>النوع</th><th>المتبقي</th><th>رأس المال المحبوس</th></tr></thead>
+              <tbody>{R.dead.map((v) => <tr key={v.sku + v.color + v.size}><td>{v.name}</td><td className="text-sm">{variantLabel(v.color, v.size)}</td><td className="num">{v.rem}</td><td><Money v={v.rem * v.cost} cls="k-warn" /></td></tr>)}</tbody>
+            </table>
+          </div>
+        </RSection>
+      )}
+
+      <RSection title="المحافظات" hint="المحافظة اللي نسبة مرتجعها عالية ممكن تحتاج تأكيد مشدد أو دفع مقدم.">
+        {R.govs.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 420 }}>
+              <thead><tr><th>المحافظة</th><th>أوردرات</th><th>مرتجع</th><th>النسبة</th><th>صافي الربح</th></tr></thead>
+              <tbody>
+                {R.govs.slice(0, 10).map((g) => (
+                  <tr key={g.gov}><td>{g.gov}</td><td className="num">{g.n}</td><td className="num">{g.ret}</td>
+                    <td><span className={'num ' + (pctOf(g.ret, g.n) >= 40 ? 'k-bad' : '')}>{pctOf(g.ret, g.n)}%</span></td>
+                    <td><Money v={g.net} cls={g.net < 0 ? 'k-bad' : ''} /></td></tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="أفضل العملاء">
+        {R.custs.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات.</p> : (
+          <div className="scroll-x">
+            <table className="tbl" style={{ minWidth: 380 }}>
+              <thead><tr><th>العميل</th><th>الهاتف</th><th>أوردرات مسلّمة</th><th>صافي الربح منه</th></tr></thead>
+              <tbody>{R.custs.slice(0, 8).map((c, i) => <tr key={i}><td>{c.name}</td><td className="num text-sm">{c.phone}</td><td className="num">{c.n}</td><td><Money v={c.net} cls="k-good" /></td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </RSection>
+
+      <RSection title="كفاءة الإعلانات">
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+          <Stat label="مصروف الإعلانات"><Money v={R.adsTotal} /></Stat>
+          <Stat label="تكلفة الأوردر المسلّم"><Money v={R.delivered ? R.adsTotal / R.delivered : 0} /></Stat>
+          <Stat label="عائد الإعلان (مبيعات ÷ إعلان)"><span className="num">{R.adsTotal ? (Math.round((R.sales / R.adsTotal) * 10) / 10) : '—'}</span></Stat>
+          <Stat label="الربح بعد الإعلانات" tone={R.net - R.adsTotal < 0 ? 'k-bad' : 'k-good'}><Money v={R.net - R.adsTotal} /></Stat>
+        </div>
+      </RSection>
     </div>
   );
 }
@@ -1235,7 +1894,7 @@ function CustomerHistory({ st, th }) {
   );
 }
 
-function OrderForm({ state, initial, onSave, onClose }) {
+function OrderForm({ state, initial, onSave, onClose, onReject }) {
   const th = state.settings.riskThreshold;
   const nextNo = useMemo(() => {
     const nums = state.orders.map((o) => parseInt(o.no, 10)).filter((n) => !isNaN(n));
@@ -1245,7 +1904,7 @@ function OrderForm({ state, initial, onSave, onClose }) {
     no: initial ? initial.no : nextNo, date: dstr(initial ? initial.createdAt : Date.now()),
     name: initial ? initial.name : '', phone: initial ? initial.phone : '', governorate: initial ? initial.governorate : '',
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
-    status: initial ? initial.status : 'confirmed', reason: initial ? initial.returnReason : '',
+    status: initial ? initial.status : 'confirmed', reason: initial ? initial.returnReason : '', cause: initial ? (initial.status === 'returned' ? causeOf(initial) : 'other') : 'other',
     shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '',
     rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
       : [blankRow(state)],
@@ -1310,12 +1969,16 @@ function OrderForm({ state, initial, onSave, onClose }) {
     }
     if (!lines.length) return setErr('اختر منتجاً واحداً على الأقل.');
     if (f.status === 'returned' && !f.reason.trim()) return setErr('اختر سبب المرتجع أو اكتبه.');
+    if (f.status !== 'returned') {
+      const prob = stockProblem(state, f.rows, initial);
+      if (prob) { if (onReject) onReject(`أوردر #${no} (${f.name.trim()}) اترفض: ${prob}`); return setErr(prob + ' (لا يمكن حفظ الأوردر)'); }
+    }
     if (f.shipDiff !== '' && isNaN(Number(f.shipDiff))) return setErr('فرق الشحن يجب أن يكون رقماً.');
     const sameDate = initial && f.date === dstr(initial.createdAt);
     const t = sameDate ? initial.createdAt : mkCreatedAt(f.date);
     let base = initial ? { ...initial } : { id: uid(), status: 'confirmed', deliveredAt: null, released: false, returnReason: '' };
     base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: Number(f.shipDiff) || 0, lines };
-    const out = applyStatus(base, f.status, f.reason.trim());
+    const out = applyStatus(base, f.status, f.reason.trim(), f.cause);
     if (!initial && f.status === 'delivered') out.deliveredAt = t;
     onSave(out);
   };
@@ -1332,7 +1995,7 @@ function OrderForm({ state, initial, onSave, onClose }) {
           </select>
         </Field>
       </div>
-      {f.status === 'returned' && <div className="mt-3"><ReasonPicker value={f.reason} onChange={(v) => set('reason', v)} idp="of" /></div>}
+      {f.status === 'returned' && <div className="mt-3"><ReasonPicker value={f.reason} onChange={(v) => set('reason', v)} cause={f.cause} onCause={(v) => set('cause', v)} idp="of" /></div>}
 
       <h3 className="font-bold mt-5 mb-2">بيانات العميل</h3>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
@@ -1459,7 +2122,7 @@ function OrderForm({ state, initial, onSave, onClose }) {
 const pick = (row, keys) => { for (const k of keys) if (row[k] !== undefined && row[k] !== '') return row[k]; return ''; };
 
 function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
-  const groups = new Map(); const unknown = new Set(); let skipped = 0;
+  const groups = new Map(); const unknown = new Set(); let skipped = 0; const noStock = [];
   const used = usedMap(orders0, null);
   rows.forEach((r) => {
     const no = String(pick(r, ['رقم الأوردر', 'order', 'order_no', 'no'])).trim();
@@ -1479,6 +2142,7 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
         note: String(pick(r, ['ملاحظة', 'ملاحظات', 'note'])).trim(),
         status: STATUS_MAP[String(pick(r, ['الحالة', 'status'])).trim()] || 'confirmed',
         reason: String(pick(r, ['سبب المرتجع', 'reason'])).trim(),
+        cause: (Object.entries(CAUSES).find(([k, v]) => v.label === String(pick(r, ['المسؤول عن المرتجع', 'cause'])).trim()) || [''])[0],
         date: parseAnyDate(pick(r, ['التاريخ', 'date'])),
         ship: Number(pick(r, ['فرق الشحن', 'shipDiff'])) || 0,
       });
@@ -1488,20 +2152,27 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
     const bname = String(pick(r, ['المخزون', 'batch'])).trim();
     let bt = bname ? batches.find((x) => x.name === bname) : null;
     if (!bt) bt = pickBatch(batches, used, p.sku, color, size, qty);
-    if (bt) { const k = bt.id + '|' + vKey(p.sku, color, size); used.set(k, (used.get(k) || 0) + qty); }
+    const grp = groups.get(no);
+    const srow = bt ? bt.stock.find((x) => x.sku === p.sku && (x.color || '') === color && (x.size || '') === size) : null;
+    const kk = bt ? bt.id + '|' + vKey(p.sku, color, size) : '';
+    if (grp.status !== 'returned') {
+      if (!bt || !srow || srow.qty - (used.get(kk) || 0) < qty) grp.bad = true;
+      else used.set(kk, (used.get(kk) || 0) + qty);
+    }
     groups.get(no).lines.push(snapshotLine(p, qty, { color, size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' }));
   });
   const orders = []; let noPhone = 0;
   groups.forEach((g) => {
     if (existingNos.has(g.no)) { skipped++; return; }
+    if (g.bad) { noStock.push(g.no); return; }
     if (!g.phone) noPhone++;
     const t = g.date == null ? Date.now() : (startOfDay(Date.now()) === g.date ? Date.now() : g.date);
     const base = { id: uid(), no: g.no, createdAt: t, name: g.name, phone: g.phone, governorate: g.governorate, city: g.city, address: g.address, note: g.note, lines: g.lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: g.ship };
-    const o = applyStatus(base, g.status, g.reason);
+    const o = applyStatus(base, g.status, g.reason, g.cause);
     if (g.status === 'delivered') o.deliveredAt = t;
     orders.push(o);
   });
-  return { orders, unknown: [...unknown], skipped, noPhone };
+  return { orders, unknown: [...unknown], skipped, noPhone, noStock };
 }
 
 function Orders({ state, setState, toast, per, setPer }) {
@@ -1511,7 +2182,9 @@ function Orders({ state, setState, toast, per, setPer }) {
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const fileRef = useRef(null);
+  const sel = useSelect();
   const now = Date.now();
+  const rejectAlert = (text) => setState((st) => (st.alerts.some((a) => a.text === text) ? st : { ...st, alerts: [...st.alerts, { id: uid(), type: 'rejected', at: Date.now(), text }] }));
   const th = state.settings.riskThreshold;
   const index = useMemo(() => buildIndex(state.orders, th), [state.orders, th]);
 
@@ -1528,14 +2201,30 @@ function Orders({ state, setState, toast, per, setPer }) {
   const changeStatus = (o, s) => {
     if (o.status === s) return;
     if (s === 'returned') return setReasonFor(o);
+    if (o.status === 'returned') {
+      const rows = o.lines.map((l) => ({ sku: l.sku, color: l.color, size: l.size, batchId: l.batchId, qty: l.qty })).filter((r) => r.batchId);
+      const prob = stockProblem(state, rows, null);
+      if (prob) { rejectAlert(`تغيير حالة أوردر #${o.no} اترفض: ${prob}`); return toast(prob); }
+    }
     setState((st) => ({ ...st, orders: st.orders.map((x) => (x.id === o.id ? applyStatus(x, s) : x)) }));
   };
-  const confirmReturn = (reason) => {
+  const confirmReturn = (reason, cause) => {
     const id = reasonFor.id;
-    setState((st) => ({ ...st, orders: st.orders.map((x) => (x.id === id ? applyStatus(x, 'returned', reason) : x)) }));
+    setState((st) => ({ ...st, orders: st.orders.map((x) => (x.id === id ? applyStatus(x, 'returned', reason, cause) : x)) }));
     setReasonFor(null); toast(`تم تسجيل المرتجع وخصم ${money(RETURN_PENALTY)} ج من الصندوق`);
   };
   const del = (o) => ask(`حذف الأوردر #${o.no}؟ سيتم تحديث الإحصائيات وسجل العميل.`, () => { setState((st) => ({ ...st, orders: st.orders.filter((x) => x.id !== o.id) })); toast('تم حذف الأوردر'); });
+  const refreshSelected = () => {
+    const ids = new Set(sel.sel);
+    ask(`تحديث التكاليف في ${ids.size} أوردر لتطابق تكاليف المنتجات الحالية؟ سيتغير ربحها.`, () => {
+      setState((st) => ({ ...st, orders: st.orders.map((o) => (ids.has(o.id) ? refreshCosts(o, st.products) : o)) }));
+      sel.stop(); toast(`تم تحديث التكاليف في ${ids.size} أوردر`);
+    }, 'تحديث التكاليف');
+  };
+  const delSelected = () => {
+    const ids = new Set(sel.sel);
+    ask(`حذف ${ids.size} أوردر؟ سيتم تحديث الإحصائيات وسجل العملاء.`, () => { setState((st) => ({ ...st, orders: st.orders.filter((x) => !ids.has(x.id)) })); sel.stop(); toast('تم حذف الأوردرات المحددة'); });
+  };
   const saveOrder = (o) => {
     setState((st) => {
       const exists = st.orders.some((x) => x.id === o.id);
@@ -1552,7 +2241,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       o.lines.forEach((l, i) => data.push({
         'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
         'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
-        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'الحالة': STATUS[o.status].label, 'سبب المرتجع': o.returnReason || '',
+        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'الحالة': STATUS[o.status].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
         'فرق الشحن': i === 0 ? (o.shipDiff || 0) : '',
         'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
         'أثر الصندوق': i === 0 ? c.fundDelta : '',
@@ -1576,9 +2265,10 @@ function Orders({ state, setState, toast, per, setPer }) {
       try {
         const wb = XLSX.read(rd.result, { type: 'array' });
         const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        const { orders, unknown, skipped, noPhone } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
+        const { orders, unknown, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
         if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
-        toast(`تم استيراد ${orders.length} أوردر` + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • SKU غير معروف: ${unknown.slice(0, 3).join('، ')}` : ''));
+        if (noStock.length) rejectAlert(`استيراد Excel: اترفضت ${noStock.length} أوردر لعدم توفر مخزون (${noStock.slice(0, 8).join('، ')}${noStock.length > 8 ? '…' : ''})`);
+        toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • SKU غير معروف: ${unknown.slice(0, 3).join('، ')}` : ''));
       } catch (err) { toast('تعذر قراءة الملف. تأكد أنه Excel صحيح.'); }
     };
     rd.readAsArrayBuffer(f); e.target.value = '';
@@ -1603,9 +2293,14 @@ function Orders({ state, setState, toast, per, setPer }) {
           <button className="btn btn-sm" onClick={exportXlsx}>⬇ تصدير Excel</button>
           <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد Excel</button>
           <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importXlsx} />
+          <SelToggle s={sel} />
           <button className="btn btn-primary" onClick={() => setForm({ order: null })}>+ أوردر جديد</button>
         </div>
       </div>
+      <SelBar s={sel} ids={rows.map((o) => o.id)}>
+        <button className="btn btn-sm btn-primary" onClick={refreshSelected}>تحديث التكاليف</button>
+        <button className="btn btn-sm btn-danger" onClick={delSelected}>حذف المحدد</button>
+      </SelBar>
 
       <div className="card scroll-x">
         {rows.length === 0 ? (
@@ -1631,7 +2326,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td><Money v={c.total} /></td>
                     <td>
                       <StatusPill s={o.status} />
-                      {o.status === 'returned' && o.returnReason && <div className="text-xs k-bad mt-1">{o.returnReason}</div>}
+                      {o.status === 'returned' && o.returnReason && <div className="text-xs k-bad mt-1">{o.returnReason} • {CAUSES[causeOf(o)].label}</div>}
                     </td>
                     <td>
                       {o.status === 'returned' ? <span className="muted text-sm">صندوق: <Money v={-RETURN_PENALTY} cls="k-bad" />{c.ship ? <> • شحن: <Money v={-c.ship} cls="k-bad" /></> : null}</span>
@@ -1645,7 +2340,8 @@ function Orders({ state, setState, toast, per, setPer }) {
                       </select>
                     </td>
                     <td>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 items-center">
+                        <SelBox s={sel} id={o.id} label={'الأوردر ' + o.no} />
                         <button className="btn btn-sm" onClick={() => setForm({ order: o })}>تعديل</button>
                         <button className="btn btn-sm btn-danger" onClick={() => del(o)} aria-label="حذف الأوردر">حذف</button>
                       </div>
@@ -1661,7 +2357,7 @@ function Orders({ state, setState, toast, per, setPer }) {
         <p className="muted text-xs m-0"><span className="num">{rows.length}</span> أوردر معروض. التصدير يشمل الأوردرات المعروضة فقط. الاستيراد يطابق SKU مع المنتجات المسجلة ويقبل الأعمدة: رقم الأوردر، الاسم، رقم الهاتف، المحافظة، المدينة / المنطقة، العنوان، ملاحظة، SKU، الكمية، الحالة، سبب المرتجع، التاريخ، فرق الشحن.</p>
         <button className="btn btn-sm" onClick={exportTemplate}>تحميل نموذج ملف الاستيراد</button>
       </div>
-      {form && <OrderForm state={state} initial={form.order} onClose={() => setForm(null)} onSave={saveOrder} />}
+      {form && <OrderForm state={state} initial={form.order} onClose={() => setForm(null)} onSave={saveOrder} onReject={rejectAlert} />}
       {reasonFor && <ReasonModal no={reasonFor.no} onClose={() => setReasonFor(null)} onConfirm={confirmReturn} />}
     </div>
   );
@@ -1783,7 +2479,7 @@ function Backup({ state, setState, toast, where }) {
   const ask = useContext(ConfirmCtx);
   const fileRef = useRef(null);
   const exportJson = async () => {
-    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, orders: state.orders, customers: state.customers, ads: state.ads, settings: state.settings };
+    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, orders: state.orders, customers: state.customers, ads: state.ads, alerts: state.alerts, settings: state.settings };
     await saveFile('backup-' + dstr(Date.now()) + '.json', JSON.stringify(data, null, 2), toast);
   };
   const restore = (e) => {
@@ -1823,7 +2519,7 @@ function Backup({ state, setState, toast, where }) {
 }
 
 /* ---------- App ---------- */
-const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ الاحتياطي', '⇩']];
+const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ الاحتياطي', '⇩']];
 
 function App({ userId, email, onLogout }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
@@ -1888,7 +2584,7 @@ function App({ userId, email, onLogout }) {
           </div>
         </aside>
         <main className="flex-1 min-w-0">
-          <h1 className="text-2xl font-extrabold mb-4">{title}</h1>
+          <div className="flex items-center justify-between gap-3 mb-4"><h1 className="text-2xl font-extrabold m-0">{title}</h1><NotifBell state={state} setState={setState} /></div>
           {state.demo && (
             <div className="card p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-sm" style={{ borderColor: 'var(--accent)' }}>
               <span>هذه بيانات مثال لتجربة الأداة. امسحها لتبدأ ببياناتك.</span>
@@ -1898,6 +2594,8 @@ function App({ userId, email, onLogout }) {
           {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
           {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} />}
+          {tab === 'reports' && <Reports state={state} />}
+          {tab === 'winners' && <Winners state={state} />}
           {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
           {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} />}
