@@ -937,11 +937,15 @@ function Winners({ state }) {
 
 /* ---------- EasyOrders inbox ---------- */
 const arNorm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ابداع/g, 'ارجاع').replace(/\s+/g, ' ').trim();
-function eoSub(x) {
+function eoSub(x) { return eoSubStrict(x) || 'review'; }
+function eoSubStrict(x) {
+  if (x == null || x === '') return '';
   const n = arNorm(x);
   const hit = SUB.find((z) => arNorm(z.label) === n);
   if (hit) return hit.key;
   const t = String(x || '').toLowerCase().replace(/[\s-]/g, '_');
+  const EO_EXACT = { pending: 'review', confirmed: 'confirmed', pending_payment: 'awaiting_payment', paid: 'paid', paid_failed: 'payment_failed', processing: 'preparing', waiting_for_pickup: 'awaiting_shipping', in_delivery: 'shipping', delivered: 'delivered', canceled: 'cancelled', cancelled: 'cancelled', returning_from_delivery: 'returned', request_refund: 'return_requested', refund_in_progress: 'returning', refunded: 'return_done' };
+  if (EO_EXACT[t]) return EO_EXACT[t];
   if (/return_request|request(ed)?_return|customer_return|return_asked/.test(t)) return 'return_requested';
   if (/returning|return_in_progress|return_progress|in_return|return_processing/.test(t)) return 'returning';
   if (/return_done|return_complete|returned_done|refunded|return_received/.test(t)) return 'return_done';
@@ -949,14 +953,20 @@ function eoSub(x) {
   if (/cancel|reject/.test(t)) return 'cancelled';
   if (/return|refund/.test(t)) return 'returned';
   if (/awaiting_pay|pending_pay|unpaid|waiting_pay/.test(t)) return 'awaiting_payment';
-  if (/awaiting_ship|ready_to_ship|waiting_ship|pending_ship/.test(t)) return 'awaiting_shipping';
+  if (/(await|wait|pend|ready|to_be).*ship|ship.*(await|wait|pend)/.test(t)) return 'awaiting_shipping';
+  if (/انتظار.*شحن|جاهز.*شحن|شحن.*انتظار/.test(n)) return 'awaiting_shipping';
+  if (/انتظار.*دفع/.test(n)) return 'awaiting_payment';
+  if (/تجهيز|تحضير/.test(n)) return 'preparing';
+  if (/توصيل/.test(n) && /قيد|جاري/.test(n)) return 'shipping';
+  if (/تم.*توصيل|تم.*تسليم/.test(n)) return 'delivered';
   if (/undeliver/.test(t)) return 'shipping';
   if (/deliver/.test(t) && !/ing$/.test(t) && !/out_for/.test(t)) return 'delivered';
   if (/ship|out_for|transit|dispatch|on_the_way|delivering/.test(t)) return 'shipping';
   if (/prepar|process/.test(t)) return 'preparing';
   if (/paid/.test(t)) return 'paid';
   if (/confirm/.test(t)) return 'confirmed';
-  return 'review';
+  if (/review|pending|new$|created/.test(t)) return 'review';
+  return '';
 }
 function eoCollect(v, out) {
   if (v == null) return;
@@ -977,14 +987,22 @@ function processInbox(st) {
       const o = orders.find((x) => x.eoId === eoId);
       if (!o) { if (Date.now() - (item.at || 0) < 3 * DAY) keep.push(item); else changed = true; return; }
       changed = true;
-      const nsub = eoSub(raw.new_status); const ns = SUBK[nsub].kind;
+      const nsub = eoSubStrict(raw.new_status); 
+      if (!nsub) { note(`أوردر #${o.no}: وصلت حالة غير معروفة من إيزي أوردرز ("${raw.new_status}"). ابعتها للمطوّر عشان تتضاف.`); return; }
+      const ns = SUBK[nsub].kind;
       if (subOf(o) !== nsub) orders = orders.map((x) => (x.id === o.id ? applyStatus(x, ns, ns === 'returned' ? 'مرتجع من الشحن (إيزي أوردرز)' : '', 'other', nsub) : x));
       return;
     }
     // new order
     changed = true;
     const eoId = String(raw.id || '');
-    if (!eoId || orders.some((x) => x.eoId === eoId)) return;
+    if (!eoId) return;
+    const prev = orders.find((x) => x.eoId === eoId);
+    if (prev) { // إيزي أوردرز بعت الأوردر كامل تاني (تحديث) -> نحدّث الحالة بس
+      const ps = eoSubStrict(raw.status);
+      if (ps && subOf(prev) !== ps) { const pk = SUBK[ps].kind; orders = orders.map((x) => (x.id === prev.id ? applyStatus(x, pk, pk === 'returned' ? 'مرتجع من الشحن (إيزي أوردرز)' : '', 'other', ps) : x)); }
+      return;
+    }
     const cu = raw.customer || raw.customer_info || raw;
     const items = raw.cart_items || raw.items || raw.cart || raw.products || [];
     const sub0 = eoSub(raw.status); const st0 = SUBK[sub0].kind; const consumes = !freesStock(st0);
@@ -2313,13 +2331,15 @@ function Orders({ state, setState, toast, per, setPer }) {
   const index = useMemo(() => buildIndex(state.orders, th), [state.orders, th]);
 
   const rows = useMemo(() => {
-    const qs = q.trim().toLowerCase();
-    const qd = toLatin(qs).replace(/\D/g, '');
+    const qs = toLatin(q.trim().toLowerCase());
+    const qd = qs.replace(/\D/g, '').replace(/^(0020|20|0)/, '');
+    const norm = (t) => arNorm(t).toLowerCase();
+    const qn = norm(qs);
     return [...state.orders].sort((a, b) => b.createdAt - a.createdAt)
-      .filter((o) => inPeriod(o.createdAt, per))
+      .filter((o) => qs || inPeriod(o.createdAt, per))
       .filter((o) => filter === 'all' || subOf(o) === filter)
-      .filter((o) => !qs || o.no.toLowerCase().includes(qs) || (o.name || '').toLowerCase().includes(qs)
-        || (o.returnReason || '').toLowerCase().includes(qs) || (qd.length >= 3 && (o.phone || '').includes(qd)));
+      .filter((o) => !qs || String(o.no).toLowerCase().includes(qs) || norm(o.name).includes(qn)
+        || norm(o.returnReason).includes(qn) || (qd.length >= 3 && toLatin(o.phone || '').replace(/\D/g, '').includes(qd)));
   }, [state.orders, per, filter, q]);
 
   const changeStatus = (o, sub) => {
@@ -2405,7 +2425,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div className="flex gap-2 flex-wrap items-end flex-1" style={{ minWidth: 260 }}>
           <Field id="o-search" label="بحث (رقم الأوردر، الاسم، الهاتف، سبب المرتجع)" className="flex-1" >
-            <input id="o-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
+            <input id="o-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث باسم العميل أو التليفون أو رقم الأوردر…" />
           </Field>
           <Field id="o-filter" label="الحالة">
             <select id="o-filter" className="input" value={filter} onChange={(e) => setFilter(e.target.value)}>
