@@ -287,12 +287,56 @@ function calcOrder(o, now = Date.now()) {
   };
 }
 
+/* ---------- واتساب + شحن ---------- */
+const WA_KINDS = [['confirmed', 'تأكيد الأوردر'], ['shipping', 'الشحن'], ['delivered', 'بعد التسليم'], ['noanswer', 'عدم الرد'], ['returned', 'مرتجع'], ['followup', 'متابعة عميل قديم']];
+const DEFAULT_WA = {
+  confirmed: 'أهلاً {الاسم} 👋\nتم تأكيد أوردرك رقم {رقم_الأوردر}:\n{المنتجات}\nالإجمالي: {الإجمالي} ج\nهنشحنه لحضرتك في أقرب وقت. شكراً لثقتك!',
+  shipping: 'أهلاً {الاسم} 👋\nأوردرك رقم {رقم_الأوردر} خرج للشحن وهيوصلك قريب. برجاء تجهيز مبلغ {الإجمالي} ج والرد على مندوب الشحن.',
+  delivered: 'أهلاً {الاسم} 👋\nنتمنى إن أوردرك رقم {رقم_الأوردر} يكون عجبك. رأيك يهمنا، ولو فيه أي ملاحظة قولنا.',
+  noanswer: 'أهلاً {الاسم} 👋\nحاولنا نتواصل معاك بخصوص أوردر رقم {رقم_الأوردر} ومعرفناش. ياريت تأكد لنا الأوردر عشان نقدر نشحنه.',
+  returned: 'أهلاً {الاسم}\nأوردرك رقم {رقم_الأوردر} رجع لينا. لو تحب نعيد شحنه أو فيه أي مشكلة قولنا وهنساعدك.',
+  followup: 'أهلاً {الاسم} 👋\nوحشتنا! عندنا منتجات جديدة ممكن تعجبك. تحب نبعتلك التفاصيل؟',
+};
+const waTpl = (st, kind) => ((st.settings.waTemplates || {})[kind]) || DEFAULT_WA[kind] || DEFAULT_WA.followup;
+const waKindFor = (o) => (DEFAULT_WA[o.status] ? o.status : 'followup');
+const waLink = (phone, text) => {
+  let d = toLatin(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '20' + d.slice(1); else if (d.length === 10 && d.startsWith('1')) d = '20' + d;
+  return 'https://wa.me/' + d + '?text=' + encodeURIComponent(text);
+};
+const orderTotal = (o) => (o.lines || []).reduce((x, l) => x + l.price * l.qty, 0);
+const waText = (tpl, o) => tpl
+  .replace(/\{الاسم\}/g, o.name || '').replace(/\{رقم_الأوردر\}/g, o.no || '')
+  .replace(/\{المنتجات\}/g, (o.lines || []).map((l) => `• ${l.name}${l.color || l.size ? ' (' + [l.color, l.size].filter(Boolean).join(' - ') + ')' : ''} × ${l.qty}`).join('\n'))
+  .replace(/\{الإجمالي\}/g, money(orderTotal(o)));
+function stuckOrders(state, now) {
+  const days = state.settings.stuckDays || 7;
+  return state.orders.filter((o) => o.status === 'shipping')
+    .map((o) => ({ o, d: Math.floor((now - (o.statusAt || o.createdAt)) / DAY) })).filter((x) => x.d >= days).sort((a, b) => b.d - a.d);
+}
+// إحصائيات شركات الشحن: العدّ بيتقيّد بالفترة، والمستحقات على كل الأوقات
+function carrierStats(state, from, to, now) {
+  const m = {}; const get = (k) => m[k] || (m[k] = { key: k, total: 0, delivered: 0, returned: 0, onway: 0, stuck: 0, dues: 0, duesN: 0, collected: 0, loss: 0, shipLoss: 0 });
+  const stuck = new Set(stuckOrders(state, now).map((x) => x.o.id));
+  state.orders.forEach((o) => {
+    if (o.status === 'cancelled') return;
+    const r = get(o.carrier || ''); const t = orderTotal(o);
+    if (o.status === 'delivered') { if (o.collected) r.collected += t; else { r.dues += t; r.duesN++; } }
+    if (o.createdAt < from || o.createdAt >= to) return;
+    r.total++;
+    if (o.status === 'delivered') r.delivered++;
+    else if (o.status === 'returned') { const sh = Number(o.shipDiff) || 0; r.returned++; r.shipLoss += sh; r.loss += RETURN_PENALTY + sh; }
+    else if (o.status === 'shipping') { r.onway++; if (stuck.has(o.id)) r.stuck++; }
+  });
+  return Object.values(m);
+}
+
 function applyStatus(o, status, reason = '', cause = '', sub = '') {
   const returnReason = status === 'returned' ? reason : '';
   const returnCause = status === 'returned' ? (CAUSES[cause] ? cause : (REASON_CAUSE[reason] || 'other')) : '';
   const subStatus = sub && SUBK[sub] && SUBK[sub].kind === status ? sub : (o.status === status && subOf(o)) || DEFAULT_SUB[status];
-  if (o.status === status) return { ...o, returnReason, returnCause, subStatus };
-  return { ...o, status, subStatus, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
+  if (o.status === status) return { ...o, returnReason, returnCause, subStatus, ...(subStatus !== subOf(o) ? { statusAt: Date.now() } : {}) };
+  return { ...o, statusAt: Date.now(), status, subStatus, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
 }
 
 const snapshotLine = (p, qty, opt = {}) => ({
@@ -409,6 +453,7 @@ function migrate(raw) {
     lines: o.lines || [], status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
     returnReason: o.returnReason || '', returnCause: o.status === 'returned' ? causeOf(o) : '', shipDiff: Number(o.shipDiff) || 0,
     ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'easyorders' } : {}),
+    ...(o.carrier ? { carrier: String(o.carrier) } : {}), ...(o.collected ? { collected: true } : {}), ...(o.statusAt ? { statusAt: Number(o.statusAt) } : {}),
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}),
   }));
   const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '', sku: a.sku ? String(a.sku) : '' }));
@@ -417,6 +462,9 @@ function migrate(raw) {
   const inbox = (Array.isArray(s.inbox) ? s.inbox : []).filter((x) => x && x.id);
   return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, alerts, inbox, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
     platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
+    carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
+    stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
+    waTemplates: s.settings && s.settings.waTemplates && typeof s.settings.waTemplates === 'object' ? Object.fromEntries(Object.entries(s.settings.waTemplates).filter(([k, v]) => typeof v === 'string' && v.trim())) : {},
     expenses: (s.settings && Array.isArray(s.settings.expenses) ? s.settings.expenses : []).map((e) => ({ id: e.id || uid(), name: String(e.name || ''), amount: Number(e.amount) || 0 })) } });
 }
 
@@ -713,6 +761,7 @@ function buildAlerts(state) {
   });
   const rank = { out: 0, low: 1 };
   out.sort((a, b) => rank[a.type] - rank[b.type] || a.text.localeCompare(b.text, 'ar'));
+  stuckOrders(state, Date.now()).forEach(({ o, d }) => out.push({ id: 'stuck:' + o.id, type: 'stuck', text: `أوردر #${o.no}${o.name ? ' (' + o.name + ')' : ''} — "${SUBK[subOf(o)].label}" من ${d} يوم${o.carrier ? ' — ' + o.carrier : ''}`, at: 0 }));
   [...(state.alerts || [])].sort((a, b) => b.at - a.at).forEach((a) => out.push({ ...a, type: a.type === 'info' ? 'info' : 'rejected' }));
   return out;
 }
@@ -799,11 +848,11 @@ function SelBar({ s, ids, children }) {
 function NotifBell({ state, setState }) {
   const [open, setOpen] = useState(false);
   const [flt, setFlt] = useState('all');
-  const items = useMemo(() => buildAlerts(state), [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock]);
+  const items = useMemo(() => buildAlerts(state), [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays]);
   const cnt = (t) => items.filter((x) => x.type === t).length;
   const shown = items.filter((x) => flt === 'all' || x.type === flt);
-  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
-  const TY = { out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
+  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
+  const TY = { stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات، عددها ' + items.length} style={{ position: 'relative' }}>
@@ -2050,7 +2099,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     name: initial ? initial.name : '', phone: initial ? initial.phone : '', governorate: initial ? initial.governorate : '',
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
     status: initial ? initial.status : 'confirmed', sub: initial ? subOf(initial) : 'confirmed', reason: initial ? initial.returnReason : '', cause: initial ? (initial.status === 'returned' ? causeOf(initial) : 'other') : 'other',
-    shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '',
+    shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '', carrier: initial && initial.carrier ? initial.carrier : '',
     rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
       : [blankRow(state)],
   }));
@@ -2122,7 +2171,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     const sameDate = initial && f.date === dstr(initial.createdAt);
     const t = sameDate ? initial.createdAt : mkCreatedAt(f.date);
     let base = initial ? { ...initial } : { id: uid(), status: 'confirmed', deliveredAt: null, released: false, returnReason: '' };
-    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: Number(f.shipDiff) || 0, lines };
+    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: Number(f.shipDiff) || 0, carrier: f.carrier, lines };
     const out = applyStatus(base, f.status, f.reason.trim(), f.cause, f.sub);
     if (!initial && f.status === 'delivered') out.deliveredAt = t;
     onSave(out);
@@ -2234,6 +2283,12 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
       {initial && <div className="muted text-xs mt-2">كل منتج في الأوردر يحتفظ بتكاليفه وقت الإنشاء. اضغط "تحديث التكاليف" لاستخدام التكاليف الحالية.</div>}
 
       <div className="grid gap-3 mt-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <Field id="o-carrier" label="شركة الشحن">
+          <select id="o-carrier" className="input" value={f.carrier} onChange={(e) => set('carrier', e.target.value)}>
+            <option value="">بدون / لم تحدد</option>
+            {[...new Set([...(state.settings.carriers || []), ...(f.carrier ? [f.carrier] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
         <Field id="o-ship" label="فرق مصاريف الشحن الفعلية (ج) — رقم موجب = تكلفة إضافية">
           <input id="o-ship" type="number" className="input" value={f.shipDiff} onChange={(e) => set('shipDiff', e.target.value)} placeholder="0" />
         </Field>
@@ -2320,6 +2375,11 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
   return { orders, unknown: [...unknown], skipped, noPhone, noStock };
 }
 
+function WaBtn({ st, o, kind, label }) {
+  if (!o.phone) return null;
+  const k = kind || waKindFor(o);
+  return <a className="btn btn-sm" href={waLink(o.phone, waText(waTpl(st, k), o))} target="_blank" rel="noopener noreferrer" aria-label={'مراسلة ' + (o.name || o.phone) + ' على واتساب'}>{label || 'واتساب'}</a>;
+}
 function Orders({ state, setState, toast, per, setPer }) {
   const ask = useContext(ConfirmCtx);
   const [form, setForm] = useState(null); // null | {order|null}
@@ -2372,6 +2432,12 @@ function Orders({ state, setState, toast, per, setPer }) {
   const delSelected = () => {
     const ids = new Set(sel.sel);
     ask(`حذف ${ids.size} أوردر؟ سيتم تحديث الإحصائيات وسجل العملاء.`, () => { setState((st) => ({ ...st, orders: st.orders.filter((x) => !ids.has(x.id)) })); sel.stop(); toast('تم حذف الأوردرات المحددة'); });
+  };
+  const setCarrierSelected = (v) => {
+    if (!v) return;
+    const ids = new Set(sel.sel); const name = v === '__none' ? '' : v;
+    setState((st) => ({ ...st, orders: st.orders.map((o) => (ids.has(o.id) ? { ...o, carrier: name } : o)) }));
+    sel.stop(); toast(name ? `تم تعيين "${name}" لـ ${ids.size} أوردر` : `تم إزالة شركة الشحن من ${ids.size} أوردر`);
   };
   const saveOrder = (o) => {
     setState((st) => {
@@ -2447,6 +2513,11 @@ function Orders({ state, setState, toast, per, setPer }) {
       </div>
       <SelBar s={sel} ids={rows.map((o) => o.id)}>
         <button className="btn btn-sm btn-primary" onClick={refreshSelected}>تحديث التكاليف</button>
+        <select aria-label="تعيين شركة الشحن للمحدد" className="input input-sm" style={{ width: 190 }} value="" onChange={(e) => setCarrierSelected(e.target.value)}>
+          <option value="">تعيين شركة الشحن…</option>
+          {(state.settings.carriers || []).map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="__none">بدون شركة</option>
+        </select>
         <button className="btn btn-sm btn-danger" onClick={delSelected}>حذف المحدد</button>
       </SelBar>
 
@@ -2474,6 +2545,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td><Money v={c.total} /></td>
                     <td>
                       <StatusPill s={o.status} sub={subOf(o)} />
+                      {o.carrier && <div className="muted text-xs mt-1">⛟ {o.carrier}</div>}
                       {o.status === 'returned' && o.returnReason && <div className="text-xs k-bad mt-1">{o.returnReason} • {CAUSES[causeOf(o)].label}</div>}
                     </td>
                     <td>
@@ -2490,6 +2562,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td>
                       <div className="flex gap-1 items-center">
                         <SelBox s={sel} id={o.id} label={'الأوردر ' + o.no} />
+                        <WaBtn st={state} o={o} />
                         <button className="btn btn-sm" onClick={() => setForm({ order: o })}>تعديل</button>
                         <button className="btn btn-sm btn-danger" onClick={() => del(o)} aria-label="حذف الأوردر">حذف</button>
                       </div>
@@ -2540,11 +2613,152 @@ function CustomerDetail({ cust, ix, onClose }) {
   );
 }
 
+/* ---------- الشحن والمرتجعات ---------- */
+function CarrierDues({ name, state, setState, toast, onClose }) {
+  const ask = useContext(ConfirmCtx);
+  const key = name === '' ? '' : name;
+  const list = state.orders.filter((o) => o.status === 'delivered' && (o.carrier || '') === key).sort((a, b) => Number(!!a.collected) - Number(!!b.collected) || b.createdAt - a.createdAt);
+  const due = list.filter((o) => !o.collected);
+  const dueSum = due.reduce((x, o) => x + orderTotal(o), 0);
+  const mark = (ids, v) => setState((st) => ({ ...st, orders: st.orders.map((o) => (ids.has(o.id) ? { ...o, collected: v } : o)) }));
+  return (
+    <Modal title={'مستحقات: ' + (name || 'بدون شركة')} onClose={onClose}>
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+        <div className="text-sm">لسه مستحق: <Money v={dueSum} cls="font-bold k-accent" /> <span className="muted">({due.length} أوردر)</span></div>
+        {due.length > 0 && <button className="btn btn-sm btn-primary" onClick={() => ask(`تسجيل تحصيل ${due.length} أوردر بإجمالي ${money(dueSum)} ج؟`, () => { mark(new Set(due.map((o) => o.id)), true); toast('تم تسجيل التحصيل'); }, 'تأكيد التحصيل')}>تسجيل تحصيل الكل</button>}
+      </div>
+      <p className="muted text-xs mt-0 mb-3">المستحق = إجمالي قيمة الأوردرات المسلّمة اللي لسه ماسجلتش إنك استلمت فلوسها من الشركة. الرقم قبل أي خصم لرسوم الشحن عند الشركة.</p>
+      <div className="scroll-x" style={{ maxHeight: 360, overflowY: 'auto' }}>
+        <table className="tbl" style={{ minWidth: 480 }}>
+          <thead><tr><th>#</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th></th></tr></thead>
+          <tbody>
+            {list.length === 0 && <tr><td colSpan="5" className="muted">مفيش أوردرات مسلّمة للشركة دي.</td></tr>}
+            {list.map((o) => (
+              <tr key={o.id}>
+                <td className="num">{o.no}</td><td>{o.name || '—'}</td><td className="num muted text-sm">{fmtDate(o.createdAt)}</td><td><Money v={orderTotal(o)} /></td>
+                <td><button className={'btn btn-sm' + (o.collected ? '' : ' btn-primary')} onClick={() => mark(new Set([o.id]), !o.collected)}>{o.collected ? '✔ محصّل (تراجع)' : 'تم التحصيل'}</button></td>
+              </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+  );
+}
+function ShippingTab({ state, setState, toast }) {
+  const [per, setPer] = useState('cur'); const [nm, setNm] = useState(''); const [dues, setDues] = useState(null);
+  const now = Date.now(); const cur = monthBounds(0), prev = monthBounds(-1);
+  const rng = per === 'cur' ? cur : per === 'prev' ? prev : { from: 0, to: Infinity, label: 'كل الفترات' };
+  const st = state.settings; const carriers = st.carriers || [];
+  const setSt = (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  const rows = useMemo(() => carrierStats(state, rng.from, rng.to, now), [state.orders, state.settings, per]);
+  const keys = [...carriers, ...rows.map((r) => r.key).filter((k) => k !== '' && !carriers.includes(k)), ''];
+  const byKey = {}; rows.forEach((r) => { byKey[r.key] = r; });
+  const tbl = keys.map((k) => byKey[k] || { key: k, total: 0, delivered: 0, returned: 0, onway: 0, stuck: 0, dues: 0, duesN: 0, collected: 0, loss: 0, shipLoss: 0 }).filter((r) => r.key !== '' || r.total > 0 || r.dues > 0);
+  const stuck = useMemo(() => stuckOrders(state, now), [state.orders, state.settings.stuckDays]);
+  const rets = state.orders.filter((o) => o.status === 'returned' && o.createdAt >= rng.from && o.createdAt < rng.to);
+  const shipLoss = rets.reduce((x, o) => x + (Number(o.shipDiff) || 0), 0), feeLoss = rets.length * RETURN_PENALTY, totLoss = shipLoss + feeLoss;
+  const byCause = {}; rets.forEach((o) => { const c = causeOf(o); const r = byCause[c] || (byCause[c] = { n: 0, loss: 0 }); r.n++; r.loss += RETURN_PENALTY + (Number(o.shipDiff) || 0); });
+  const totDues = tbl.reduce((x, r) => x + r.dues, 0);
+  const addCarrier = () => {
+    const n = nm.trim(); if (!n) return;
+    if (carriers.includes(n)) return toast('الشركة دي موجودة.');
+    setSt({ carriers: [...carriers, n] }); setNm('');
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div><h2 className="text-lg font-bold">شركات الشحن</h2><p className="muted text-sm m-0">نسبة التسليم والمرتجع لكل شركة، والمستحقات اللي لسه عندها.</p></div>
+        <Field id="sh-per" label="الفترة"><select id="sh-per" className="input" value={per} onChange={(e) => setPer(e.target.value)}><option value="cur">{cur.label}</option><option value="prev">{prev.label}</option><option value="all">كل الفترات</option></select></Field>
+      </div>
+      <div className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold">شركاتك</h3>
+        <div className="flex gap-2 flex-wrap items-end">
+          <Field id="sh-new" label="اسم الشركة" className="flex-1"><input id="sh-new" className="input" placeholder="مثال: بوسطة، أرامكس، مندوب…" value={nm} onChange={(e) => setNm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addCarrier(); }} /></Field>
+          <button className="btn btn-primary" onClick={addCarrier}>+ إضافة</button>
+        </div>
+        {carriers.length > 0 && <div className="flex gap-2 flex-wrap">{carriers.map((c) => <span key={c} className="pill pill-normal" style={{ gap: 6 }}>{c}<button aria-label={'حذف ' + c} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }} onClick={() => setSt({ carriers: carriers.filter((x) => x !== c) })}>×</button></span>)}</div>}
+        <p className="muted text-xs m-0">بعد ما تضيف الشركات، اختار الشركة في تعديل أي أوردر، أو حدد كذا أوردر في صفحة الأوردرات وعيّن لهم الشركة مرة واحدة. حذف الشركة هنا مش بيمسحها من الأوردرات القديمة.</p>
+      </div>
+      <div className="card p-4 overflow-x-auto">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 className="font-bold">أداء الشركات</h3><span className="text-sm">إجمالي المستحقات: <Money v={totDues} cls="font-bold k-accent" /></span></div>
+        <table className="tbl" style={{ minWidth: 780 }}>
+          <thead><tr><th>الشركة</th><th>أوردرات</th><th>مسلّم</th><th>مرتجع</th><th>نسبة التسليم</th><th>نسبة المرتجع</th><th>في الطريق</th><th>خسارة المرتجع</th><th>مستحقات</th></tr></thead>
+          <tbody>
+            {tbl.length === 0 && <tr><td colSpan="9" className="muted">مفيش بيانات لسه.</td></tr>}
+            {tbl.map((r) => { const fin = r.delivered + r.returned; const dr = fin ? (r.delivered / fin) * 100 : 0, rr = fin ? (r.returned / fin) * 100 : 0; return (
+              <tr key={r.key || '__none'}>
+                <td>{r.key || <span className="muted">بدون شركة</span>}</td><td className="num">{r.total}</td><td className="num k-good">{r.delivered}</td><td className="num">{r.returned}</td>
+                <td>{fin ? <span className="num">{fmtPct(dr)}</span> : <span className="muted">—</span>}</td>
+                <td>{fin ? <span className={'num ' + (rr >= 25 ? 'k-bad' : '')}>{fmtPct(rr)}</span> : <span className="muted">—</span>}</td>
+                <td className="num">{r.onway}{r.stuck > 0 && <span className="k-warn text-xs"> ({r.stuck} متأخر)</span>}</td>
+                <td>{r.loss ? <Money v={r.loss} cls="k-bad" /> : <span className="muted">—</span>}</td>
+                <td><button className="btn btn-sm" onClick={() => setDues(r.key)}>{r.dues > 0 ? <><Money v={r.dues} /> <span className="muted">({r.duesN})</span></> : 'عرض'}</button></td>
+              </tr>); })}
+          </tbody>
+        </table>
+        <p className="muted text-xs mt-2 mb-0">نسبة التسليم والمرتجع محسوبة من الأوردرات المنتهية فقط (مسلّم + مرتجع). المستحقات على كل الأوقات مش بس الفترة المختارة.</p>
+      </div>
+
+      <div className="card p-4 flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-3 flex-wrap">
+          <div><h3 className="font-bold">أوردرات متأخرة في الشحن</h3><p className="muted text-xs m-0">أوردرات "قيد التوصيل" بقالها أكتر من المدة دي. وبتظهر كمان في الجرس.</p></div>
+          <Field id="sh-days" label="تعتبر متأخرة بعد (يوم)"><input id="sh-days" type="number" min="1" max="60" className="input" style={{ width: 110 }} value={st.stuckDays} onChange={(e) => setSt({ stuckDays: Math.min(60, Math.max(1, Number(e.target.value) || 7)) })} /></Field>
+        </div>
+        {stuck.length === 0 ? <p className="muted text-sm m-0">مفيش أوردرات متأخرة. 👌</p> : (
+          <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
+            <thead><tr><th>#</th><th>العميل</th><th>الشركة</th><th>بقالها</th><th></th></tr></thead>
+            <tbody>{stuck.map(({ o, d }) => (
+              <tr key={o.id}><td className="num">{o.no}</td><td>{o.name || '—'}<div className="num muted text-xs">{o.phone}</div></td><td>{o.carrier || <span className="muted">—</span>}</td><td className="num k-warn">{d} يوم</td><td><WaBtn st={state} o={o} kind="shipping" /></td></tr>))}</tbody>
+          </table></div>
+        )}
+      </div>
+
+      <div className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">خسارة المرتجعات الكاملة</h3><p className="muted text-xs m-0">{rng.label} — الخسارة = رسوم المرتجع ({money(RETURN_PENALTY)} ج للأوردر، من إعدادات المرتجع) + فرق مصاريف الشحن المسجل على الأوردر.</p></div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+          <Stat label="عدد المرتجعات"><span className="num">{rets.length}</span></Stat>
+          <Stat label="رسوم المرتجع" tone="k-warn"><Money v={feeLoss} /></Stat>
+          <Stat label="فرق الشحن" tone="k-warn"><Money v={shipLoss} /></Stat>
+          <Stat strong label="إجمالي الخسارة" tone="k-bad"><Money v={totLoss} /></Stat>
+          <Stat label="متوسط خسارة المرتجع"><Money v={rets.length ? totLoss / rets.length : 0} /></Stat>
+        </div>
+        {rets.length > 0 && (
+          <div className="scroll-x"><table className="tbl" style={{ minWidth: 420 }}>
+            <thead><tr><th>سبب المرتجع</th><th>العدد</th><th>الخسارة</th></tr></thead>
+            <tbody>{Object.entries(byCause).sort((a, b) => b[1].loss - a[1].loss).map(([c, r]) => <tr key={c}><td>{(CAUSES[c] || CAUSES.other).label}</td><td className="num">{r.n}</td><td><Money v={r.loss} cls="k-bad" /></td></tr>)}</tbody>
+          </table></div>
+        )}
+      </div>
+      {dues !== null && <CarrierDues name={dues} state={state} setState={setState} toast={toast} onClose={() => setDues(null)} />}
+    </div>
+  );
+}
+
+function WaTemplates({ state, setState, toast, onClose }) {
+  const [t, setT] = useState(() => { const o = {}; WA_KINDS.forEach(([k]) => { o[k] = waTpl(state, k); }); return o; });
+  const save = () => { const custom = {}; WA_KINDS.forEach(([k]) => { if (t[k].trim() && t[k] !== DEFAULT_WA[k]) custom[k] = t[k]; }); setState((st) => ({ ...st, settings: { ...st.settings, waTemplates: custom } })); toast('تم حفظ الرسائل'); onClose(); };
+  return (
+    <Modal title="رسائل واتساب الجاهزة" onClose={onClose}>
+      <p className="muted text-xs mt-0">تقدر تستخدم في الرسالة: <span className="num">{'{الاسم}'}</span> <span className="num">{'{رقم_الأوردر}'}</span> <span className="num">{'{المنتجات}'}</span> <span className="num">{'{الإجمالي}'}</span>. زرار واتساب بيختار الرسالة حسب حالة الأوردر.</p>
+      <div className="flex flex-col gap-3">
+        {WA_KINDS.map(([k, l]) => (
+          <Field key={k} id={'wa-' + k} label={l}>
+            <textarea id={'wa-' + k} className="input" rows={4} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
+            {t[k] !== DEFAULT_WA[k] && <button className="btn btn-sm mt-1" onClick={() => setT({ ...t, [k]: DEFAULT_WA[k] })}>رجّع الافتراضي</button>}
+          </Field>))}
+      </div>
+      <div className="flex gap-2 mt-4"><button className="btn btn-primary" onClick={save}>حفظ</button><button className="btn" onClick={onClose}>إلغاء</button></div>
+    </Modal>
+  );
+}
+
 function Customers({ state, setState, toast }) {
   const th = state.settings.riskThreshold;
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
+  const [seg, setSeg] = useState('all'); const [tplOpen, setTplOpen] = useState(false);
   const index = useMemo(() => buildIndex(state.orders, th), [state.orders, th]);
+  const effTag = (cust, ix) => (!cust.tag || cust.tag === 'auto' ? suggestTag(ix.st) : cust.tag);
   const noPhone = state.orders.filter((o) => !o.phone).length;
 
   const list = useMemo(() => {
@@ -2552,8 +2766,9 @@ function Customers({ state, setState, toast }) {
     const qd = toLatin(qs).replace(/\D/g, '');
     return Object.keys(index).map((p) => ({ cust: state.customers[p] || { phone: p, name: '', tag: 'auto' }, ix: index[p] }))
       .filter(({ cust }) => !qs || (cust.name || '').toLowerCase().includes(qs) || (cust.governorate || '').toLowerCase().includes(qs) || (qd.length >= 3 && cust.phone.includes(qd)))
-      .sort((a, b) => Number(b.ix.st.risk) - Number(a.ix.st.risk) || Math.max(...b.ix.orders.map((o) => o.createdAt)) - Math.max(...a.ix.orders.map((o) => o.createdAt)));
-  }, [index, state.customers, q]);
+      .filter(({ cust, ix }) => seg === 'all' || (seg === 'repeat' && ix.st.delivered >= 2) || (seg === 'vip' && effTag(cust, ix) === 'vip') || (seg === 'risk' && ix.st.risk))
+      .sort((a, b) => (seg === 'repeat' || seg === 'vip' ? b.ix.st.spend - a.ix.st.spend : 0) || Number(b.ix.st.risk) - Number(a.ix.st.risk) || Math.max(...b.ix.orders.map((o) => o.createdAt)) - Math.max(...a.ix.orders.map((o) => o.createdAt)));
+  }, [index, state.customers, q, seg]);
 
   const setTag = (phone, tag) => setState((s) => ({ ...s, customers: { ...s.customers, [phone]: { ...s.customers[phone], tag } } }));
   const lastNote = (ix) => { const o = [...ix.orders].sort((a, b) => b.createdAt - a.createdAt).find((x) => x.note); return o ? o.note : ''; };
@@ -2568,6 +2783,12 @@ function Customers({ state, setState, toast }) {
           <input id="c-th" type="number" min="1" max="100" className="input" style={{ width: 120 }} value={th}
             onChange={(e) => { const v = Math.min(100, Math.max(1, Number(e.target.value) || DEFAULT_RISK)); setState((s) => ({ ...s, settings: { ...s.settings, riskThreshold: v } })); }} />
         </Field>
+      </div>
+      <div className="flex gap-2 flex-wrap items-center">
+        <div className="seg" role="group" aria-label="تصنيف العملاء">
+          {[['all', 'الكل'], ['repeat', 'عملاء متكررين'], ['vip', 'VIP'], ['risk', 'خطر (مرتجعات عالية)']].map(([k, l]) => <button key={k} className={seg === k ? 'on' : ''} onClick={() => setSeg(k)}>{l}</button>)}
+        </div>
+        <button className="btn btn-sm" onClick={() => setTplOpen(true)}>✎ رسائل واتساب</button>
       </div>
       <p className="muted text-xs m-0">يُنشأ ملف العميل تلقائياً من رقم الهاتف عند حفظ أي أوردر ويُدمج تحته كل أوردراته. يظهر تحذير المرتجعات العالية عند بلوغ الحد أو عند مرتجعين أو عدم رد مرتين فأكثر.</p>
       {noPhone > 0 && <div className="alert-info text-sm">يوجد {noPhone} أوردر بدون رقم هاتف لا يظهر هنا. عدّل الأوردر وأضف بيانات العميل ليُربط بملفه.</div>}
@@ -2588,6 +2809,7 @@ function Customers({ state, setState, toast }) {
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     {st.risk && <RiskBadge />}
+                    {st.delivered >= 2 && <span className="pill pill-delivered">عميل متكرر ×{st.delivered}</span>}
                     <span className={'pill ' + (eff === 'vip' ? 'pill-vip' : eff === 'strict' ? 'pill-noanswer' : 'pill-normal')}>{TAGS[eff]}</span>
                   </div>
                 </div>
@@ -2610,6 +2832,7 @@ function Customers({ state, setState, toast }) {
                       {Object.keys(TAGS).map((k) => <option key={k} value={k}>{TAGS[k]}</option>)}
                     </select>
                   </Field>
+                  <a className="btn btn-sm" href={waLink(cust.phone, waText(waTpl(state, 'followup'), { name: cust.name, no: '', lines: [] }))} target="_blank" rel="noopener noreferrer" aria-label={'مراسلة ' + (cust.name || cust.phone) + ' على واتساب'}>واتساب</a>
                   <button className="btn btn-sm" onClick={() => setOpen(cust.phone)}>سجل الأوردرات</button>
                 </div>
               </div>
@@ -2617,6 +2840,7 @@ function Customers({ state, setState, toast }) {
           })}
         </div>
       )}
+      {tplOpen && <WaTemplates state={state} setState={setState} toast={toast} onClose={() => setTplOpen(false)} />}
       {open && index[open] && <CustomerDetail cust={state.customers[open] || { phone: open }} ix={index[open]} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -2842,24 +3066,26 @@ function ProfitBreakdown({ state, incP }) {
         <Field id="bd-per" label="الفترة"><select id="bd-per" className="input" value={per} onChange={(e) => setPer(e.target.value)}><option value="cur">{cur.label}</option><option value="prev">{prev.label}</option><option value="all">كل الفترات</option></select></Field>
       </div>
       <div className="card p-4 overflow-x-auto">
-        <table className="tbl" style={{ minWidth: 700 }}>
-          <thead><tr><th>المنتج</th><th>أوردرات مسلّمة</th><th>مبيعات</th><th>ربح قبل الإعلان</th><th>إعلان</th><th>الربح بعد الإعلان</th><th>مبيعات/إعلان</th><th>أقصى إعلان للأوردر</th></tr></thead>
+        <table className="tbl" style={{ minWidth: 900 }}>
+          <thead><tr><th>المنتج</th><th>أوردرات مسلّمة</th><th>مبيعات</th><th>ربح قبل الإعلان</th><th>إعلان</th><th>الربح بعد الإعلان</th><th>مبيعات/إعلان</th><th>تكلفة الأوردر</th><th>أقصى إعلان للأوردر</th><th>الحملة</th></tr></thead>
           <tbody>
-            {prods.length === 0 && <tr><td colSpan="8" className="muted">مفيش أوردرات منتهية في الفترة دي.</td></tr>}
+            {prods.length === 0 && <tr><td colSpan="10" className="muted">مفيش أوردرات منتهية في الفترة دي.</td></tr>}
             {prods.map((r) => { const after = r.net - r.ads; return (
               <tr key={r.sku}>
                 <td>{r.name}</td><td className="num">{r.delivered}</td><td><Money v={r.sales} /></td><td><Money v={r.net} /></td>
                 <td>{r.ads ? <Money v={r.ads} /> : <span className="muted">—</span>}</td>
                 <td><Money v={after} cls={after < 0 ? 'k-bad font-semibold' : 'k-good font-semibold'} /></td>
                 <td>{r.ads ? <span className={'num ' + (r.sales / r.ads < 2 ? 'k-bad' : '')}>{(r.sales / r.ads).toFixed(1)}×</span> : <span className="muted">—</span>}</td>
+                <td>{r.ads && r.delivered ? <Money v={r.ads / r.delivered} /> : <span className="muted">—</span>}</td>
                 <td>{r.delivered && r.net > 0 ? <Money v={r.net / r.delivered} /> : <span className="muted">—</span>}</td>
+                <td>{r.ads ? <span className={'pill ' + (after >= 0 ? 'pill-delivered' : 'pill-returned')}>{after >= 0 ? 'بتكسب' : 'بتخسر'}</span> : <span className="muted">—</span>}</td>
               </tr>); })}
             {prods.length > 0 && (
-              <tr style={{ fontWeight: 700 }}><td>الإجمالي</td><td className="num">{prods.reduce((x, r) => x + r.delivered, 0)}</td><td><Money v={prods.reduce((x, r) => x + r.sales, 0)} /></td><td><Money v={totNet} /></td><td><Money v={totAds} /></td><td><Money v={totNet - totAds} cls={totNet - totAds < 0 ? 'k-bad' : 'k-good'} /></td><td></td><td></td></tr>)}
+              <tr style={{ fontWeight: 700 }}><td>الإجمالي</td><td className="num">{prods.reduce((x, r) => x + r.delivered, 0)}</td><td><Money v={prods.reduce((x, r) => x + r.sales, 0)} /></td><td><Money v={totNet} /></td><td><Money v={totAds} /></td><td><Money v={totNet - totAds} cls={totNet - totAds < 0 ? 'k-bad' : 'k-good'} /></td><td></td><td></td><td></td><td></td></tr>)}
           </tbody>
         </table>
         {B.generalAds > 0 && <p className="muted text-xs mt-2 mb-0">إعلانات عامة غير مربوطة بمنتج: <span className="num">{money(B.generalAds)}</span> ج (مش داخلة في أرقام المنتجات فوق).</p>}
-        <p className="muted text-xs mt-2 mb-0"><b>أقصى إعلان للأوردر</b> = متوسط ربحك من الأوردر قبل الإعلان. لو دفعت في الإعلان أكتر من كده عشان تجيب أوردر، المنتج بيخسّرك. و<b>مبيعات/إعلان</b> أقل من 2× معناها الإعلان غالباً مش بيكسب.</p>
+        <p className="muted text-xs mt-2 mb-0"><b>أقصى إعلان للأوردر</b> = متوسط ربحك من الأوردر قبل الإعلان. لو دفعت في الإعلان أكتر من كده عشان تجيب أوردر، المنتج بيخسّرك. و<b>تكلفة الأوردر</b> = الإعلان ÷ الأوردرات المسلّمة للمنتج. و<b>مبيعات/إعلان</b> أقل من 2× معناها الإعلان غالباً مش بيكسب. التقييم حسب المنتج بس، لأن الأوردرات مش بتتسجل باسم الحملة.</p>
       </div>
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div><h2 className="text-lg font-bold">أرباح الألوان والمقاسات</h2><p className="muted text-xs m-0">أنهي لون أو مقاس بيكسّبك أكتر في {rng.label}.</p></div>
@@ -2993,7 +3219,7 @@ function Profit({ state, setState, toast }) {
   );
 }
 
-const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ والربط', '⇩']];
+const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['ship', 'الشحن والمرتجعات', '⛟'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ والربط', '⇩']];
 
 function App({ userId, email, profile, onLogout, onAdmin }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
@@ -3084,6 +3310,7 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
           {tab === 'reports' && <Reports state={state} />}
           {tab === 'winners' && <Winners state={state} />}
           {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
+          {tab === 'ship' && <ShippingTab state={state} setState={setState} toast={toast} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
           {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} userId={userId} profile={profile} email={email} />}
         </main>
