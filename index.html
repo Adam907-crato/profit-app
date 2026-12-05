@@ -8,19 +8,19 @@
 <style>
 /* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
 :root {
-  --bg: #0d1118;
-  --surface: #141a24;
-  --raised: #1b2331;
-  --line: #263145;
-  --fg: #e7ebf3;
-  --muted: #8d98ad;
-  --accent: #f0b64a;
-  --accent-ink: #1a1305;
-  --good: #4cc38a;
+  --bg: #0f1512;
+  --surface: #151d19;
+  --raised: #1c2621;
+  --line: #2a372f;
+  --fg: #e8f0ea;
+  --muted: #8fa196;
+  --accent: #22c55e;
+  --accent-ink: #04140a;
+  --good: #4ade80;
   --pending: #a393ff;
   --fund: #5ab2ff;
   --bad: #f0657a;
-  --warn: #f09a5a;
+  --warn: #f0b64a;
   --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
   color-scheme: dark;
@@ -415,7 +415,9 @@ function migrate(raw) {
   const customers = s.customers && typeof s.customers === 'object' && !Array.isArray(s.customers) ? s.customers : {};
   const alerts = (Array.isArray(s.alerts) ? s.alerts : []).map((a) => ({ id: a.id || uid(), type: a.type === 'info' ? 'info' : 'rejected', at: a.at || Date.now(), text: String(a.text || '') }));
   const inbox = (Array.isArray(s.inbox) ? s.inbox : []).filter((x) => x && x.id);
-  return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, alerts, inbox, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls } });
+  return reconcile({ v: 2, demo: !!s.demo, products, batches, orders, ads, alerts, inbox, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
+    platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
+    expenses: (s.settings && Array.isArray(s.settings.expenses) ? s.settings.expenses : []).map((e) => ({ id: e.id || uid(), name: String(e.name || ''), amount: Number(e.amount) || 0 })) } });
 }
 
 /* ---------- demo data (clearly marked, removable) ---------- */
@@ -2643,20 +2645,49 @@ function Backup({ state, setState, toast, where, userId }) {
   };
   const clearAll = () => ask('سيتم مسح كل المنتجات والأوردرات والعملاء والإعلانات نهائياً. نزّل نسخة احتياطية قبل المتابعة. هل تريد المسح؟',
     () => { setState(() => migrate({})); toast('تم مسح كل البيانات'); }, 'مسح كل البيانات');
-  const hookUrl = SUPABASE_URL + '/functions/v1/easyorders-webhook';
+  const [tok, setTok] = useState(null); const [tokErr, setTokErr] = useState('');
+  const newTok = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); };
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const r = await sb.from('webhook_tokens').select('token').maybeSingle();
+        if (r.error) throw r.error;
+        if (r.data) { if (!off) setTok(r.data.token); return; }
+        const t = newTok();
+        const w = await sb.from('webhook_tokens').upsert({ user_id: userId, token: t }, { onConflict: 'user_id' });
+        if (w.error) throw w.error;
+        if (!off) setTok(t);
+      } catch (e) { if (!off) setTokErr((e && e.message) || String(e)); }
+    })();
+    return () => { off = true; };
+  }, [userId]);
+  const regenTok = () => ask('تغيير الرابط هيوقف الرابط القديم، وهتحتاج تحط الرابط الجديد في إعدادات المتجر. متابعة؟', async () => {
+    const t = newTok();
+    const w = await sb.from('webhook_tokens').upsert({ user_id: userId, token: t }, { onConflict: 'user_id' });
+    if (w.error) return toast('تعذر التغيير: ' + w.error.message);
+    setTok(t); toast('تم تغيير الرابط');
+  }, 'تغيير الرابط');
+  const hookUrl = tok ? SUPABASE_URL + '/functions/v1/easyorders-webhook?t=' + tok : '';
   const copy = (txt) => { try { navigator.clipboard.writeText(txt).then(() => toast('تم النسخ'), () => toast('تعذر النسخ، انسخ يدوياً')); } catch (e) { toast('تعذر النسخ، انسخ يدوياً'); } };
   const eoCount = state.orders.filter((o) => o.source === 'easyorders').length;
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <section className="card p-4 flex flex-col gap-3">
         <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
-        <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده بحالة "تأكيد"، وتغيّر الحالة بيتحدّث. اتبع الخطوات اللي بعتهالك في الشات، واستخدم القيمتين دول:</p>
-        <Field id="hook-url" label="رابط الـ Webhook (حطه في إيزي أوردرز)">
-          <div className="flex gap-2"><input id="hook-url" readOnly className="input num" dir="ltr" value={hookUrl} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" onClick={() => copy(hookUrl)}>نسخ</button></div>
-        </Field>
-        <Field id="hook-uid" label="معرّف حسابك (OWNER_USER_ID) — حطه في Supabase Secrets">
-          <div className="flex gap-2"><input id="hook-uid" readOnly className="input num" dir="ltr" value={userId || ''} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" onClick={() => copy(userId || '')}>نسخ</button></div>
-        </Field>
+        <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
+        {tokErr ? (
+          <div className="k-bad text-sm" role="alert">تعذر تجهيز الرابط: <span className="num" dir="ltr">{tokErr}</span><br />لو الرسالة بتقول إن الجدول مش موجود، شغّل ملف schema-v2.sql في Supabase.</div>
+        ) : (
+          <Field id="hook-url" label="رابط الـ Webhook الخاص بك (حطه في إيزي أوردرز)">
+            <div className="flex gap-2"><input id="hook-url" readOnly className="input num" dir="ltr" value={hookUrl || 'جاري التجهيز…'} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" disabled={!hookUrl} onClick={() => copy(hookUrl)}>نسخ</button><button className="btn btn-sm" disabled={!hookUrl} onClick={regenTok}>تغيير</button></div>
+          </Field>
+        )}
+        <ol className="muted text-sm m-0" style={{ paddingInlineStart: 20, lineHeight: 1.9 }}>
+          <li>في إيزي أوردرز افتح الإعدادات ← Webhooks.</li>
+          <li>أضف Webhook نوع <b>Orders</b> وحط الرابط.</li>
+          <li>أضف Webhook تاني نوع <b>Orders status update</b> وحط <b>نفس الرابط</b>.</li>
+        </ol>
         <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
           <span className="muted">أوردرات وصلت من إيزي أوردرز: <span className="num font-semibold">{eoCount}</span></span>
           <span className="muted">في الانتظار: <span className="num font-semibold">{state.inbox.length}</span></span>
@@ -2682,13 +2713,153 @@ function Backup({ state, setState, toast, where, userId }) {
 }
 
 /* ---------- App ---------- */
-const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ والربط', '⇩']];
+/* ---------- Profit: fixed expenses, net profit, break-even, goal, forecast ---------- */
+function monthBounds(off) { const d = new Date(); const a = new Date(d.getFullYear(), d.getMonth() + off, 1); const b = new Date(d.getFullYear(), d.getMonth() + off + 1, 1); return { from: a.getTime(), to: b.getTime(), label: a.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }), days: Math.round((b - a) / 86400000) }; }
+function monthAgg(state, mb, now) {
+  const fee = (state.settings.platformFeePct || 0) / 100;
+  let sales = 0, net = 0, delivered = 0, returned = 0, count = 0;
+  state.orders.forEach((o) => {
+    if (o.createdAt < mb.from || o.createdAt >= mb.to) return;
+    count++;
+    const c = calcOrder(o, now);
+    if (o.status === 'delivered') { sales += c.revenue; net += c.immediate; delivered++; }
+    else if (o.status === 'returned') { net += c.immediate; returned++; }
+  });
+  const ads = state.ads.filter((a) => a.date >= mb.from && a.date < mb.to).reduce((s, a) => s + a.amount, 0);
+  const fees = sales * fee;
+  const fixed = (state.settings.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const final = net - ads - fees - fixed;
+  return { sales, net, delivered, returned, count, ads, fees, fixed, final };
+}
+function Delta({ a, b, inverse }) {
+  if (!b) return <span className="muted">—</span>;
+  const d = ((a - b) / Math.abs(b)) * 100; const good = inverse ? d <= 0 : d >= 0;
+  return <span className={'num ' + (Math.abs(d) < 0.5 ? 'muted' : good ? 'k-good' : 'k-bad')}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {fmtPct(Math.abs(d))}</span>;
+}
+function Profit({ state, setState, toast }) {
+  const now = Date.now();
+  const cur = monthBounds(0), prev = monthBounds(-1);
+  const A = useMemo(() => monthAgg(state, cur, now), [state.orders, state.ads, state.settings, state.batches]);
+  const P = useMemo(() => monthAgg(state, prev, now), [state.orders, state.ads, state.settings, state.batches]);
+  const st = state.settings; const expenses = st.expenses || [];
+  const setSt = (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  const [ex, setEx] = useState({ name: '', amount: '' });
+  const addEx = () => {
+    const amount = Number(ex.amount);
+    if (!ex.name.trim() || !(amount > 0)) return toast('اكتب اسم المصروف والمبلغ الشهري.');
+    setSt({ expenses: [...expenses, { id: uid(), name: ex.name.trim(), amount }] }); setEx({ name: '', amount: '' });
+  };
+  const delEx = (id) => setSt({ expenses: expenses.filter((e) => e.id !== id) });
+
+  const perOrder = A.delivered + A.returned > 0 ? A.net / (A.delivered + A.returned) : 0; // متوسط ربح الأوردر (بعد خسارة المرتجع)
+  const feeRate = (st.platformFeePct || 0) / 100;
+  const avgSale = A.delivered ? A.sales / A.delivered : 0;
+  const perOrderNet = perOrder - avgSale * feeRate;
+  const costs = A.fixed + A.ads;
+  const breakEven = perOrderNet > 0 ? Math.ceil(costs / perOrderNet) : null;
+  const doneOrders = A.delivered + A.returned;
+
+  const elapsed = Math.max(1, Math.min(cur.days, (now - cur.from) / 86400000));
+  const projOp = ((A.net - A.fees - A.ads) / elapsed) * cur.days; // قبل المصاريف الثابتة
+  const projFinal = projOp - A.fixed;
+  const goal = Number(st.goal) || 0;
+  const goalPct = goal > 0 ? Math.max(0, Math.min(100, (A.final / goal) * 100)) : 0;
+  const rowsCmp = [
+    ['إجمالي المبيعات', A.sales, P.sales, false], ['صافي ربح الأوردرات', A.net, P.net, false], ['الإعلانات', A.ads, P.ads, true],
+    ['رسوم المنصة', A.fees, P.fees, true], ['مصاريف ثابتة', A.fixed, P.fixed, true], ['الربح النهائي', A.final, P.final, false],
+  ];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div><h2 className="text-lg font-bold">الأرباح الشهرية</h2><p className="muted text-sm">{cur.label} — بعد الإعلانات والمصاريف الثابتة ورسوم المنصة</p></div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+        <Stat label="مبيعات الشهر" note="الأوردرات المسلّمة"><Money v={A.sales} /></Stat>
+        <Stat label="ربح الأوردرات" tone="k-good" note="بعد خسارة المرتجعات"><Money v={A.net} /></Stat>
+        <Stat label="الإعلانات + رسوم المنصة" tone="k-warn" note={`إعلانات ${money(A.ads)} • رسوم ${money(A.fees)}`}><Money v={A.ads + A.fees} /></Stat>
+        <Stat label="مصاريف ثابتة" tone="k-warn" note={`${expenses.length} بند شهري`}><Money v={A.fixed} /></Stat>
+        <Stat strong label="الربح النهائي للشهر" tone={A.final < 0 ? 'k-bad' : 'k-accent'} note="بعد كل الخصومات"><Money v={A.final} /></Stat>
+      </div>
+
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">هدف الربح الشهري</h3>
+          <Field id="goal" label="الهدف (ج)"><input id="goal" type="number" min="0" className="input" value={st.goal || ''} placeholder="مثال: 50000" onChange={(e) => setSt({ goal: Math.max(0, Number(e.target.value) || 0) })} /></Field>
+          {goal > 0 ? (
+            <div className="mt-3">
+              <Bar pct={goalPct} />
+              <p className="text-sm mt-2"><span className="num font-semibold">{fmtPct(goalPct)}</span> من الهدف • باقي <Money v={Math.max(0, goal - A.final)} /></p>
+              <p className="muted text-xs mt-1">{projFinal >= goal ? 'بمعدلك الحالي هتوصل للهدف ✔' : 'بمعدلك الحالي مش هتوصل للهدف، محتاج تزود المبيعات.'}</p>
+            </div>
+          ) : <p className="muted text-sm mt-2">اكتب هدف وهتظهر لك نسبة التقدم.</p>}
+        </div>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">نقطة التعادل</h3>
+          {breakEven == null ? <p className="muted text-sm">محتاجين أوردرات مسلّمة بربح موجب في الشهر عشان نحسبها.</p> : (
+            <>
+              <p className="text-sm">لازم تسلّم حوالي <span className="num font-bold k-accent">{breakEven}</span> أوردر في الشهر عشان تغطي الإعلانات والمصاريف الثابتة.</p>
+              <Bar pct={Math.min(100, (doneOrders / Math.max(1, breakEven)) * 100)} />
+              <p className="muted text-xs mt-1">خلّصت {doneOrders} أوردر • متوسط صافي الربح للأوردر <Money v={perOrderNet} /></p>
+              <p className="text-sm mt-2">{doneOrders >= breakEven ? '✔ عديت نقطة التعادل وبقيت كسبان.' : `باقي ${breakEven - doneOrders} أوردر.`}</p>
+            </>
+          )}
+        </div>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">توقع آخر الشهر</h3>
+          <p className="muted text-xs mb-2">تقدير بناءً على معدل {cur.label} لحد دلوقتي (اليوم {Math.ceil(elapsed)} من {cur.days}). مش مضمون.</p>
+          <p className="text-sm">الربح المتوقع النهائي: <Money v={projFinal} cls={projFinal < 0 ? 'k-bad' : 'k-accent'} /></p>
+          {elapsed < 5 && <p className="muted text-xs mt-1">الشهر لسه في أوله، التوقع ممكن يكون بعيد.</p>}
+        </div>
+      </div>
+
+      <div className="card p-4 overflow-x-auto">
+        <h3 className="font-bold mb-3">مقارنة بالشهر اللي فات ({prev.label})</h3>
+        <table className="tbl" style={{ minWidth: 460 }}>
+          <thead><tr><th>البند</th><th>الشهر ده</th><th>الشهر اللي فات</th><th>الفرق</th></tr></thead>
+          <tbody>{rowsCmp.map(([l, a, b, inv]) => (
+            <tr key={l}><td>{l}</td><td><Money v={a} /></td><td><Money v={b} /></td><td><Delta a={a} b={b} inverse={inv} /></td></tr>))}
+            <tr><td>عدد الأوردرات</td><td className="num">{A.count}</td><td className="num">{P.count}</td><td><Delta a={A.count} b={P.count} /></td></tr>
+          </tbody>
+        </table>
+        <p className="muted text-xs mt-2">المصاريف الثابتة بتتحسب بقيمتها الحالية للشهرين.</p>
+      </div>
+
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-3">المصاريف الثابتة الشهرية</h3>
+          <div className="flex gap-2 flex-wrap items-end">
+            <Field id="ex-name" label="البند" className="flex-1"><input id="ex-name" className="input" placeholder="إيجار، مرتب، اشتراك…" value={ex.name} onChange={(e) => setEx({ ...ex, name: e.target.value })} /></Field>
+            <Field id="ex-amt" label="المبلغ الشهري (ج)"><input id="ex-amt" type="number" min="0" className="input" style={{ width: 130 }} value={ex.amount} onChange={(e) => setEx({ ...ex, amount: e.target.value })} /></Field>
+            <button className="btn btn-primary" onClick={addEx}>+ إضافة</button>
+          </div>
+          <ul className="mt-3 flex flex-col gap-2">
+            {expenses.length === 0 && <li className="muted text-sm">مفيش مصاريف ثابتة لسه.</li>}
+            {expenses.map((e) => (
+              <li key={e.id} className="flex items-center gap-2 card p-2" style={{ background: 'var(--bg)' }}>
+                <span className="flex-1">{e.name}</span><Money v={e.amount} /><button className="btn btn-sm" aria-label={'حذف ' + e.name} onClick={() => delEx(e.id)}>حذف</button>
+              </li>))}
+          </ul>
+        </div>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">رسوم المنصة / الضريبة</h3>
+          <Field id="fee-pct" label="نسبة من المبيعات المسلّمة (%)"><input id="fee-pct" type="number" min="0" max="100" step="0.1" className="input" style={{ width: 150 }} value={st.platformFeePct || ''} placeholder="0" onChange={(e) => setSt({ platformFeePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></Field>
+          <p className="muted text-xs mt-2">لو إيزي أوردرز أو أي منصة بتاخد نسبة، أو فيه ضريبة، اكتبها وهتتخصم من الربح النهائي.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ADMIN_ITEM = ['admin', 'الأدمن', '⚙'];
+const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ والربط', '⇩']];
 
 function App({ userId, email, onLogout }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => { if (!sb || !sb.functions) return; sb.functions.invoke('admin-api', { body: { action: 'whoami' } }).then(({ data, error }) => { if (!error && data && data.admin) setIsAdmin(true); }).catch(() => {}); }, [userId]);
+  const navAll = isAdmin ? [...NAV, ADMIN_ITEM] : NAV;
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
   const [msg, setMsg] = useState('');
@@ -2712,7 +2883,7 @@ function App({ userId, email, onLogout }) {
     return () => clearInterval(h);
   }, [phase, sync, refresh]);
   const clearDemo = () => ask('مسح بيانات المثال (المنتجات والأوردرات والإعلانات التجريبية)؟', () => { setState(() => migrate({})); toast('تم مسح بيانات المثال'); }, 'مسح بيانات المثال');
-  const title = NAV.find((n) => n[0] === tab)[1];
+  const title = (navAll.find((n) => n[0] === tab) || NAV[0])[1];
 
   if (phase !== 'ready') {
     return (
@@ -2740,7 +2911,7 @@ function App({ userId, email, onLogout }) {
             <span className="display font-extrabold text-lg">أرباح المتجر</span>
           </div>
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
-            {NAV.map(([k, l, ic]) => (
+            {navAll.map(([k, l, ic]) => (
               <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}>
                 <span aria-hidden="true">{ic}</span>{l}
               </button>
@@ -2767,10 +2938,12 @@ function App({ userId, email, onLogout }) {
           {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
           {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} />}
+          {tab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
           {tab === 'reports' && <Reports state={state} />}
           {tab === 'winners' && <Winners state={state} />}
           {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
+          {tab === 'admin' && isAdmin && <Admin toast={toast} myId={userId} />}
           {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} userId={userId} />}
         </main>
         {msg && <div className="toast" role="status">{msg}</div>}
@@ -2780,29 +2953,295 @@ function App({ userId, email, onLogout }) {
   );
 }
 
-function Login() {
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
+const SITE_URL = () => location.origin + location.pathname;
+const authMsg = (m) => {
+  const t = String(m || '');
+  if (/invalid login/i.test(t)) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+  if (/not confirmed/i.test(t)) return 'لازم تفعّل الإيميل الأول من الرسالة اللي وصلتك.';
+  if (/rate limit|too many|security purposes/i.test(t)) return 'محاولات كتير. استنى دقيقة وجرّب تاني.';
+  if (/banned|suspended/i.test(t)) return 'الحساب ده موقوف. تواصل مع الدعم.';
+  if (/already registered|already been registered/i.test(t)) return 'الإيميل ده متسجل قبل كده. سجّل دخول أو استخدم "نسيت كلمة المرور".';
+  if (/password/i.test(t) && /(weak|short|least|characters)/i.test(t)) return 'كلمة المرور ضعيفة. استخدم 8 حروف أو أرقام على الأقل.';
+  if (/valid email|invalid email|email address/i.test(t)) return 'اكتب إيميل صحيح.';
+  if (/failed to fetch|network/i.test(t)) return 'مفيش اتصال بالإنترنت. جرّب تاني.';
+  return 'حصلت مشكلة: ' + t;
+};
+function LegalModal({ onClose }) {
+  return (
+    <Modal title="الشروط وسياسة الخصوصية" onClose={onClose}>
+      <div className="text-sm flex flex-col gap-3" style={{ lineHeight: 1.9 }}>
+        <p className="muted m-0">نسخة مبدئية. راجعها قانونياً قبل الإطلاق التجاري.</p>
+        <div><b>إيه اللي بنخزّنه؟</b> بيانات المتجر اللي بتدخلها أو بتيجي من ربط المتجر: المنتجات والتكاليف والمخزون والأوردرات وبيانات العملاء (الاسم والتليفون والعنوان) والإعلانات والإعدادات، وإيميلك.</div>
+        <div><b>مين يشوفها؟</b> أنت بس من حسابك. إدارة الأداة تقدر تفتح بياناتك لأغراض الدعم الفني وحل المشاكل فقط، ومش بنبيعها ولا بنشاركها مع أي جهة تانية.</div>
+        <div><b>مسؤوليتك:</b> أنت المسؤول عن صحة البيانات، وعن حقك في تخزين بيانات عملائك واستخدامها. الحسابات والأرباح المعروضة تقديرية بحسب اللي أنت مدخله، ومش بديل عن محاسب.</div>
+        <div><b>حذف البيانات:</b> تقدر تطلب حذف حسابك وكل بياناتك في أي وقت من الدعم، وبيتم حذفها نهائياً.</div>
+        <div><b>الأمان:</b> بياناتك متخزنة في قاعدة بيانات محمية، وكل حساب معزول عن غيره. ومع كده خد نسخة احتياطية بين وقت والتاني.</div>
+        <div><b>التوفر:</b> بنحاول نخلي الخدمة شغالة دايماً، لكن مش بنضمن عدم حدوث انقطاع أو فقدان بيانات.</div>
+      </div>
+    </Modal>
+  );
+}
+function PwInput({ id, value, onChange, auto, placeholder }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="flex gap-2">
+      <input id={id} type={show ? 'text' : 'password'} autoComplete={auto} className="input" dir="ltr" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} required />
+      <button type="button" className="btn btn-sm" onClick={() => setShow(!show)} aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}>{show ? 'إخفاء' : 'إظهار'}</button>
+    </div>
+  );
+}
+function AuthScreen() {
+  const [mode, setMode] = useState('login'); // login | signup | forgot
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
+  const [agree, setAgree] = useState(false); const [legal, setLegal] = useState(false);
+  const [err, setErr] = useState(''); const [info, setInfo] = useState(''); const [busy, setBusy] = useState(false);
+  const go = (m) => { setMode(m); setErr(''); setInfo(''); setPw(''); setPw2(''); };
   const submit = async (e) => {
-    e.preventDefault(); setErr(''); setBusy(true);
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: pw });
+    e.preventDefault(); setErr(''); setInfo('');
+    const em = email.trim();
+    if (mode === 'signup') {
+      if (pw.length < 8) return setErr('كلمة المرور لازم تكون 8 حروف أو أرقام على الأقل.');
+      if (pw !== pw2) return setErr('كلمتا المرور غير متطابقتين.');
+      if (!agree) return setErr('لازم توافق على الشروط وسياسة الخصوصية.');
+    }
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+        if (error) setErr(authMsg(error.message));
+      } else if (mode === 'signup') {
+        const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: SITE_URL() } });
+        if (error) setErr(authMsg(error.message));
+        else if (data && data.user && data.user.identities && data.user.identities.length === 0) setErr(authMsg('already registered'));
+        else if (!data.session) { setInfo('بعتنالك رسالة على إيميلك. افتحها واضغط على رابط التفعيل، وبعدها سجّل دخول. (شوف الرسائل غير المرغوبة كمان.)'); setMode('login'); setPw(''); setPw2(''); }
+      } else {
+        const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: SITE_URL() });
+        if (error) setErr(authMsg(error.message)); else setInfo('لو الإيميل مسجل عندنا هيوصلك رابط لتغيير كلمة المرور. شوف الرسائل غير المرغوبة كمان.');
+      }
+    } catch (x) { setErr(authMsg(x && x.message)); }
     setBusy(false);
-    if (error) setErr(/invalid/i.test(error.message) ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'تعذر تسجيل الدخول: ' + error.message);
+  };
+  const title = mode === 'login' ? 'تسجيل الدخول' : mode === 'signup' ? 'إنشاء حساب جديد' : 'استعادة كلمة المرور';
+  const sub = mode === 'login' ? 'سجّل الدخول للوصول إلى بياناتك.' : mode === 'signup' ? 'ابدأ تحسب أرباح متجرك. بياناتك ليك لوحدك.' : 'اكتب إيميلك وهنبعتلك رابط لتعيين كلمة مرور جديدة.';
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 400 }}>
+        <div>
+          <div className="display font-extrabold k-accent">أرباح المتجر</div>
+          <h1 className="text-2xl font-extrabold m-0">{title}</h1>
+          <p className="muted text-sm mt-1 mb-0">{sub}</p>
+        </div>
+        <Field id="login-email" label="البريد الإلكتروني"><input id="login-email" type="email" autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
+        {mode === 'signup' && <Field id="login-pw2" label="تأكيد كلمة المرور"><PwInput id="login-pw2" auto="new-password" value={pw2} onChange={setPw2} /></Field>}
+        {mode === 'signup' && (
+          <label className="flex items-start gap-2 text-sm" style={{ cursor: 'pointer' }}>
+            <input type="checkbox" className="selbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            <span>أوافق على <button type="button" className="k-accent" style={{ background: 'none', border: 0, padding: 0, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }} onClick={() => setLegal(true)}>الشروط وسياسة الخصوصية</button></span>
+          </label>
+        )}
+        {err && <div className="k-bad text-sm" role="alert">{err}</div>}
+        {info && <div className="k-good text-sm" role="status">{info}</div>}
+        <button className="btn btn-primary" type="submit" disabled={busy}>
+          {busy ? 'لحظة…' : mode === 'login' ? 'تسجيل الدخول' : mode === 'signup' ? 'إنشاء الحساب' : 'إرسال رابط الاستعادة'}
+        </button>
+        <div className="flex flex-col gap-2 text-sm items-start">
+          {mode === 'login' && <button type="button" className="btn btn-sm" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button>}
+          {mode === 'login' && <button type="button" className="btn btn-sm" onClick={() => go('signup')}>إنشاء حساب جديد</button>}
+          {mode !== 'login' && <button type="button" className="btn btn-sm" onClick={() => go('login')}>← رجوع</button>}
+        </div>
+      </form>
+      {legal && <LegalModal onClose={() => setLegal(false)} />}
+    </div>
+  );
+}
+function ResetPassword({ onDone }) {
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); setErr('');
+    if (pw.length < 8) return setErr('كلمة المرور لازم تكون 8 حروف أو أرقام على الأقل.');
+    if (pw !== pw2) return setErr('كلمتا المرور غير متطابقتين.');
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return setErr(authMsg(error.message));
+    onDone();
   };
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 380 }}>
-        <div>
-          <h1 className="text-2xl font-extrabold m-0">أرباح المتجر</h1>
-          <p className="muted text-sm mt-1 mb-0">سجّل الدخول للوصول إلى بياناتك.</p>
-        </div>
-        <Field id="login-email" label="البريد الإلكتروني"><input id="login-email" type="email" autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-        <Field id="login-pw" label="كلمة المرور"><input id="login-pw" type="password" autoComplete="current-password" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
+      <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 400 }}>
+        <div><h1 className="text-2xl font-extrabold m-0">كلمة مرور جديدة</h1><p className="muted text-sm mt-1 mb-0">اكتب كلمة المرور الجديدة لحسابك.</p></div>
+        <Field id="rp-pw" label="كلمة المرور الجديدة"><PwInput id="rp-pw" auto="new-password" value={pw} onChange={setPw} /></Field>
+        <Field id="rp-pw2" label="تأكيد كلمة المرور"><PwInput id="rp-pw2" auto="new-password" value={pw2} onChange={setPw2} /></Field>
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'جاري الدخول…' : 'تسجيل الدخول'}</button>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'حفظ كلمة المرور'}</button>
       </form>
+    </div>
+  );
+}
+
+/* ---------- Admin (لإدارة العملاء، بتشتغل بس لو إيميلك في ADMIN_EMAILS) ---------- */
+async function adminCall(action, params = {}) {
+  const { data, error } = await sb.functions.invoke('admin-api', { body: { action, ...params } });
+  if (error) {
+    let m = error.message || 'خطأ';
+    try { if (error.context && error.context.json) { const j = await error.context.json(); if (j && j.error) m = j.error; } } catch (e) {}
+    throw new Error(m);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+const REC_KINDS = [['order', 'الأوردرات'], ['product', 'المنتجات'], ['batch', 'المخزون'], ['supplier', 'الموردين'], ['customer', 'العملاء'], ['ad', 'الإعلانات'], ['settings', 'الإعدادات'], ['alert', 'الإشعارات'], ['inbox', 'صندوق الوارد']];
+function recSummary(kind, d) {
+  try {
+    if (kind === 'order') return `#${d.no || ''} • ${d.name || ''} • ${(SUBK[subOf(d)] || {}).label || ''}`;
+    if (kind === 'product') return `${d.name || ''} (${d.sku || ''})`;
+    if (kind === 'batch') return d.name || '';
+    if (kind === 'supplier') return `${d.name || ''} ${d.phone || ''}`;
+    if (kind === 'customer') return `${d.name || ''} ${d.phone || ''}`;
+    if (kind === 'ad') return `${d.amount || 0} ج • ${d.note || ''}`;
+  } catch (e) {}
+  return JSON.stringify(d).slice(0, 90);
+}
+const ago = (iso) => { if (!iso) return '—'; const d = (Date.now() - new Date(iso).getTime()) / 86400000; return d < 1 ? 'النهاردة' : d < 2 ? 'امبارح' : Math.floor(d) + ' يوم'; };
+
+function AdminUser({ u, myId, onClose, onChanged, toast }) {
+  const [email, setEmail] = useState(u.email || ''); const [pw, setPw] = useState('');
+  const [kind, setKind] = useState('order'); const [recs, setRecs] = useState(null); const [rq, setRq] = useState('');
+  const [edit, setEdit] = useState(null); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const [delTxt, setDelTxt] = useState('');
+  const run = async (fn, okMsg) => { setBusy(true); try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast('تعذر التنفيذ: ' + e.message); } setBusy(false); };
+  const loadRecs = useCallback(async () => { setRecs(null); try { const d = await adminCall('list_records', { id: u.id, kind }); setRecs(d.records); } catch (e) { toast('تعذر التحميل: ' + e.message); setRecs([]); } }, [u.id, kind]);
+  useEffect(() => { loadRecs(); }, [loadRecs]);
+  const banned = u.banned_until && new Date(u.banned_until) > new Date();
+  const shown = (recs || []).filter((r) => !rq.trim() || (recSummary(r.kind, r.data) + ' ' + r.id).toLowerCase().includes(rq.trim().toLowerCase()));
+  const saveRec = () => run(async () => {
+    let obj; try { obj = JSON.parse(txt); } catch (e) { throw new Error('JSON غير صحيح'); }
+    await adminCall('save_record', { id: u.id, kind: edit.kind, rid: edit.id, data: obj }); setEdit(null); await loadRecs();
+  }, 'تم حفظ التعديل');
+  const delRec = (r) => run(async () => { await adminCall('delete_record', { id: u.id, kind: r.kind, rid: r.id }); await loadRecs(); }, 'تم الحذف');
+  return (
+    <Modal title={'حساب: ' + (u.email || u.id)} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
+          <span className="muted">سجّل: <span className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</span></span>
+          <span className="muted">آخر دخول: <span className="num">{u.last_sign_in_at ? fmtDate(u.last_sign_in_at) : '—'}</span></span>
+          <span className="muted">آخر نشاط بيانات: <span className="num">{ago(u.last_data_at)}</span></span>
+          <span className={banned ? 'k-bad' : u.confirmed ? 'k-good' : 'k-warn'}>{banned ? 'موقوف' : u.confirmed ? 'مفعّل' : 'لم يفعّل الإيميل'}</span>
+        </div>
+        <section className="card p-3 flex flex-col gap-3" style={{ background: 'var(--bg)' }}>
+          <h3 className="font-bold">بيانات الحساب</h3>
+          <div className="flex gap-2 flex-wrap items-end">
+            <Field id="au-email" label="الإيميل" className="flex-1"><input id="au-email" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <button className="btn btn-sm" disabled={busy || !email.trim() || email.trim() === u.email} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, email: email.trim() }); onChanged(); }, 'تم تغيير الإيميل')}>حفظ الإيميل</button>
+          </div>
+          <div className="flex gap-2 flex-wrap items-end">
+            <Field id="au-pw" label="كلمة مرور جديدة (8 على الأقل)" className="flex-1"><input id="au-pw" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+            <button className="btn btn-sm" disabled={busy || pw.length < 8} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, password: pw }); setPw(''); }, 'تم تغيير كلمة المرور')}>حفظ كلمة المرور</button>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button className="btn btn-sm" disabled={busy} onClick={() => run(async () => { await adminCall('send_reset', { email: u.email, redirectTo: SITE_URL() }); }, 'اتبعت رابط استعادة كلمة المرور')}>إرسال رابط استعادة كلمة المرور</button>
+            {!u.confirmed && <button className="btn btn-sm" disabled={busy} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, confirm: true }); onChanged(); }, 'تم تفعيل الإيميل')}>تفعيل الإيميل يدوياً</button>}
+            {u.id !== myId && <button className="btn btn-sm" disabled={busy} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, ban: !banned }); onChanged(); }, banned ? 'تم فك الإيقاف' : 'تم إيقاف الحساب')}>{banned ? 'فك الإيقاف' : 'إيقاف الحساب'}</button>}
+          </div>
+        </section>
+        <section className="card p-3 flex flex-col gap-3" style={{ background: 'var(--bg)' }}>
+          <h3 className="font-bold">بيانات العميل ({Object.values(u.counts || {}).reduce((a, b) => a + b, 0)} سجل)</h3>
+          <div className="flex gap-2 flex-wrap items-end">
+            <Field id="au-kind" label="النوع"><select id="au-kind" className="input" value={kind} onChange={(e) => { setKind(e.target.value); setEdit(null); }}>{REC_KINDS.map(([k, l]) => <option key={k} value={k}>{l} ({(u.counts || {})[k] || 0})</option>)}</select></Field>
+            <Field id="au-rq" label="بحث" className="flex-1"><input id="au-rq" className="input" value={rq} onChange={(e) => setRq(e.target.value)} placeholder="اسم، رقم…" /></Field>
+          </div>
+          {recs == null ? <p className="muted text-sm m-0">جاري التحميل…</p> : shown.length === 0 ? <p className="muted text-sm m-0">مفيش سجلات.</p> : (
+            <ul className="flex flex-col gap-2 m-0 p-0" style={{ listStyle: 'none', maxHeight: 340, overflowY: 'auto' }}>
+              {shown.slice(0, 200).map((r) => (
+                <li key={r.kind + r.id} className="card p-2 flex items-center gap-2 flex-wrap">
+                  <span className="flex-1 text-sm min-w-0" style={{ wordBreak: 'break-word' }}>{recSummary(r.kind, r.data)}</span>
+                  <button className="btn btn-sm" onClick={() => { setEdit(r); setTxt(JSON.stringify(r.data, null, 2)); }}>تعديل</button>
+                  <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => delRec(r)}>حذف</button>
+                </li>))}
+            </ul>
+          )}
+          {shown.length > 200 && <p className="muted text-xs m-0">بيظهر أول 200 بس، استخدم البحث.</p>}
+          {edit && (
+            <div className="flex flex-col gap-2">
+              <div className="text-sm font-semibold">تعديل: {recSummary(edit.kind, edit.data)}</div>
+              <textarea className="input num" dir="ltr" rows={12} value={txt} onChange={(e) => setTxt(e.target.value)} style={{ fontFamily: 'monospace' }} />
+              <div className="flex gap-2"><button className="btn btn-primary btn-sm" disabled={busy} onClick={saveRec}>حفظ التعديل</button><button className="btn btn-sm" onClick={() => setEdit(null)}>إلغاء</button></div>
+            </div>
+          )}
+        </section>
+        {u.id !== myId && (
+          <section className="card p-3 flex flex-col gap-2" style={{ borderColor: 'var(--bad)' }}>
+            <h3 className="font-bold k-bad">حذف الحساب نهائياً</h3>
+            <p className="muted text-sm m-0">بيتحذف الحساب وكل بياناته ومينفعش يتسترجع. اكتب إيميل الحساب للتأكيد.</p>
+            <div className="flex gap-2 flex-wrap"><input className="input flex-1" dir="ltr" aria-label="تأكيد إيميل الحساب" value={delTxt} onChange={(e) => setDelTxt(e.target.value)} placeholder={u.email} />
+              <button className="btn btn-danger" disabled={busy || delTxt.trim().toLowerCase() !== (u.email || '').toLowerCase()} onClick={() => run(async () => { await adminCall('delete_user', { id: u.id }); onChanged(); onClose(); }, 'تم حذف الحساب')}>حذف الحساب</button></div>
+          </section>
+        )}
+      </div>
+    </Modal>
+  );
+}
+function Admin({ toast, myId }) {
+  const [users, setUsers] = useState(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [flt, setFlt] = useState('all');
+  const [sel, setSel] = useState(null); const [creating, setCreating] = useState(false); const [cf, setCf] = useState({ email: '', password: '' }); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { setErr(''); try { const d = await adminCall('list_users'); setUsers(d.users); setSel((s) => (s ? d.users.find((x) => x.id === s.id) || null : s)); } catch (e) { setErr(e.message); } }, []);
+  useEffect(() => { load(); }, [load]);
+  if (err) return <div className="card p-4"><p className="k-bad font-bold mt-0">تعذر تحميل بيانات الأدمن</p><p className="muted text-sm num" dir="ltr">{err}</p><button className="btn btn-sm" onClick={load}>إعادة المحاولة</button></div>;
+  if (!users) return <p className="muted">جاري التحميل…</p>;
+  const week = 7 * 86400000; const nowT = Date.now();
+  const isBanned = (u) => u.banned_until && new Date(u.banned_until) > new Date();
+  const active = users.filter((u) => u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week).length;
+  const fresh = users.filter((u) => u.created_at && nowT - new Date(u.created_at).getTime() < week).length;
+  const list = users.filter((u) => (!q.trim() || (u.email || '').toLowerCase().includes(q.trim().toLowerCase())))
+    .filter((u) => flt === 'all' || (flt === 'active' && u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week) || (flt === 'empty' && !(u.counts.order || 0)) || (flt === 'banned' && isBanned(u)) || (flt === 'unconfirmed' && !u.confirmed))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const create = async () => {
+    setBusy(true);
+    try { await adminCall('create_user', cf); toast('تم إنشاء الحساب'); setCf({ email: '', password: '' }); setCreating(false); await load(); } catch (e) { toast('تعذر الإنشاء: ' + e.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+        <Stat label="إجمالي الحسابات"><span className="num">{users.length}</span></Stat>
+        <Stat label="جدد آخر 7 أيام"><span className="num">{fresh}</span></Stat>
+        <Stat label="نشطين آخر 7 أيام" tone="k-good"><span className="num">{active}</span></Stat>
+        <Stat label="موقوفين" tone="k-bad"><span className="num">{users.filter(isBanned).length}</span></Stat>
+      </div>
+      <div className="flex items-end gap-2 flex-wrap">
+        <Field id="ad-q" label="بحث بالإيميل" className="flex-1"><input id="ad-q" className="input" dir="ltr" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field id="ad-f" label="فلتر"><select id="ad-f" className="input" value={flt} onChange={(e) => setFlt(e.target.value)}><option value="all">الكل</option><option value="active">نشطين</option><option value="empty">لسه ملهمش أوردرات</option><option value="unconfirmed">إيميل غير مفعّل</option><option value="banned">موقوفين</option></select></Field>
+        <button className="btn btn-sm" onClick={load}>تحديث</button>
+        <button className="btn btn-primary btn-sm" onClick={() => setCreating(!creating)}>+ حساب جديد</button>
+      </div>
+      {creating && (
+        <div className="card p-3 flex gap-2 flex-wrap items-end">
+          <Field id="nu-e" label="الإيميل" className="flex-1"><input id="nu-e" className="input" dir="ltr" value={cf.email} onChange={(e) => setCf({ ...cf, email: e.target.value })} /></Field>
+          <Field id="nu-p" label="كلمة المرور (8 على الأقل)" className="flex-1"><input id="nu-p" className="input" dir="ltr" value={cf.password} onChange={(e) => setCf({ ...cf, password: e.target.value })} /></Field>
+          <button className="btn btn-primary" disabled={busy || !cf.email.trim() || cf.password.length < 8} onClick={create}>إنشاء</button>
+        </div>
+      )}
+      <div className="card p-2 overflow-x-auto">
+        <table className="tbl" style={{ minWidth: 640 }}>
+          <thead><tr><th>الإيميل</th><th>سجّل</th><th>آخر نشاط</th><th>أوردرات</th><th>منتجات</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>
+            {list.length === 0 && <tr><td colSpan="7" className="muted">مفيش نتائج.</td></tr>}
+            {list.map((u) => (
+              <tr key={u.id}>
+                <td dir="ltr" style={{ textAlign: 'right' }}>{u.email}{u.id === myId && <span className="pill pill-vip" style={{ marginInlineStart: 6 }}>أنت</span>}</td>
+                <td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td>
+                <td>{ago(u.last_data_at)}</td>
+                <td className="num">{u.counts.order || 0}</td>
+                <td className="num">{u.counts.product || 0}</td>
+                <td><span className={isBanned(u) ? 'k-bad' : u.confirmed ? 'k-good' : 'k-warn'}>{isBanned(u) ? 'موقوف' : u.confirmed ? 'مفعّل' : 'غير مفعّل'}</span></td>
+                <td><button className="btn btn-sm" onClick={() => setSel(u)}>فتح</button></td>
+              </tr>))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted text-xs m-0">الصفحة دي بتظهر لإيميلات الأدمن بس. أي تعديل أو حذف هنا بيتم فوراً على حساب العميل.</p>
+      {sel && <AdminUser u={sel} myId={myId} onClose={() => setSel(null)} onChanged={load} toast={toast} />}
     </div>
   );
 }
@@ -2820,15 +3259,17 @@ function SetupNeeded() {
 
 function Root() {
   const [session, setSession] = useState(undefined);
+  const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     if (!sb) return;
     sb.auth.getSession().then(({ data }) => setSession(data.session || null)).catch(() => setSession(null));
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s || null));
+    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') setRecovering(true); setSession(s || null); });
     return () => sub.subscription.unsubscribe();
   }, []);
   if (!sb) return <SetupNeeded />;
   if (session === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
-  if (!session) return <Login />;
+  if (!session) return <AuthScreen />;
+  if (recovering) return <ResetPassword onDone={() => { setRecovering(false); try { history.replaceState(null, '', location.pathname); } catch (e) {} }} />;
   return <App key={session.user.id} userId={session.user.id} email={session.user.email} onLogout={() => sb.auth.signOut()} />;
 }
 
