@@ -2622,7 +2622,41 @@ function Customers({ state, setState, toast }) {
 }
 
 /* ---------- Backup ---------- */
-function Backup({ state, setState, toast, where, userId }) {
+function AccountCard({ profile, email, toast }) {
+  const [name, setName] = useState((profile && profile.name) || ''); const [phone, setPhone] = useState((profile && profile.phone) || '');
+  const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  const saveProfile = async () => {
+    if (name.trim().length < 2) return toast('اكتب اسمك.');
+    if (!/^01[0125]\d{8}$/.test(normPhone(phone))) return toast('اكتب رقم موبايل مصري صحيح.');
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ data: { full_name: name.trim(), phone: normPhone(phone) } });
+    setBusy(false); toast(error ? 'تعذر الحفظ: ' + authMsg(error.message) : 'تم حفظ بياناتك');
+  };
+  const savePw = async () => {
+    if (pw.length < 8) return toast('كلمة المرور 8 حروف أو أرقام على الأقل.');
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ password: pw });
+    setBusy(false); if (error) return toast('تعذر التغيير: ' + authMsg(error.message));
+    setPw(''); toast('تم تغيير كلمة المرور');
+  };
+  return (
+    <section className="card p-4 flex flex-col gap-3">
+      <h3 className="font-bold">بيانات حسابي</h3>
+      <div className="text-sm muted">الإيميل: <span className="num" dir="ltr">{email}</span></div>
+      <div className="flex gap-2 flex-wrap items-end">
+        <Field id="ac-name" label="الاسم" className="flex-1"><input id="ac-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field id="ac-phone" label="رقم الموبايل" className="flex-1"><input id="ac-phone" className="input num" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <button className="btn btn-sm btn-primary" disabled={busy} onClick={saveProfile}>حفظ</button>
+      </div>
+      <div className="flex gap-2 flex-wrap items-end">
+        <Field id="ac-pw" label="كلمة مرور جديدة (8 على الأقل)" className="flex-1"><input id="ac-pw" type="password" autoComplete="new-password" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <button className="btn btn-sm" disabled={busy || pw.length < 8} onClick={savePw}>تغيير كلمة المرور</button>
+      </div>
+    </section>
+  );
+}
+
+function Backup({ state, setState, toast, where, userId, profile, email}) {
   const ask = useContext(ConfirmCtx);
   const fileRef = useRef(null);
   const exportJson = async () => {
@@ -2673,6 +2707,7 @@ function Backup({ state, setState, toast, where, userId }) {
   const eoCount = state.orders.filter((o) => o.source === 'easyorders').length;
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
+      <AccountCard profile={profile} email={email} toast={toast} />
       <section className="card p-4 flex flex-col gap-3">
         <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
         <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
@@ -2849,17 +2884,13 @@ function Profit({ state, setState, toast }) {
   );
 }
 
-const ADMIN_ITEM = ['admin', 'الأدمن', '⚙'];
 const NAV = [['dash', 'لوحة الإحصائيات', '◧'], ['winners', 'المنتجات الرابحة', '★'], ['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['orders', 'الأوردرات', '☰'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔'], ['customers', 'العملاء', '☺'], ['backup', 'النسخ والربط', '⇩']];
 
-function App({ userId, email, onLogout }) {
+function App({ userId, email, profile, onLogout, onAdmin }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
-  const [isAdmin, setIsAdmin] = useState(false);
-  useEffect(() => { if (!sb || !sb.functions) return; sb.functions.invoke('admin-api', { body: { action: 'whoami' } }).then(({ data, error }) => { if (!error && data && data.admin) setIsAdmin(true); }).catch(() => {}); }, [userId]);
-  const navAll = isAdmin ? [...NAV, ADMIN_ITEM] : NAV;
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
   const [msg, setMsg] = useState('');
@@ -2883,7 +2914,7 @@ function App({ userId, email, onLogout }) {
     return () => clearInterval(h);
   }, [phase, sync, refresh]);
   const clearDemo = () => ask('مسح بيانات المثال (المنتجات والأوردرات والإعلانات التجريبية)؟', () => { setState(() => migrate({})); toast('تم مسح بيانات المثال'); }, 'مسح بيانات المثال');
-  const title = (navAll.find((n) => n[0] === tab) || NAV[0])[1];
+  const title = (NAV.find((n) => n[0] === tab) || NAV[0])[1];
 
   if (phase !== 'ready') {
     return (
@@ -2911,7 +2942,7 @@ function App({ userId, email, onLogout }) {
             <span className="display font-extrabold text-lg">أرباح المتجر</span>
           </div>
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
-            {navAll.map(([k, l, ic]) => (
+            {NAV.map(([k, l, ic]) => (
               <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}>
                 <span aria-hidden="true">{ic}</span>{l}
               </button>
@@ -2920,10 +2951,12 @@ function App({ userId, email, onLogout }) {
           <div className="px-2 mt-3 text-xs flex flex-col gap-1">
             <div className={syncLabel[1] + ' font-semibold'} role="status">{syncLabel[0]}</div>
             {sync === 'error' && <div className="muted num" dir="ltr" style={{ wordBreak: 'break-word' }}>{syncErr}</div>}
+            {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
             <div className="muted num truncate" dir="ltr" title={email}>{email}</div>
             <div className="flex gap-1 flex-wrap mt-1">
               <button className="btn btn-sm" onClick={() => toast(refresh() ? 'تم تحديث البيانات' : 'انتظر انتهاء الحفظ أولاً')}>تحديث</button>
-              <button className="btn btn-sm" onClick={onLogout}>خروج</button>
+              {onAdmin && <button className="btn btn-sm" onClick={onAdmin}>⚙ لوحة الأدمن</button>}
+              <button className="btn btn-sm btn-danger" onClick={onLogout}>تسجيل الخروج</button>
             </div>
           </div>
         </aside>
@@ -2943,8 +2976,7 @@ function App({ userId, email, onLogout }) {
           {tab === 'winners' && <Winners state={state} />}
           {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
-          {tab === 'admin' && isAdmin && <Admin toast={toast} myId={userId} />}
-          {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} userId={userId} />}
+          {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} userId={userId} profile={profile} email={email} />}
         </main>
         {msg && <div className="toast" role="status">{msg}</div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
@@ -2993,6 +3025,7 @@ function PwInput({ id, value, onChange, auto, placeholder }) {
 function AuthScreen() {
   const [mode, setMode] = useState('login'); // login | signup | forgot
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
+  const [fname, setFname] = useState(''); const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false); const [legal, setLegal] = useState(false);
   const [err, setErr] = useState(''); const [info, setInfo] = useState(''); const [busy, setBusy] = useState(false);
   const go = (m) => { setMode(m); setErr(''); setInfo(''); setPw(''); setPw2(''); };
@@ -3000,6 +3033,8 @@ function AuthScreen() {
     e.preventDefault(); setErr(''); setInfo('');
     const em = email.trim();
     if (mode === 'signup') {
+      if (fname.trim().length < 2) return setErr('اكتب اسمك.');
+      if (!/^01[0125]\d{8}$/.test(normPhone(phone))) return setErr('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).');
       if (pw.length < 8) return setErr('كلمة المرور لازم تكون 8 حروف أو أرقام على الأقل.');
       if (pw !== pw2) return setErr('كلمتا المرور غير متطابقتين.');
       if (!agree) return setErr('لازم توافق على الشروط وسياسة الخصوصية.');
@@ -3010,7 +3045,7 @@ function AuthScreen() {
         const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
         if (error) setErr(authMsg(error.message));
       } else if (mode === 'signup') {
-        const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: SITE_URL() } });
+        const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: SITE_URL(), data: { full_name: fname.trim(), phone: normPhone(phone) } } });
         if (error) setErr(authMsg(error.message));
         else if (data && data.user && data.user.identities && data.user.identities.length === 0) setErr(authMsg('already registered'));
         else if (!data.session) { setInfo('بعتنالك رسالة على إيميلك. افتحها واضغط على رابط التفعيل، وبعدها سجّل دخول. (شوف الرسائل غير المرغوبة كمان.)'); setMode('login'); setPw(''); setPw2(''); }
@@ -3031,6 +3066,8 @@ function AuthScreen() {
           <h1 className="text-2xl font-extrabold m-0">{title}</h1>
           <p className="muted text-sm mt-1 mb-0">{sub}</p>
         </div>
+        {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
+        {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
         <Field id="login-email" label="البريد الإلكتروني"><input id="login-email" type="email" autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
         {mode === 'signup' && <Field id="login-pw2" label="تأكيد كلمة المرور"><PwInput id="login-pw2" auto="new-password" value={pw2} onChange={setPw2} /></Field>}
@@ -3107,6 +3144,7 @@ const ago = (iso) => { if (!iso) return '—'; const d = (Date.now() - new Date(
 
 function AdminUser({ u, myId, onClose, onChanged, toast }) {
   const [email, setEmail] = useState(u.email || ''); const [pw, setPw] = useState('');
+  const [nm, setNm] = useState(u.name || ''); const [ph, setPh] = useState(u.phone || '');
   const [kind, setKind] = useState('order'); const [recs, setRecs] = useState(null); const [rq, setRq] = useState('');
   const [edit, setEdit] = useState(null); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
   const [delTxt, setDelTxt] = useState('');
@@ -3121,7 +3159,7 @@ function AdminUser({ u, myId, onClose, onChanged, toast }) {
   }, 'تم حفظ التعديل');
   const delRec = (r) => run(async () => { await adminCall('delete_record', { id: u.id, kind: r.kind, rid: r.id }); await loadRecs(); }, 'تم الحذف');
   return (
-    <Modal title={'حساب: ' + (u.email || u.id)} onClose={onClose}>
+    <Modal title={'حساب: ' + (u.name || u.email || u.id)} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
           <span className="muted">سجّل: <span className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</span></span>
@@ -3131,6 +3169,11 @@ function AdminUser({ u, myId, onClose, onChanged, toast }) {
         </div>
         <section className="card p-3 flex flex-col gap-3" style={{ background: 'var(--bg)' }}>
           <h3 className="font-bold">بيانات الحساب</h3>
+          <div className="flex gap-2 flex-wrap items-end">
+            <Field id="au-name" label="الاسم" className="flex-1"><input id="au-name" className="input" value={nm} onChange={(e) => setNm(e.target.value)} /></Field>
+            <Field id="au-phone" label="الموبايل" className="flex-1"><input id="au-phone" className="input num" dir="ltr" value={ph} onChange={(e) => setPh(e.target.value)} /></Field>
+            <button className="btn btn-sm" disabled={busy || (nm === (u.name || '') && ph === (u.phone || ''))} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, name: nm.trim(), phone: ph.trim() }); onChanged(); }, 'تم حفظ البيانات')}>حفظ الاسم والموبايل</button>
+          </div>
           <div className="flex gap-2 flex-wrap items-end">
             <Field id="au-email" label="الإيميل" className="flex-1"><input id="au-email" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <button className="btn btn-sm" disabled={busy || !email.trim() || email.trim() === u.email} onClick={() => run(async () => { await adminCall('update_user', { id: u.id, email: email.trim() }); onChanged(); }, 'تم تغيير الإيميل')}>حفظ الإيميل</button>
@@ -3182,54 +3225,87 @@ function AdminUser({ u, myId, onClose, onChanged, toast }) {
     </Modal>
   );
 }
-function Admin({ toast, myId }) {
-  const [users, setUsers] = useState(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [flt, setFlt] = useState('all');
-  const [sel, setSel] = useState(null); const [creating, setCreating] = useState(false); const [cf, setCf] = useState({ email: '', password: '' }); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { setErr(''); try { const d = await adminCall('list_users'); setUsers(d.users); setSel((s) => (s ? d.users.find((x) => x.id === s.id) || null : s)); } catch (e) { setErr(e.message); } }, []);
-  useEffect(() => { load(); }, [load]);
-  if (err) return <div className="card p-4"><p className="k-bad font-bold mt-0">تعذر تحميل بيانات الأدمن</p><p className="muted text-sm num" dir="ltr">{err}</p><button className="btn btn-sm" onClick={load}>إعادة المحاولة</button></div>;
-  if (!users) return <p className="muted">جاري التحميل…</p>;
-  const week = 7 * 86400000; const nowT = Date.now();
+const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['suppliers', 'الموردين', '▦']];
+function AdminOverview({ users, setPage, setQ }) {
+  const nowT = Date.now(); const week = 7 * 86400000;
   const isBanned = (u) => u.banned_until && new Date(u.banned_until) > new Date();
-  const active = users.filter((u) => u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week).length;
-  const fresh = users.filter((u) => u.created_at && nowT - new Date(u.created_at).getTime() < week).length;
-  const list = users.filter((u) => (!q.trim() || (u.email || '').toLowerCase().includes(q.trim().toLowerCase())))
-    .filter((u) => flt === 'all' || (flt === 'active' && u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week) || (flt === 'empty' && !(u.counts.order || 0)) || (flt === 'banned' && isBanned(u)) || (flt === 'unconfirmed' && !u.confirmed))
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const create = async () => {
-    setBusy(true);
-    try { await adminCall('create_user', cf); toast('تم إنشاء الحساب'); setCf({ email: '', password: '' }); setCreating(false); await load(); } catch (e) { toast('تعذر الإنشاء: ' + e.message); }
-    setBusy(false);
-  };
+  const act = (u) => u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week;
+  const sum = (k) => users.reduce((a, u) => a + (u.counts[k] || 0), 0);
+  const recent = [...users].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 6);
+  const top = [...users].sort((a, b) => (b.counts.order || 0) - (a.counts.order || 0)).filter((u) => (u.counts.order || 0) > 0).slice(0, 6);
+  const nm = (u) => u.name || u.email;
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
         <Stat label="إجمالي الحسابات"><span className="num">{users.length}</span></Stat>
-        <Stat label="جدد آخر 7 أيام"><span className="num">{fresh}</span></Stat>
-        <Stat label="نشطين آخر 7 أيام" tone="k-good"><span className="num">{active}</span></Stat>
+        <Stat label="جدد آخر 7 أيام"><span className="num">{users.filter((u) => nowT - new Date(u.created_at).getTime() < week).length}</span></Stat>
+        <Stat label="نشطين آخر 7 أيام" tone="k-good"><span className="num">{users.filter(act).length}</span></Stat>
+        <Stat label="إيميل غير مفعّل" tone="k-warn"><span className="num">{users.filter((u) => !u.confirmed).length}</span></Stat>
         <Stat label="موقوفين" tone="k-bad"><span className="num">{users.filter(isBanned).length}</span></Stat>
+        <Stat label="إجمالي أوردرات العملاء"><span className="num">{sum('order')}</span></Stat>
+        <Stat label="إجمالي المنتجات"><span className="num">{sum('product')}</span></Stat>
       </div>
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">آخر المسجلين</h3>
+          <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
+            {recent.map((u) => <li key={u.id} className="flex items-center gap-2 text-sm"><span className="flex-1 truncate">{nm(u)}</span><span className="muted num">{u.created_at ? fmtDate(u.created_at) : ''}</span><button className="btn btn-sm" onClick={() => { setQ(u.email); setPage('users'); }}>فتح</button></li>)}
+          </ul>
+        </div>
+        <div className="card p-4 min-w-0">
+          <h3 className="font-bold mb-2">أكتر حسابات أوردرات</h3>
+          {top.length === 0 ? <p className="muted text-sm m-0">لسه مفيش أوردرات.</p> : (
+            <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
+              {top.map((u) => <li key={u.id} className="flex items-center gap-2 text-sm"><span className="flex-1 truncate">{nm(u)}</span><span className="num">{u.counts.order} أوردر</span></li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+function AdminUsers({ users, reload, myId, toast, q, setQ }) {
+  const [flt, setFlt] = useState('all'); const [sel, setSel] = useState(null); const [creating, setCreating] = useState(false);
+  const [cf, setCf] = useState({ name: '', phone: '', email: '', password: '' }); const [busy, setBusy] = useState(false);
+  useEffect(() => { setSel((s) => (s ? users.find((x) => x.id === s.id) || null : s)); }, [users]);
+  const week = 7 * 86400000; const nowT = Date.now();
+  const isBanned = (u) => u.banned_until && new Date(u.banned_until) > new Date();
+  const qq = q.trim().toLowerCase();
+  const list = users.filter((u) => !qq || [u.email, u.name, u.phone].some((x) => String(x || '').toLowerCase().includes(qq)))
+    .filter((u) => flt === 'all' || (flt === 'active' && u.last_data_at && nowT - new Date(u.last_data_at).getTime() < week) || (flt === 'empty' && !(u.counts.order || 0)) || (flt === 'banned' && isBanned(u)) || (flt === 'unconfirmed' && !u.confirmed))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const create = async () => {
+    setBusy(true);
+    try { await adminCall('create_user', cf); toast('تم إنشاء الحساب'); setCf({ name: '', phone: '', email: '', password: '' }); setCreating(false); await reload(); } catch (e) { toast('تعذر الإنشاء: ' + e.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-col gap-4">
       <div className="flex items-end gap-2 flex-wrap">
-        <Field id="ad-q" label="بحث بالإيميل" className="flex-1"><input id="ad-q" className="input" dir="ltr" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field id="ad-q" label="بحث (اسم، موبايل، إيميل)" className="flex-1"><input id="ad-q" className="input" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <Field id="ad-f" label="فلتر"><select id="ad-f" className="input" value={flt} onChange={(e) => setFlt(e.target.value)}><option value="all">الكل</option><option value="active">نشطين</option><option value="empty">لسه ملهمش أوردرات</option><option value="unconfirmed">إيميل غير مفعّل</option><option value="banned">موقوفين</option></select></Field>
-        <button className="btn btn-sm" onClick={load}>تحديث</button>
+        <button className="btn btn-sm" onClick={reload}>تحديث</button>
         <button className="btn btn-primary btn-sm" onClick={() => setCreating(!creating)}>+ حساب جديد</button>
       </div>
       {creating && (
         <div className="card p-3 flex gap-2 flex-wrap items-end">
+          <Field id="nu-n" label="الاسم" className="flex-1"><input id="nu-n" className="input" value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} /></Field>
+          <Field id="nu-ph" label="الموبايل" className="flex-1"><input id="nu-ph" className="input num" dir="ltr" value={cf.phone} onChange={(e) => setCf({ ...cf, phone: e.target.value })} /></Field>
           <Field id="nu-e" label="الإيميل" className="flex-1"><input id="nu-e" className="input" dir="ltr" value={cf.email} onChange={(e) => setCf({ ...cf, email: e.target.value })} /></Field>
           <Field id="nu-p" label="كلمة المرور (8 على الأقل)" className="flex-1"><input id="nu-p" className="input" dir="ltr" value={cf.password} onChange={(e) => setCf({ ...cf, password: e.target.value })} /></Field>
           <button className="btn btn-primary" disabled={busy || !cf.email.trim() || cf.password.length < 8} onClick={create}>إنشاء</button>
         </div>
       )}
       <div className="card p-2 overflow-x-auto">
-        <table className="tbl" style={{ minWidth: 640 }}>
-          <thead><tr><th>الإيميل</th><th>سجّل</th><th>آخر نشاط</th><th>أوردرات</th><th>منتجات</th><th>الحالة</th><th></th></tr></thead>
+        <table className="tbl" style={{ minWidth: 760 }}>
+          <thead><tr><th>الاسم</th><th>الموبايل</th><th>الإيميل</th><th>سجّل</th><th>آخر نشاط</th><th>أوردرات</th><th>منتجات</th><th>الحالة</th><th></th></tr></thead>
           <tbody>
-            {list.length === 0 && <tr><td colSpan="7" className="muted">مفيش نتائج.</td></tr>}
+            {list.length === 0 && <tr><td colSpan="9" className="muted">مفيش نتائج.</td></tr>}
             {list.map((u) => (
               <tr key={u.id}>
-                <td dir="ltr" style={{ textAlign: 'right' }}>{u.email}{u.id === myId && <span className="pill pill-vip" style={{ marginInlineStart: 6 }}>أنت</span>}</td>
+                <td>{u.name || '—'}{u.id === myId && <span className="pill pill-vip" style={{ marginInlineStart: 6 }}>أنت</span>}</td>
+                <td className="num" dir="ltr" style={{ textAlign: 'right' }}>{u.phone || '—'}</td>
+                <td dir="ltr" style={{ textAlign: 'right' }}>{u.email}</td>
                 <td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td>
                 <td>{ago(u.last_data_at)}</td>
                 <td className="num">{u.counts.order || 0}</td>
@@ -3240,8 +3316,71 @@ function Admin({ toast, myId }) {
           </tbody>
         </table>
       </div>
-      <p className="muted text-xs m-0">الصفحة دي بتظهر لإيميلات الأدمن بس. أي تعديل أو حذف هنا بيتم فوراً على حساب العميل.</p>
-      {sel && <AdminUser u={sel} myId={myId} onClose={() => setSel(null)} onChanged={load} toast={toast} />}
+      <p className="muted text-xs m-0">أي تعديل أو حذف هنا بيتم فوراً على حساب العميل.</p>
+      {sel && <AdminUser u={sel} myId={myId} onClose={() => setSel(null)} onChanged={reload} toast={toast} />}
+    </div>
+  );
+}
+function AdminSuppliers({ users, toast }) {
+  const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [owner, setOwner] = useState('all');
+  useEffect(() => { adminCall('list_kind', { kind: 'supplier' }).then((d) => setRows(d.records)).catch((e) => setErr(e.message)); }, []);
+  if (err) return <div className="card p-4 k-bad">{err}</div>;
+  if (!rows) return <p className="muted">جاري التحميل…</p>;
+  const byId = {}; users.forEach((u) => { byId[u.id] = u; });
+  const qq = q.trim().toLowerCase();
+  const list = rows.filter((r) => (owner === 'all' || r.user_id === owner) && (!qq || [r.data.name, r.data.phone, r.data.note, r.email].some((x) => String(x || '').toLowerCase().includes(qq))));
+  const owners = [...new Set(rows.map((r) => r.user_id))];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-end gap-2 flex-wrap">
+        <Field id="sp-q" label="بحث (اسم المورد، موبايل، ملاحظة)" className="flex-1"><input id="sp-q" className="input" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field id="sp-o" label="العميل"><select id="sp-o" className="input" value={owner} onChange={(e) => setOwner(e.target.value)}><option value="all">كل العملاء</option>{owners.map((id) => <option key={id} value={id}>{(byId[id] && (byId[id].name || byId[id].email)) || id}</option>)}</select></Field>
+      </div>
+      <div className="card p-2 overflow-x-auto">
+        <table className="tbl" style={{ minWidth: 560 }}>
+          <thead><tr><th>المورد</th><th>الموبايل</th><th>ملاحظة</th><th>عند العميل</th></tr></thead>
+          <tbody>
+            {list.length === 0 && <tr><td colSpan="4" className="muted">{rows.length === 0 ? 'لسه مفيش موردين. هيظهروا هنا أول ما العملاء يسجّلوهم في أداتهم (ميزة الموردين بتتضاف في المرحلة 4).' : 'مفيش نتائج.'}</td></tr>}
+            {list.map((r) => <tr key={r.user_id + r.id}><td>{r.data.name || '—'}</td><td className="num" dir="ltr" style={{ textAlign: 'right' }}>{r.data.phone || '—'}</td><td>{r.data.note || ''}</td><td>{(byId[r.user_id] && (byId[r.user_id].name || '')) || ''} <span className="muted num" dir="ltr">{r.email}</span></td></tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+function AdminApp({ userId, email, profile, onLogout, onStore }) {
+  const [users, setUsers] = useState(null); const [err, setErr] = useState('');
+  const [page, setPage] = useState('over'); const [q, setQ] = useState('');
+  const [msg, setMsg] = useState(''); const t = useRef(null);
+  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
+  const load = useCallback(async () => { setErr(''); try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const title = AD_NAV.find((n) => n[0] === page)[1];
+  return (
+    <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
+      <aside className="md:w-56 md:shrink-0 md:sticky md:top-4 md:self-start mb-4 md:mb-0">
+        <div className="px-2 mb-3"><div className="display font-extrabold text-lg">لوحة الأدمن</div><div className="muted text-xs">أرباح المتجر</div></div>
+        <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="أقسام الأدمن">
+          {AD_NAV.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => setPage(k)} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}</button>)}
+        </nav>
+        <div className="px-2 mt-3 text-xs flex flex-col gap-1">
+          {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
+          <div className="muted num truncate" dir="ltr" title={email}>{email}</div>
+          <div className="flex gap-1 flex-wrap mt-1">
+            <button className="btn btn-sm btn-primary" onClick={onStore}>متجري ←</button>
+            <button className="btn btn-sm btn-danger" onClick={onLogout}>تسجيل الخروج</button>
+          </div>
+        </div>
+      </aside>
+      <main className="flex-1 min-w-0">
+        <h1 className="text-2xl font-extrabold m-0 mb-4">{title}</h1>
+        {err ? <div className="card p-4"><p className="k-bad font-bold mt-0">تعذر تحميل بيانات الأدمن</p><p className="muted text-sm num" dir="ltr">{err}</p><button className="btn btn-sm" onClick={load}>إعادة المحاولة</button></div>
+          : !users ? <p className="muted">جاري التحميل…</p>
+          : page === 'over' ? <AdminOverview users={users} setPage={setPage} setQ={setQ} />
+          : page === 'users' ? <AdminUsers users={users} reload={load} myId={userId} toast={toast} q={q} setQ={setQ} />
+          : <AdminSuppliers users={users} toast={toast} />}
+      </main>
+      {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );
 }
@@ -3260,17 +3399,34 @@ function SetupNeeded() {
 function Root() {
   const [session, setSession] = useState(undefined);
   const [recovering, setRecovering] = useState(false);
+  const [adm, setAdm] = useState(undefined); // undefined: بيتفحص | true | false
+  const [view, setView] = useState(() => { try { return sessionStorage.getItem('view') === 'store' ? 'store' : 'admin'; } catch (e) { return 'admin'; } });
+  const go = (v) => { setView(v); try { sessionStorage.setItem('view', v); } catch (e) {} };
   useEffect(() => {
     if (!sb) return;
     sb.auth.getSession().then(({ data }) => setSession(data.session || null)).catch(() => setSession(null));
     const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') setRecovering(true); setSession(s || null); });
     return () => sub.subscription.unsubscribe();
   }, []);
+  const uid = session && session.user ? session.user.id : null;
+  useEffect(() => {
+    if (!uid) { setAdm(undefined); return; }
+    let off = false;
+    sb.functions.invoke('admin-api', { body: { action: 'whoami' } })
+      .then(({ data, error }) => { if (!off) setAdm(!error && !!(data && data.admin)); })
+      .catch(() => { if (!off) setAdm(false); });
+    return () => { off = true; };
+  }, [uid]);
   if (!sb) return <SetupNeeded />;
   if (session === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
   if (!session) return <AuthScreen />;
   if (recovering) return <ResetPassword onDone={() => { setRecovering(false); try { history.replaceState(null, '', location.pathname); } catch (e) {} }} />;
-  return <App key={session.user.id} userId={session.user.id} email={session.user.email} onLogout={() => sb.auth.signOut()} />;
+  if (adm === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
+  const md = session.user.user_metadata || {};
+  const profile = { name: md.full_name || '', phone: md.phone || '' };
+  const logout = () => sb.auth.signOut();
+  if (adm && view === 'admin') return <AdminApp key={'a' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onStore={() => go('store')} />;
+  return <App key={'s' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onAdmin={adm ? () => go('admin') : null} />;
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
