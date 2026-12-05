@@ -411,7 +411,7 @@ function migrate(raw) {
     ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'easyorders' } : {}),
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}),
   }));
-  const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '' }));
+  const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '', sku: a.sku ? String(a.sku) : '' }));
   const customers = s.customers && typeof s.customers === 'object' && !Array.isArray(s.customers) ? s.customers : {};
   const alerts = (Array.isArray(s.alerts) ? s.alerts : []).map((a) => ({ id: a.id || uid(), type: a.type === 'info' ? 'info' : 'rejected', at: a.at || Date.now(), text: String(a.text || '') }));
   const inbox = (Array.isArray(s.inbox) ? s.inbox : []).filter((x) => x && x.id);
@@ -1082,11 +1082,11 @@ function Dashboard({ state, setState, toast, per, setPer }) {
   };
   const recent = [...list].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
 
-  const [ad, setAd] = useState({ date: dstr(Date.now()), amount: '', note: '' });
+  const [ad, setAd] = useState({ date: dstr(Date.now()), amount: '', note: '', sku: '' });
   const addAd = () => {
     const amount = Number(ad.amount);
     if (!(amount > 0)) return toast('اكتب مبلغ الإعلان.');
-    setState((s) => ({ ...s, ads: [...s.ads, { id: uid(), date: mkCreatedAt(ad.date), amount, note: ad.note.trim() }] }));
+    setState((s) => ({ ...s, ads: [...s.ads, { id: uid(), date: mkCreatedAt(ad.date), amount, note: ad.note.trim(), sku: ad.sku }] }));
     setAd({ ...ad, amount: '', note: '' }); toast('تمت إضافة مصروف الإعلان');
   };
 
@@ -1198,17 +1198,18 @@ function Dashboard({ state, setState, toast, per, setPer }) {
         <div className="grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
           <Field id="ad-date" label="التاريخ"><input id="ad-date" type="date" className="input" value={ad.date} onChange={(e) => setAd({ ...ad, date: e.target.value })} /></Field>
           <Field id="ad-amount" label="المبلغ (ج)"><input id="ad-amount" type="number" min="0" className="input" value={ad.amount} onChange={(e) => setAd({ ...ad, amount: e.target.value })} /></Field>
+          <Field id="ad-sku" label="المنتج (اختياري)"><select id="ad-sku" className="input" value={ad.sku} onChange={(e) => setAd({ ...ad, sku: e.target.value })}><option value="">إعلان عام</option>{state.products.map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}</select></Field>
           <Field id="ad-note" label="ملاحظة"><input id="ad-note" className="input" placeholder="مثال: حملة فيسبوك" value={ad.note} onChange={(e) => setAd({ ...ad, note: e.target.value })} /></Field>
           <button className="btn btn-primary" onClick={addAd}>+ إضافة مصروف</button>
         </div>
         {adsList.length === 0 ? <p className="muted text-sm mt-3 mb-0">لا توجد مصاريف إعلانات في هذه الفترة.</p> : (
           <div className="scroll-x mt-3">
             <table className="tbl" style={{ minWidth: 420 }}>
-              <thead><tr><th>التاريخ</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr></thead>
+              <thead><tr><th>التاريخ</th><th>المبلغ</th><th>المنتج</th><th>ملاحظة</th><th></th></tr></thead>
               <tbody>
                 {adsList.map((a) => (
                   <tr key={a.id}>
-                    <td className="num">{fmtDate(a.date)}</td><td><Money v={a.amount} /></td><td>{a.note || <span className="muted">—</span>}</td>
+                    <td className="num">{fmtDate(a.date)}</td><td><Money v={a.amount} /></td><td>{a.sku ? ((state.products.find((p) => p.sku === a.sku) || {}).name || a.sku) : <span className="muted">عام</span>}</td><td>{a.note || <span className="muted">—</span>}</td>
                     <td><button className="btn btn-sm btn-danger" onClick={() => ask(`حذف مصروف الإعلان (${money(a.amount)} ج)؟`, () => setState((s) => ({ ...s, ads: s.ads.filter((x) => x.id !== a.id) })))}>حذف</button></td>
                   </tr>))}
               </tbody>
@@ -2750,32 +2751,135 @@ function Backup({ state, setState, toast, where, userId, profile, email}) {
 /* ---------- App ---------- */
 /* ---------- Profit: fixed expenses, net profit, break-even, goal, forecast ---------- */
 function monthBounds(off) { const d = new Date(); const a = new Date(d.getFullYear(), d.getMonth() + off, 1); const b = new Date(d.getFullYear(), d.getMonth() + off + 1, 1); return { from: a.getTime(), to: b.getTime(), label: a.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }), days: Math.round((b - a) / 86400000) }; }
-function monthAgg(state, mb, now) {
+function monthAgg(state, mb, now, incP) {
   const fee = (state.settings.platformFeePct || 0) / 100;
-  let sales = 0, net = 0, delivered = 0, returned = 0, count = 0;
+  let sales = 0, net = 0, delivered = 0, returned = 0, count = 0, pending = 0;
   state.orders.forEach((o) => {
     if (o.createdAt < mb.from || o.createdAt >= mb.to) return;
     count++;
     const c = calcOrder(o, now);
-    if (o.status === 'delivered') { sales += c.revenue; net += c.immediate; delivered++; }
+    if (o.status === 'delivered') { sales += c.revenue; net += c.immediate + (incP ? c.pendingOut : 0); pending += c.pendingOut; delivered++; }
     else if (o.status === 'returned') { net += c.immediate; returned++; }
   });
   const ads = state.ads.filter((a) => a.date >= mb.from && a.date < mb.to).reduce((s, a) => s + a.amount, 0);
   const fees = sales * fee;
   const fixed = (state.settings.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const final = net - ads - fees - fixed;
-  return { sales, net, delivered, returned, count, ads, fees, fixed, final };
+  return { sales, net, delivered, returned, count, ads, fees, fixed, final, pending };
 }
+// ربحية المنتجات واللون والمقاس في فترة (الربح = الفوري، ومعاه المعلق لو incP)
+function profitBreakdown(state, from, to, now, incP) {
+  const prods = {}, colors = {}, sizes = {}, combos = {};
+  const mk = (o) => Object.assign({ delivered: 0, returned: 0, units: 0, retUnits: 0, sales: 0, net: 0 }, o);
+  state.orders.forEach((o) => {
+    if (o.createdAt < from || o.createdAt >= to) return;
+    if (o.status !== 'delivered' && o.status !== 'returned') return;
+    const c = calcOrder(o, now); const del = o.status === 'delivered';
+    const tq = o.lines.reduce((x, l) => x + l.qty, 0) || 1;
+    const seen = {};
+    o.lines.forEach((l, i) => {
+      const pl = c.perLine[i];
+      const net = del ? pl.immediate + (incP ? pl.pendingOut : 0) : c.immediate * (l.qty / tq);
+      const col = l.color || 'بدون لون', sz = l.size || 'بدون مقاس';
+      const p = prods[l.sku] || (prods[l.sku] = mk({ sku: l.sku, name: l.name, ads: 0 }));
+      const add = (t, key, extra) => {
+        const r = t[key] || (t[key] = mk(extra || {}));
+        if (del) { r.units += l.qty; r.sales += pl.rev; } else r.retUnits += l.qty;
+        r.net += net;
+        return r;
+      };
+      add(prods, l.sku); add(colors, l.sku + '|' + col, { sku: l.sku, label: col }); add(sizes, l.sku + '|' + sz, { sku: l.sku, label: sz });
+      add(combos, l.sku + '|' + col + '|' + sz, { sku: l.sku, label: col + ' / ' + sz });
+      if (!seen[l.sku]) { seen[l.sku] = 1; if (del) p.delivered++; else p.returned++; }
+    });
+  });
+  let generalAds = 0;
+  state.ads.forEach((a) => {
+    if (a.date < from || a.date >= to) return;
+    if (a.sku && prods[a.sku]) prods[a.sku].ads += a.amount;
+    else if (a.sku) { const pr = state.products.find((x) => x.sku === a.sku); prods[a.sku] = mk({ sku: a.sku, name: pr ? pr.name : a.sku, ads: a.amount }); }
+    else generalAds += a.amount;
+  });
+  return { prods: Object.values(prods), colors: Object.values(colors), sizes: Object.values(sizes), combos: Object.values(combos), generalAds };
+}
+function mergeBy(rows, keyFn) { const m = {}; rows.forEach((r) => { const k = keyFn(r); const t = m[k] || (m[k] = { label: r.label, units: 0, retUnits: 0, sales: 0, net: 0 }); t.units += r.units; t.retUnits += r.retUnits; t.sales += r.sales; t.net += r.net; }); return Object.values(m); }
 function Delta({ a, b, inverse }) {
   if (!b) return <span className="muted">—</span>;
   const d = ((a - b) / Math.abs(b)) * 100; const good = inverse ? d <= 0 : d >= 0;
   return <span className={'num ' + (Math.abs(d) < 0.5 ? 'muted' : good ? 'k-good' : 'k-bad')}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {fmtPct(Math.abs(d))}</span>;
 }
+function ProfitBreakdown({ state, incP }) {
+  const [per, setPer] = useState('cur'); const [sku, setSku] = useState('all'); const now = Date.now();
+  const cur = monthBounds(0), prev = monthBounds(-1);
+  const rng = per === 'cur' ? cur : per === 'prev' ? prev : { from: 0, to: Infinity, label: 'كل الفترات' };
+  const B = useMemo(() => profitBreakdown(state, rng.from, rng.to, now, incP), [state.orders, state.ads, state.batches, per, incP]);
+  const prods = [...B.prods].sort((a, b) => (b.net - b.ads) - (a.net - a.ads));
+  const totNet = prods.reduce((x, r) => x + r.net, 0), totAds = prods.reduce((x, r) => x + r.ads, 0);
+  const inSku = (r) => sku === 'all' || r.sku === sku;
+  const colors = mergeBy(B.colors.filter(inSku), (r) => r.label).sort((a, b) => b.net - a.net);
+  const sizes = mergeBy(B.sizes.filter(inSku), (r) => r.label).sort((a, b) => b.net - a.net);
+  const combos = mergeBy(B.combos.filter(inSku), (r) => r.label).sort((a, b) => b.net - a.net).slice(0, 6);
+  const retPct = (r) => (r.units + r.retUnits > 0 ? (r.retUnits / (r.units + r.retUnits)) * 100 : 0);
+  const Tbl = ({ rows, head }) => (
+    <div className="scroll-x"><table className="tbl" style={{ minWidth: 420 }}>
+      <thead><tr><th>{head}</th><th>قطع</th><th>مبيعات</th><th>الربح</th><th>ربح/قطعة</th><th>مرتجع</th></tr></thead>
+      <tbody>
+        {rows.length === 0 && <tr><td colSpan="6" className="muted">مفيش بيانات في الفترة دي.</td></tr>}
+        {rows.map((r, i) => (
+          <tr key={r.label}>
+            <td>{r.label}{i === 0 && r.net > 0 && <span className="pill pill-vip" style={{ marginInlineStart: 6 }}>الأكتر ربحاً</span>}</td>
+            <td className="num">{r.units}</td><td><Money v={r.sales} /></td><td><Money v={r.net} cls={r.net < 0 ? 'k-bad' : ''} /></td>
+            <td>{r.units ? <Money v={r.net / r.units} /> : <span className="muted">—</span>}</td>
+            <td><span className={'num ' + (retPct(r) >= 25 ? 'k-bad' : '')}>{fmtPct(retPct(r))}</span></td>
+          </tr>))}
+      </tbody>
+    </table></div>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div><h2 className="text-lg font-bold">ربحية المنتجات بعد الإعلان</h2><p className="muted text-xs m-0">الربح = ربح الأوردرات المسلّمة بعد خسارة المرتجع{incP ? '، شامل المعلق' : '، من غير المعلق'}. الإعلان بيتحسب على المنتج اللي اخترته وقت تسجيل الإعلان.</p></div>
+        <Field id="bd-per" label="الفترة"><select id="bd-per" className="input" value={per} onChange={(e) => setPer(e.target.value)}><option value="cur">{cur.label}</option><option value="prev">{prev.label}</option><option value="all">كل الفترات</option></select></Field>
+      </div>
+      <div className="card p-4 overflow-x-auto">
+        <table className="tbl" style={{ minWidth: 700 }}>
+          <thead><tr><th>المنتج</th><th>أوردرات مسلّمة</th><th>مبيعات</th><th>ربح قبل الإعلان</th><th>إعلان</th><th>الربح بعد الإعلان</th><th>مبيعات/إعلان</th><th>أقصى إعلان للأوردر</th></tr></thead>
+          <tbody>
+            {prods.length === 0 && <tr><td colSpan="8" className="muted">مفيش أوردرات منتهية في الفترة دي.</td></tr>}
+            {prods.map((r) => { const after = r.net - r.ads; return (
+              <tr key={r.sku}>
+                <td>{r.name}</td><td className="num">{r.delivered}</td><td><Money v={r.sales} /></td><td><Money v={r.net} /></td>
+                <td>{r.ads ? <Money v={r.ads} /> : <span className="muted">—</span>}</td>
+                <td><Money v={after} cls={after < 0 ? 'k-bad font-semibold' : 'k-good font-semibold'} /></td>
+                <td>{r.ads ? <span className={'num ' + (r.sales / r.ads < 2 ? 'k-bad' : '')}>{(r.sales / r.ads).toFixed(1)}×</span> : <span className="muted">—</span>}</td>
+                <td>{r.delivered && r.net > 0 ? <Money v={r.net / r.delivered} /> : <span className="muted">—</span>}</td>
+              </tr>); })}
+            {prods.length > 0 && (
+              <tr style={{ fontWeight: 700 }}><td>الإجمالي</td><td className="num">{prods.reduce((x, r) => x + r.delivered, 0)}</td><td><Money v={prods.reduce((x, r) => x + r.sales, 0)} /></td><td><Money v={totNet} /></td><td><Money v={totAds} /></td><td><Money v={totNet - totAds} cls={totNet - totAds < 0 ? 'k-bad' : 'k-good'} /></td><td></td><td></td></tr>)}
+          </tbody>
+        </table>
+        {B.generalAds > 0 && <p className="muted text-xs mt-2 mb-0">إعلانات عامة غير مربوطة بمنتج: <span className="num">{money(B.generalAds)}</span> ج (مش داخلة في أرقام المنتجات فوق).</p>}
+        <p className="muted text-xs mt-2 mb-0"><b>أقصى إعلان للأوردر</b> = متوسط ربحك من الأوردر قبل الإعلان. لو دفعت في الإعلان أكتر من كده عشان تجيب أوردر، المنتج بيخسّرك. و<b>مبيعات/إعلان</b> أقل من 2× معناها الإعلان غالباً مش بيكسب.</p>
+      </div>
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div><h2 className="text-lg font-bold">أرباح الألوان والمقاسات</h2><p className="muted text-xs m-0">أنهي لون أو مقاس بيكسّبك أكتر في {rng.label}.</p></div>
+        <Field id="bd-sku" label="المنتج"><select id="bd-sku" className="input" value={sku} onChange={(e) => setSku(e.target.value)}><option value="all">كل المنتجات</option>{state.products.map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}</select></Field>
+      </div>
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
+        <div className="card p-4 min-w-0"><h3 className="font-bold mb-2">الألوان</h3><Tbl rows={colors} head="اللون" /></div>
+        <div className="card p-4 min-w-0"><h3 className="font-bold mb-2">المقاسات</h3><Tbl rows={sizes} head="المقاس" /></div>
+      </div>
+      <div className="card p-4 min-w-0"><h3 className="font-bold mb-2">أحسن 6 تركيبات (لون / مقاس)</h3><Tbl rows={combos} head="التركيبة" /></div>
+    </div>
+  );
+}
+
 function Profit({ state, setState, toast }) {
   const now = Date.now();
   const cur = monthBounds(0), prev = monthBounds(-1);
-  const A = useMemo(() => monthAgg(state, cur, now), [state.orders, state.ads, state.settings, state.batches]);
-  const P = useMemo(() => monthAgg(state, prev, now), [state.orders, state.ads, state.settings, state.batches]);
+  const [incP, setIncP] = useState(false);
+  const A = useMemo(() => monthAgg(state, cur, now, incP), [state.orders, state.ads, state.settings, state.batches, incP]);
+  const P = useMemo(() => monthAgg(state, prev, now, incP), [state.orders, state.ads, state.settings, state.batches, incP]);
   const st = state.settings; const expenses = st.expenses || [];
   const setSt = (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   const [ex, setEx] = useState({ name: '', amount: '' });
@@ -2806,7 +2910,10 @@ function Profit({ state, setState, toast }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div><h2 className="text-lg font-bold">الأرباح الشهرية</h2><p className="muted text-sm">{cur.label} — بعد الإعلانات والمصاريف الثابتة ورسوم المنصة</p></div>
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div><h2 className="text-lg font-bold">الأرباح الشهرية</h2><p className="muted text-sm">{cur.label} — بعد الإعلانات والمصاريف الثابتة ورسوم المنصة</p></div>
+        <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={incP} onChange={(e) => setIncP(e.target.checked)} />احسب الربح المعلق كمان <span className="muted">(معلق الشهر ده: {money(A.pending)} ج)</span></label>
+      </div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         <Stat label="مبيعات الشهر" note="الأوردرات المسلّمة"><Money v={A.sales} /></Stat>
         <Stat label="ربح الأوردرات" tone="k-good" note="بعد خسارة المرتجعات"><Money v={A.net} /></Stat>
@@ -2845,6 +2952,8 @@ function Profit({ state, setState, toast }) {
           {elapsed < 5 && <p className="muted text-xs mt-1">الشهر لسه في أوله، التوقع ممكن يكون بعيد.</p>}
         </div>
       </div>
+
+      <ProfitBreakdown state={state} incP={incP} />
 
       <div className="card p-4 overflow-x-auto">
         <h3 className="font-bold mb-3">مقارنة بالشهر اللي فات ({prev.label})</h3>
