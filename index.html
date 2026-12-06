@@ -154,7 +154,7 @@ let RETURN_PENALTY = DEFAULT_RETURN_FEE; // يُحدَّث من الإعدادا
 let BATCHES = {}; // دفعات المخزون بالمعرّف، تُحدَّث عند كل عرض للتطبيق
 const DEFAULT_LOW_STOCK = 3;
 let FREE_SHIPPING_THRESHOLD = 2000; // بيتغير من الإعدادات (حد البنود المشروطة)
-const HOLD_DAYS = 14;
+let HOLD_DAYS = 14; // بيتغير من الإعدادات
 const DAY = 86400000;
 const DEFAULT_RISK = 40;
 
@@ -164,6 +164,42 @@ const CATS = {
   fund: { label: 'صندوق المرتجعات' },
   cond: { label: 'مشروط بحد أدنى لإجمالي الأوردر' },
   tier: { label: 'مشروط متدرج (يتكرر كل شريحة)' },
+};
+/* ---------- الفريق والصلاحيات ---------- */
+// كل "ميزة" ليها (يشوف) و(يعدّل). الصلاحيات الفعلية بتتحسب منها وبتتخزن في الدور (perms) وقاعدة البيانات بتقرأها.
+const FEATURES = [
+  ['orders', 'الأوردرات', ['tab_orders', 'order_r', 'customer_r', 'product_r', 'batch_r'], ['order_w']],
+  ['ship', 'الشحن والمرتجعات', ['tab_ship', 'order_r', 'product_r', 'batch_r'], ['order_w']],
+  ['customers', 'العملاء', ['tab_customers', 'customer_r', 'order_r'], ['customer_w']],
+  ['products', 'المنتجات والتكاليف', ['tab_products', 'product_r'], ['product_w']],
+  ['inventory', 'المخزون', ['tab_inventory', 'batch_r', 'product_r', 'order_r'], ['batch_w']],
+  ['suppliers', 'الموردين', ['tab_suppliers', 'supplier_r', 'batch_r', 'product_r'], ['supplier_w']],
+  ['money', 'الأرباح والتقارير (الرئيسية، الأرباح، التقارير، المنتجات الرابحة)', ['tab_dash', 'tab_profit', 'tab_reports', 'tab_winners', 'order_r', 'product_r', 'batch_r', 'ad_r', 'customer_r', 'supplier_r'], ['ad_w']],
+];
+const permsFrom = (features) => {
+  const p = {}; const f = features || {};
+  FEATURES.forEach(([k, , view, edit]) => { if (f[k] && f[k].v) { view.forEach((x) => { p[x] = true; }); if (f[k].e) edit.forEach((x) => { p[x] = true; }); } });
+  return p;
+};
+const mkRole = (id, name, v, e = []) => { const features = {}; FEATURES.forEach(([k]) => { features[k] = { v: v.includes(k), e: v.includes(k) && e.includes(k) }; }); return { id, name, features, perms: permsFrom(features) }; };
+const DEFAULT_ROLES = () => [
+  mkRole('manager', 'مدير فرع', ['orders', 'ship', 'customers', 'products', 'inventory', 'suppliers'], ['orders', 'ship', 'customers', 'products', 'inventory', 'suppliers']),
+  mkRole('cashier', 'كاشير', ['orders'], ['orders']),
+  mkRole('staff', 'موظف', ['orders'], []),
+];
+const kindAllowed = (perms, kind, write) => {
+  if (kind === 'settings') return !write;
+  const base = kind === 'alert' || kind === 'inbox' ? 'order' : kind; const sfx = write ? '_w' : '_r';
+  const p = perms || {};
+  return !!(p[base + sfx] || (kind === 'customer' && p['order' + sfx]));
+};
+const cleanRoles = (st) => {
+  if (!st || !Array.isArray(st.roles)) return DEFAULT_ROLES();
+  const seen = new Set();
+  return st.roles.filter((r) => r && typeof r.id === 'string' && String(r.name || '').trim() && !seen.has(r.id) && seen.add(r.id)).map((r) => {
+    const features = {}; FEATURES.forEach(([k]) => { const f = r.features && r.features[k]; features[k] = { v: !!(f && f.v), e: !!(f && f.v && f.e) }; });
+    return { id: r.id, name: String(r.name).trim().slice(0, 30), features, perms: permsFrom(features) };
+  });
 };
 const tierCount = (total, it) => { const f = Number(it.from) || 2000, st = Number(it.step) || 1000; return total >= f ? Math.floor((total - f) / st) + 1 : 0; };
 const MODES = { unit: 'لكل قطعة', order: 'مرة واحدة لكل أوردر' };
@@ -538,6 +574,8 @@ function migrate(raw) {
     suppliers: !(s.settings && s.settings.suppliers === false), eo: !(s.settings && s.settings.eo === false),
     onboarded: s.settings && s.settings.onboarded !== undefined ? !!s.settings.onboarded : !!(products.length || orders.length || (s.settings && Object.keys(s.settings).length)),
     condThreshold: Math.max(1, Number(s.settings && s.settings.condThreshold) || 2000),
+    holdDays: s.settings && s.settings.holdDays !== undefined && s.settings.holdDays !== '' && isFinite(Number(s.settings.holdDays)) ? Math.min(365, Math.max(0, Math.floor(Number(s.settings.holdDays)))) : 14,
+    roles: cleanRoles(s.settings), rolesV: s.settings && s.settings.rolesV === 1 ? 1 : 0,
     statusCfg: cleanStatusCfg(s.settings).cfg, customStatuses: cleanStatusCfg(s.settings).customs,
     reasonsOff: (s.settings && Array.isArray(s.settings.reasonsOff) ? s.settings.reasonsOff : []).filter((x) => typeof x === 'string'),
     customReasons: (s.settings && Array.isArray(s.settings.customReasons) ? s.settings.customReasons : []).filter((r) => r && String(r.label || '').trim()).map((r) => ({ label: String(r.label).trim().slice(0, 40), cause: CAUSES[r.cause] ? r.cause : 'other' })),
@@ -624,7 +662,7 @@ async function loadAll() {
   return rows;
 }
 
-function useCloudStore(userId) {
+function useCloudStore(userId, roleId) {
   const [state, setRaw] = useState(() => migrate({}));
   const [phase, setPhase] = useState('loading'); // loading | ready | error
   const [sync, setSync] = useState('saved');     // saved | saving | error
@@ -659,12 +697,15 @@ function useCloudStore(userId) {
       for (let round = 0; round < 6; round++) {
         const cur = toRecords(stateRef.current);
         const up = []; const del = {};
+        const role = roleId ? (stateRef.current.settings.roles || []).find((x) => x.id === roleId) : null;
+        const okKind = (kind) => !roleId || (!!role && kindAllowed(role.perms, kind, true));
         cur.forEach((r, k) => {
+          if (!okKind(r.kind)) return;
           const str = JSON.stringify(r.data);
           if (synced.current.get(k) !== str) up.push({ k, str, row: { user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: new Date().toISOString() } });
         });
         synced.current.forEach((_, k) => {
-          if (!cur.has(k)) { const i = k.indexOf(':'); const kind = k.slice(0, i); (del[kind] = del[kind] || []).push(k.slice(i + 1)); }
+          if (!cur.has(k)) { const i = k.indexOf(':'); const kind = k.slice(0, i); if (okKind(kind)) (del[kind] = del[kind] || []).push(k.slice(i + 1)); }
         });
         if (!up.length && !Object.keys(del).length) { dirty.current = false; setSync('saved'); setSyncErr(''); return; }
         setSync('saving');
@@ -687,7 +728,7 @@ function useCloudStore(userId) {
       setSync('error'); setSyncErr(e && e.message ? e.message : String(e));
       setTimeout(() => flush(), 6000);
     } finally { flushing.current = false; }
-  }, [userId]);
+  }, [userId, roleId]);
 
   useEffect(() => {
     if (phase !== 'ready' || !dirty.current) return;
@@ -3130,7 +3171,7 @@ function Customers({ state, setState, toast }) {
 /* ---------- Backup ---------- */
 function initialsOf(n, e) { const t = String(n || '').trim() || String(e || '').trim(); return t ? Array.from(t)[0].toUpperCase() : '?'; }
 
-function ProfilePage({ profile, email, toast, onLogout }) {
+function ProfilePage({ profile, email, toast, onLogout, isMember }) {
   const [name, setName] = useState((profile && profile.name) || ''); const [phone, setPhone] = useState((profile && profile.phone) || '');
   const [newEmail, setNewEmail] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState('');
   const saveProfile = async () => {
@@ -3169,13 +3210,13 @@ function ProfilePage({ profile, email, toast, onLogout }) {
         </div>
         <div><button className="btn btn-primary" disabled={busy === 'p'} onClick={saveProfile}>حفظ البيانات</button></div>
       </section>
-      <section className="card p-4 flex flex-col gap-3">
+      {!isMember && <section className="card p-4 flex flex-col gap-3">
         <div><h3 className="font-bold">البريد الإلكتروني</h3><p className="muted text-sm m-0">إيميلك الحالي: <span className="num" dir="ltr">{email}</span>. عند التغيير هتوصلك رسالة تأكيد.</p></div>
         <div className="flex gap-2 flex-wrap items-end">
           <Field id="ac-email" label="الإيميل الجديد" className="flex-1"><input id="ac-email" type="email" className="input" dir="ltr" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></Field>
           <button className="btn" disabled={busy === 'e' || !newEmail.trim()} onClick={saveEmail}>تغيير الإيميل</button>
         </div>
-      </section>
+      </section>}
       <section className="card p-4 flex flex-col gap-3">
         <div><h3 className="font-bold">كلمة المرور</h3><p className="muted text-sm m-0">اختار كلمة قوية (8 حروف أو أرقام على الأقل).</p></div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
@@ -3192,16 +3233,35 @@ function ProfilePage({ profile, email, toast, onLogout }) {
   );
 }
 
-const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
+const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['team', 'الفريق والأدوار', '👥'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
 function SetRow({ title, hint, children }) {
   return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div>{hint && <div className="muted text-xs mt-1">{hint}</div>}</div><div>{children}</div></div>;
+}
+const KIND_ANS = { delivered: { sale: true }, returned: { sale: false, stock: 'back', fee: true }, cancelled: { sale: false, stock: 'back', fee: false }, shipping: { sale: false, stock: 'out', pos: 'shipping' }, noanswer: { sale: false, stock: 'out', pos: 'noanswer' }, confirmed: { sale: false, stock: 'out', pos: 'prep' } };
+const kindFrom = (a) => (a.sale ? 'delivered' : a.stock === 'back' ? (a.fee ? 'returned' : 'cancelled') : a.pos === 'shipping' ? 'shipping' : a.pos === 'noanswer' ? 'noanswer' : 'confirmed');
+function KindPicker({ kind, onChange, disabled }) {
+  const a = KIND_ANS[kind] || KIND_ANS.confirmed;
+  const set = (p) => onChange(kindFrom({ ...a, ...p }));
+  const Seg = ({ label, opts, val, on }) => (
+    <div><div className="text-sm font-semibold mb-1">{label}</div>
+      <div className="seg" role="group" aria-label={label} style={{ flexWrap: 'wrap' }}>{opts.map(([k, l]) => <button key={String(k)} type="button" disabled={disabled} className={val === k ? 'on' : ''} aria-pressed={val === k} onClick={() => on(k)}>{l}</button>)}</div></div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <Seg label="الأوردر ده يتحسب بيع وربح؟" opts={[[true, 'أيوه، اتباع'], [false, 'لأ']]} val={!!a.sale} on={(v) => set(v ? { sale: true } : { sale: false, stock: a.stock || 'out', pos: a.pos || 'prep', fee: a.fee })} />
+      {!a.sale && <Seg label="البضاعة بتاعته؟" opts={[['out', 'فضلت متسحوبة من المخزون'], ['back', 'رجعت للمخزن']]} val={a.stock} on={(v) => set({ stock: v })} />}
+      {!a.sale && a.stock === 'out' && <Seg label="وضع الأوردر" opts={[['prep', 'لسه بيتجهز'], ['shipping', 'عند شركة الشحن'], ['noanswer', 'العميل مردش']]} val={a.pos} on={(v) => set({ pos: v })} />}
+      {!a.sale && a.stock === 'back' && <Seg label="يتخصم رسوم المرتجع وخسارة الشحن؟" opts={[[true, 'أيوه'], [false, 'لأ']]} val={!!a.fee} on={(v) => set({ fee: v })} />}
+      <div className="muted text-xs">النتيجة: {KIND_HELP[kind]}.</div>
+    </div>
+  );
 }
 function StatusesEditor({ state, setSt, toast }) {
   const ask = useContext(ConfirmCtx);
   const st = state.settings;
   const all = Object.values(SUBK);
   const used = (k) => state.orders.filter((o) => subOf(o) === k).length;
-  const [label, setLabel] = useState(''); const [kind, setKind] = useState('confirmed');
+  const [label, setLabel] = useState(''); const [kind, setKind] = useState('confirmed'); const [editK, setEditK] = useState('');
   const setCfg = (key, p) => { const cur = (st.statusCfg || {})[key] || {}; const nx = { ...cur, ...p }; if (!nx.label || nx.label === BASE_SUB.find((b) => b.key === key).label) delete nx.label; if (nx.on !== false) delete nx.on; const cfg = { ...(st.statusCfg || {}) }; if (Object.keys(nx).length) cfg[key] = nx; else delete cfg[key]; setSt({ statusCfg: cfg }); };
   const setCustom = (key, p) => setSt({ customStatuses: (st.customStatuses || []).map((c) => (c.key === key ? { ...c, ...p } : c)) });
   const dup = (l, except) => all.some((x) => x.key !== except && arNorm(x.label) === arNorm(l));
@@ -3219,13 +3279,15 @@ function StatusesEditor({ state, setSt, toast }) {
   const del = (x) => { if (used(x.key)) return toast('فيه ' + used(x.key) + ' أوردر على الحالة دي. أوقفها بدل ما تحذفها.'); ask('حذف الحالة "' + x.label + '"؟', () => setSt({ customStatuses: (st.customStatuses || []).filter((c) => c.key !== x.key) }), 'حذف'); };
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <div><h3 className="font-bold">حالات الأوردر</h3><p className="muted text-sm m-0">غيّر الأسماء، أو أوقف الحالة اللي مش بتستخدمها، أو أضف حالة جديدة. كل حالة ليها "نوع" بيحدد أثرها على الأرباح والمخزون.</p></div>
+      <div><h3 className="font-bold">حالات الأوردر</h3><p className="muted text-sm m-0">غيّر الأسماء، أو أوقف الحالة اللي مش بتستخدمها، أو أضف حالة جديدة وحدد بنفسك الأوردر عليها يتعامل إزاي (بيع؟ مخزون؟ رسوم؟).</p></div>
       <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
         <thead><tr><th>الاسم</th><th>النوع (الأثر المالي)</th><th>أوردرات</th><th>شغالة</th><th></th></tr></thead>
         <tbody>{all.map((x) => (
           <tr key={x.key} style={x.on ? undefined : { opacity: .55 }}>
             <td><input aria-label={'اسم الحالة ' + x.label} className="input input-sm" style={{ width: 190 }} value={x.label} onChange={(e) => rename(x, e.target.value)} onBlur={() => blur(x)} /></td>
-            <td className="text-sm"><span className={'pill ' + STATUS[x.kind].cls}>{STATUS[x.kind].label}</span><div className="muted text-xs">{KIND_HELP[x.kind]}</div></td>
+            <td className="text-sm"><span className={'pill ' + STATUS[x.kind].cls}>{STATUS[x.kind].label}</span><div className="muted text-xs">{KIND_HELP[x.kind]}</div>
+              {!x.base && <button className="btn btn-sm mt-1" onClick={() => (used(x.key) ? toast('فيه أوردرات على الحالة دي. غيّر حالتها الأول وبعدين عدّل السلوك.') : setEditK(editK === x.key ? '' : x.key))}>{editK === x.key ? 'تم' : 'تغيير السلوك'}</button>}
+              {editK === x.key && <div className="mt-2"><KindPicker kind={x.kind} onChange={(k) => setCustom(x.key, { kind: k })} /></div>}</td>
             <td className="num">{used(x.key)}</td>
             <td><input type="checkbox" className="selbox" aria-label={'تشغيل ' + x.label} checked={x.on} onChange={() => toggle(x)} /></td>
             <td>{x.base ? <span className="muted text-xs">أساسية</span> : <button className="btn btn-sm btn-danger" onClick={() => del(x)}>حذف</button>}</td>
@@ -3236,10 +3298,9 @@ function StatusesEditor({ state, setSt, toast }) {
         <div className="font-semibold">إضافة حالة جديدة</div>
         <div className="flex gap-2 flex-wrap items-end">
           <Field id="ns-label" label="اسم الحالة" className="flex-1"><input id="ns-label" className="input" placeholder="مثال: مؤجل لحد ما العميل يرد" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
-          <Field id="ns-kind" label="تتعامل كأنها"><select id="ns-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.keys(STATUS).map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}</select></Field>
           <button className="btn btn-primary" onClick={add}>+ إضافة</button>
         </div>
-        <div className="muted text-xs">{KIND_HELP[kind]}</div>
+        <KindPicker kind={kind} onChange={setKind} />
       </div>
     </section>
   );
@@ -3290,6 +3351,121 @@ function CostSlotsEditor({ state, setSt }) {
       <div><button className="btn btn-primary" onClick={() => setSt({ costTemplate: [...list, { id: uid(), name: '', value: 0, mode: 'unit', cat: 'basic', on: true }] })}>+ إضافة بند</button></div>
       <p className="muted text-xs m-0">التعديل هنا بيأثر على المنتجات اللي هتضيفها بعد كده. المنتجات الحالية بتتعدل من صفحة المنتج.</p>
     </section>
+  );
+}
+
+async function teamCall(action, params = {}) {
+  const { data, error } = await sb.functions.invoke('team-api', { body: { action, ...params } });
+  if (error) {
+    let m = error.message || 'خطأ';
+    try { if (error.context && error.context.json) { const j = await error.context.json(); if (j && j.error) m = j.error; } } catch (e) {}
+    throw new Error(m);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+const genPw = () => { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a, (x) => c[x % c.length]).join(''); };
+
+function RolesEditor({ state, setSt, members }) {
+  const ask = useContext(ConfirmCtx);
+  const roles = state.settings.roles || [];
+  const [newName, setNewName] = useState('');
+  const upd = (id, fn) => setSt({ roles: roles.map((r) => { if (r.id !== id) return r; const n = fn(r); return { ...n, perms: permsFrom(n.features) }; }) });
+  const setF = (id, k, p) => upd(id, (r) => { const cur = r.features[k] || { v: false, e: false }; const nx = { ...cur, ...p }; if (!nx.v) nx.e = false; return { ...r, features: { ...r.features, [k]: nx } }; });
+  const addRole = () => { const n = newName.trim(); if (!n) return; if (roles.some((r) => r.name === n)) return; const f = {}; FEATURES.forEach(([k]) => { f[k] = { v: false, e: false }; }); setSt({ roles: [...roles, { id: 'r_' + uid(), name: n, features: f, perms: {} }] }); setNewName(''); };
+  const del = (r) => { const n = (members || []).filter((m) => m.role_id === r.id).length; if (n) return; ask('حذف الدور "' + r.name + '"؟', () => setSt({ roles: roles.filter((x) => x.id !== r.id) }), 'حذف'); };
+  return (
+    <section className="card p-4 flex flex-col gap-3">
+      <div><h3 className="font-bold">الأدوار والصلاحيات</h3><p className="muted text-sm m-0">كل دور بتحدد انت بالظبط إيه اللي يشوفه وإيه اللي يعدّله. أضف أدوار جديدة زي ما تحب. التعديل بيسري فوراً على كل موظف في الدور ده.</p></div>
+      {roles.map((r) => {
+        const n = (members || []).filter((m) => m.role_id === r.id).length;
+        return (
+          <div key={r.id} className="card p-3 flex flex-col gap-2" style={{ background: 'var(--bg)' }}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input aria-label={'اسم الدور ' + r.name} className="input input-sm" style={{ width: 200 }} value={r.name} onChange={(e) => upd(r.id, (x) => ({ ...x, name: e.target.value.slice(0, 30) }))} />
+              <span className="muted text-xs">{n} موظف</span>
+              <button className="btn btn-sm btn-danger" style={{ marginInlineStart: 'auto' }} disabled={n > 0} title={n ? 'فيه موظفين على الدور ده' : ''} onClick={() => del(r)}>حذف الدور</button>
+            </div>
+            <div className="scroll-x"><table className="tbl" style={{ minWidth: 380 }}>
+              <thead><tr><th>القسم</th><th>يشوف</th><th>يعدّل</th></tr></thead>
+              <tbody>{FEATURES.map(([k, l]) => { const f = r.features[k] || { v: false, e: false }; return (
+                <tr key={k}><td className="text-sm">{l}</td>
+                  <td><input type="checkbox" className="selbox" aria-label={r.name + ' يشوف ' + l} checked={!!f.v} onChange={(e) => setF(r.id, k, { v: e.target.checked })} /></td>
+                  <td><input type="checkbox" className="selbox" aria-label={r.name + ' يعدّل ' + l} disabled={!f.v} checked={!!f.e} onChange={(e) => setF(r.id, k, { e: e.target.checked })} /></td></tr>); })}</tbody>
+            </table></div>
+          </div>);
+      })}
+      <div className="flex gap-2 items-end flex-wrap">
+        <Field id="nrole" label="دور جديد" className="flex-1"><input id="nrole" className="input" placeholder="مثال: محاسب" value={newName} onChange={(e) => setNewName(e.target.value)} /></Field>
+        <button className="btn btn-primary" disabled={!newName.trim()} onClick={addRole}>+ إضافة دور</button>
+      </div>
+      <p className="muted text-xs m-0">ملاحظة: إخفاء الأرباح بيتم من الواجهة، لكن الموظف اللي ليه صلاحية على المنتجات أو المخزون أو الأوردرات تقدر بياناتها (زي تكلفة المنتج) تتقرأ تقنياً. لو عايز حماية أقوى للتكلفة، منحش الدور صلاحية المنتجات والمخزون.</p>
+    </section>
+  );
+}
+function TeamSection({ state, setSt, toast }) {
+  const ask = useContext(ConfirmCtx);
+  const roles = state.settings.roles || [];
+  const [members, setMembers] = useState(null); const [err, setErr] = useState('');
+  const [f, setF] = useState({ name: '', phone: '', password: genPw(), role_id: '' });
+  const [busy, setBusy] = useState(false); const [pwFor, setPwFor] = useState(''); const [pw, setPw] = useState('');
+  const [made, setMade] = useState(null);
+  const load = async () => { try { const r = await teamCall('list'); setMembers(r.members || []); setErr(''); } catch (e) { setErr(e.message || String(e)); setMembers([]); } };
+  useEffect(() => { load(); }, []);
+  useEffect(() => { if (state.settings.rolesV !== 1) setSt({ rolesV: 1 }); }, []); // يضمن إن الأدوار تتخزن في قاعدة البيانات (الصلاحيات بتتقرأ منها)
+  const roleName = (id) => (roles.find((r) => r.id === id) || {}).name || 'دور محذوف';
+  const add = async () => {
+    const role_id = f.role_id || (roles[0] && roles[0].id);
+    if (!role_id) return toast('أضف دور الأول.');
+    setBusy(true);
+    try { await teamCall('create', { name: f.name, phone: f.phone, password: f.password, role_id }); setMade({ name: f.name, phone: normPhone(f.phone), password: f.password }); setF({ name: '', phone: '', password: genPw(), role_id: f.role_id }); await load(); }
+    catch (e) { toast(e.message || 'تعذر الإضافة'); }
+    setBusy(false);
+  };
+  const upd = async (m, p) => { try { await teamCall('update', { id: m.user_id, ...p }); await load(); } catch (e) { toast(e.message || 'تعذر التعديل'); } };
+  const setPassword = async (m) => { try { await teamCall('set_password', { id: m.user_id, password: pw }); toast('تم تغيير كلمة السر'); setPwFor(''); setPw(''); } catch (e) { toast(e.message || 'تعذر التغيير'); } };
+  const del = (m) => ask('حذف الموظف "' + m.name + '" نهائياً؟ مش هيقدر يدخل تاني.', async () => { try { await teamCall('delete', { id: m.user_id }); await load(); toast('تم حذف الموظف'); } catch (e) { toast(e.message || 'تعذر الحذف'); } }, 'حذف');
+  const waMsg = made ? `أهلاً ${made.name} 👋\nحسابك على الأداة جاهز.\nالرابط: ${location.origin + location.pathname}\nرقم الدخول: ${made.phone}\nكلمة السر: ${made.password}` : '';
+  return (
+    <>
+      <section className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">الفريق</h3><p className="muted text-sm m-0">كل موظف بيدخل بحسابه (رقم موبايله + كلمة سر) ويشوف الأقسام اللي دوره مسموح بيها بس.</p></div>
+        {err && <div className="k-bad text-sm" role="alert">تعذر تحميل الفريق: <span className="num" dir="ltr">{err}</span><br />لازم تشغّل ملف schema-v3.sql وتنشر دالة team-api في Supabase.</div>}
+        {members === null ? <p className="muted m-0">جاري التحميل…</p> : members.length === 0 ? <p className="muted text-sm m-0">لسه مضفتش أي موظف.</p> : (
+          <div className="scroll-x"><table className="tbl" style={{ minWidth: 620 }}>
+            <thead><tr><th>الاسم</th><th>الموبايل</th><th>الدور</th><th>شغال</th><th>آخر دخول</th><th></th></tr></thead>
+            <tbody>{members.map((m) => (
+              <React.Fragment key={m.user_id}>
+                <tr style={m.active ? undefined : { opacity: .55 }}>
+                  <td>{m.name}</td><td className="num" dir="ltr">{m.phone}</td>
+                  <td><select aria-label={'دور ' + m.name} className="input input-sm" value={m.role_id} onChange={(e) => upd(m, { role_id: e.target.value })}>{!roles.some((r) => r.id === m.role_id) && <option value={m.role_id}>{roleName(m.role_id)}</option>}{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td>
+                  <td><input type="checkbox" className="selbox" aria-label={'تشغيل ' + m.name} checked={m.active} onChange={(e) => upd(m, { active: e.target.checked })} /></td>
+                  <td className="text-xs muted num">{m.last_sign_in_at ? fmtDate(new Date(m.last_sign_in_at).getTime()) : 'لسه'}</td>
+                  <td><div className="flex gap-1 flex-wrap"><button className="btn btn-sm" onClick={() => { setPwFor(pwFor === m.user_id ? '' : m.user_id); setPw(genPw()); }}>كلمة السر</button><button className="btn btn-sm btn-danger" onClick={() => del(m)}>حذف</button></div></td>
+                </tr>
+                {pwFor === m.user_id && <tr><td colSpan={6}><div className="flex gap-2 items-end flex-wrap"><Field id="pw-new" label={'كلمة سر جديدة لـ ' + m.name}><input id="pw-new" className="input num" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field><button className="btn btn-primary btn-sm" disabled={pw.length < 8} onClick={() => setPassword(m)}>حفظ</button></div></td></tr>}
+              </React.Fragment>))}</tbody>
+          </table></div>
+        )}
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold">إضافة موظف</h3>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+          <Field id="tm-name" label="الاسم"><input id="tm-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field id="tm-phone" label="رقم الموبايل (هيدخل بيه)"><input id="tm-phone" className="input num" dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+          <Field id="tm-pw" label="كلمة السر"><input id="tm-pw" className="input num" dir="ltr" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          <Field id="tm-role" label="الدور"><select id="tm-role" className="input" value={f.role_id || (roles[0] && roles[0].id) || ''} onChange={(e) => setF({ ...f, role_id: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        </div>
+        <div><button className="btn btn-primary" disabled={busy} onClick={add}>+ إضافة الموظف</button></div>
+        {made && (
+          <div className="tip flex flex-col gap-2">
+            <div>تم إنشاء حساب <b>{made.name}</b>. رقم الدخول: <span className="num" dir="ltr">{made.phone}</span> وكلمة السر: <span className="num" dir="ltr">{made.password}</span>. احتفظ بكلمة السر دلوقتي لأنها مش هتظهر تاني.</div>
+            <div><a className="btn btn-sm" href={waLink(made.phone, waMsg)} target="_blank" rel="noopener noreferrer">ابعتها له على واتساب</a></div>
+          </div>
+        )}
+      </section>
+      <RolesEditor state={state} setSt={setSt} members={members} />
+    </>
   );
 }
 
@@ -3352,7 +3528,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
-        {SET_SECS.filter(([k]) => k !== 'connect' || (st.eo && st.biz !== 'shop')).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
+        {SET_SECS.filter(([k]) => (k !== 'connect' || (st.eo && st.biz !== 'shop')) && (k !== 'team' || st.staff)).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
       </div>
       <p className="muted text-xs m-0">أي تعديل هنا بيتحفظ تلقائياً.</p>
 
@@ -3377,13 +3553,15 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
         <section className="card p-4">
           <SetRow title="المبلغ المخصوم من الصندوق عن كل مرتجع (ج)" hint="كل أوردر بيرجع بيتخصم منه المبلغ ده من صندوق تغطية المرتجعات."><Field id="return-fee" label="بالجنيه"><>{num('return-fee', st.returnFee, (v) => setSt({ returnFee: v }), 0, 100000)}</></Field></SetRow>
           <SetRow title="رسوم المنصة / الضريبة (%)" hint="نسبة من المبيعات المسلّمة بتتخصم من الربح النهائي."><Field id="fee-pct" label="نسبة %"><input id="fee-pct" type="number" min="0" max="100" step="0.1" className="input" style={{ width: 130 }} value={st.platformFeePct || ''} placeholder="0" onChange={(e) => setSt({ platformFeePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></Field></SetRow>
-          <SetRow title="مدة تعليق الربح" hint="الربح بيفضل معلق بعد التسليم لحد ما تعدي المدة دي، وبعدها بيتحول لربح تلقائياً."><span className="font-semibold num">{HOLD_DAYS} يوم</span></SetRow>
+          <SetRow title="مدة تعليق الربح (يوم)" hint="الربح بيفضل معلق بعد التسليم لحد ما تعدي المدة دي، وبعدها بيتحول لربح تلقائياً. اكتب 0 لو مش عايز تعليق."><Field id="hold-days" label="أيام">{num('hold-days', st.holdDays, (v) => setSt({ holdDays: v }), 0, 365, 120)}</Field></SetRow>
           <SetRow title="المصاريف الثابتة وهدف الربح" hint="بتتسجل من صفحة الأرباح الشهرية."><button className="btn btn-sm" onClick={() => go('profit')}>افتح الأرباح الشهرية</button></SetRow>
         </section>
       )}
 
       {sec === 'statuses' && <><StatusesEditor state={state} setSt={setSt} toast={toast} /><ReasonsEditor state={state} setSt={setSt} toast={toast} /></>}
       {sec === 'costs' && <CostSlotsEditor state={state} setSt={setSt} />}
+
+      {sec === 'team' && <TeamSection state={state} setSt={setSt} toast={toast} />}
 
       {sec === 'inventory' && (
         <section className="card p-4">
@@ -3815,7 +3993,7 @@ function ThemeToggle({ compact }) {
   if (compact) return <button className="btn" onClick={() => set(t === 'day' ? 'night' : 'day')} aria-label={t === 'day' ? 'التبديل للثيم الليلي' : 'التبديل للثيم النهاري'} title={t === 'day' ? 'ليلي' : 'نهاري'}>{t === 'day' ? '🌙' : '☀'}</button>;
   return <div className="seg" role="group" aria-label="الثيم"><button className={t === 'day' ? 'on' : ''} aria-pressed={t === 'day'} onClick={() => set('day')}>☀ نهاري</button><button className={t === 'night' ? 'on' : ''} aria-pressed={t === 'night'} onClick={() => set('night')}>🌙 ليلي</button></div>;
 }
-function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout }) {
+function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
   useEffect(() => {
     if (!open) return;
@@ -3837,8 +4015,8 @@ function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout }) {
             <div className="font-semibold truncate">{nm || 'حسابي'}</div><div className="muted text-xs num truncate" dir="ltr">{email}</div>
           </div>
           {item('👤', 'الملف الشخصي', () => go('profile'))}
-          {item('⚙', 'الإعدادات', () => go('settings'))}
-          {item('؟', 'شرح سريع', onTour)}
+          {!isMember && item('⚙', 'الإعدادات', () => go('settings'))}
+          {!isMember && item('؟', 'شرح سريع', onTour)}
           {onAdmin && item('🛡', 'لوحة الأدمن', onAdmin)}
           <div style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>{item('⎋', 'تسجيل الخروج', onLogout, 'k-bad')}</div>
         </div>
@@ -3860,7 +4038,7 @@ const modOn = (st, k) => {
   if (k === 'suppliers') return !!st.suppliers;
   return true;
 };
-const navFor = (st) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]))]).filter((g) => g[1].length);
+const navFor = (st, ok) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]) && (!ok || ok(n[0])))]).filter((g) => g[1].length);
 const HINTS = {
   dash: 'ملخص سريع لأرباحك. اختار الفترة من فوق.',
   orders: 'سجّل أوردراتك هنا أو استوردها، وغيّر حالتها لما تتحرك.',
@@ -3876,11 +4054,15 @@ const HINTS = {
   profile: 'بياناتك الشخصية، الإيميل، وكلمة المرور.',
 };
 
-function App({ userId, email, profile, onLogout, onAdmin }) {
-  const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
+function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
+  const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(ownerId || userId, member ? member.role_id : null);
+  const role = member ? (state.settings.roles || []).find((r) => r.id === member.role_id) : null;
+  const perms = member ? (role ? role.perms : {}) : null;
+  const tabOk = (k) => !member || k === 'profile' || (k !== 'settings' && !!perms['tab_' + k]);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   FREE_SHIPPING_THRESHOLD = state.settings.condThreshold;
+  HOLD_DAYS = state.settings.holdDays; CATS.pending.label = 'احتياطي معلق (' + HOLD_DAYS + ' يوماً)';
   configureCustom(state.settings);
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); if (h === 'backup') return 'settings'; return NAV.some((n) => n[0] === h) ? h : 'dash'; });
@@ -3892,8 +4074,9 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
   const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
   const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
-  useEffect(() => { if (phase === 'ready' && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
+  useEffect(() => { if (phase === 'ready' && !member && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
   const finishOnb = (a) => setState((x) => ({ ...x, settings: { ...x.settings, ...a, onboarded: true } }));
+  useEffect(() => { if (phase === 'ready' && member && !tabOk(tab)) setTab(NAV.map((n) => n[0]).find(tabOk) || 'profile'); }, [phase, tab]);
   const closeTour = (goP) => { setTour(false); if (!state.settings.tourDone) setState((s) => ({ ...s, settings: { ...s.settings, tourDone: true } })); if (goP === true) setTab('products'); };
   useEffect(() => {
     const h = () => { const x = location.hash.slice(1); if (NAV.some((n) => n[0] === x)) setTab(x); };
@@ -3938,12 +4121,12 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
           <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>● {syncLabel[0]}</span>
           <ThemeToggle compact />
           <NotifBell state={state} setState={setState} />
-          <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} />
+          <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         <aside className="md:w-56 md:shrink-0 md:sticky md:top-20 md:self-start mb-4 md:mb-0">
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
-            {navFor(state.settings).map(([gt, items]) => (
+            {navFor(state.settings, tabOk).map(([gt, items]) => (
               <React.Fragment key={gt}>
                 <div className="nav-group hidden md:block">{gt}</div>
                 {items.map(([k, l, ic]) => (
@@ -3964,7 +4147,7 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
               <button className="btn btn-sm" onClick={clearDemo}>مسح بيانات المثال</button>
             </div>
           )}
-          {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={setTab} />}
+          {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} />}
           {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
           {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} />}
           {tab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
@@ -3974,12 +4157,13 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
           {tab === 'suppliers' && <Suppliers state={state} setState={setState} toast={toast} />}
           {tab === 'ship' && <ShippingTab state={state} setState={setState} toast={toast} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
-          {tab === 'settings' && <SettingsPage state={state} setState={setState} toast={toast} userId={userId} go={setTab} onTour={() => setTour(true)} />}
-          {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} />}
+          {member && !NAV.some((n) => tabOk(n[0]) && n[0] !== 'profile') && tab === 'profile' && <div className="tip mb-3">لسه مفيش أقسام متاحة لدورك. اطلب من صاحب المشروع يفعّل لك صلاحيات.</div>}
+          {tab === 'settings' && !member && <SettingsPage state={state} setState={setState} toast={toast} userId={userId} go={setTab} onTour={() => setTour(true)} />}
+          {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} isMember={!!member} />}
         </main>
         </div>
-        {!state.settings.onboarded && <Onboarding initial={state.settings} onDone={finishOnb} />}
-        {tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
+        {!member && !state.settings.onboarded && <Onboarding initial={state.settings} onDone={finishOnb} />}
+        {!member && tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className="toast" role="status">{msg}</div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
@@ -4044,7 +4228,8 @@ function AuthScreen() {
     setBusy(true);
     try {
       if (mode === 'login') {
-        const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+        const loginId = /^[0-9٠-٩+\s-]{8,}$/.test(em) ? normPhone(em) + '@staff.profitapp.local' : em;
+        const { error } = await sb.auth.signInWithPassword({ email: loginId, password: pw });
         if (error) setErr(authMsg(error.message));
       } else if (mode === 'signup') {
         const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: SITE_URL(), data: { full_name: fname.trim(), phone: normPhone(phone) } } });
@@ -4070,7 +4255,7 @@ function AuthScreen() {
         </div>
         {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
-        <Field id="login-email" label="البريد الإلكتروني"><input id="login-email" type="email" autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field id="login-email" label={mode === 'login' ? 'البريد الإلكتروني أو رقم الموبايل (للموظفين)' : 'البريد الإلكتروني'}><input id="login-email" type={mode === 'login' ? 'text' : 'email'} autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
         {mode === 'signup' && <Field id="login-pw2" label="تأكيد كلمة المرور"><PwInput id="login-pw2" auto="new-password" value={pw2} onChange={setPw2} /></Field>}
         {mode === 'signup' && (
@@ -4403,6 +4588,7 @@ function Root() {
   const [session, setSession] = useState(undefined);
   const [recovering, setRecovering] = useState(false);
   const [adm, setAdm] = useState(undefined); // undefined: بيتفحص | true | false
+  const [team, setTeam] = useState(undefined); // undefined: بيتفحص | null: مالك | {owner_id, role_id, active, name}
   const [view, setView] = useState(() => { try { return sessionStorage.getItem('view') === 'store' ? 'store' : 'admin'; } catch (e) { return 'admin'; } });
   const go = (v) => { setView(v); try { sessionStorage.setItem('view', v); } catch (e) {} };
   useEffect(() => {
@@ -4413,8 +4599,11 @@ function Root() {
   }, []);
   const uid = session && session.user ? session.user.id : null;
   useEffect(() => {
-    if (!uid) { setAdm(undefined); return; }
+    if (!uid) { setAdm(undefined); setTeam(undefined); return; }
     let off = false;
+    Promise.resolve().then(() => sb.from('team_members').select('owner_id,role_id,active,name').eq('user_id', uid).maybeSingle())
+      .then(({ data, error }) => { if (!off) setTeam(!error && data ? data : null); })
+      .catch(() => { if (!off) setTeam(null); });
     sb.functions.invoke('admin-api', { body: { action: 'whoami' } })
       .then(({ data, error }) => { if (!off) setAdm(!error && !!(data && data.admin)); })
       .catch(() => { if (!off) setAdm(false); });
@@ -4424,12 +4613,13 @@ function Root() {
   if (session === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
   if (!session) return <AuthScreen />;
   if (recovering) return <ResetPassword onDone={() => { setRecovering(false); try { history.replaceState(null, '', location.pathname); } catch (e) {} }} />;
-  if (adm === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
+  if (adm === undefined || team === undefined) return <div className="min-h-screen flex items-center justify-center muted">جاري التحميل…</div>;
   const md = session.user.user_metadata || {};
   const profile = { name: md.full_name || '', phone: md.phone || '' };
   const logout = () => sb.auth.signOut();
+  if (team && !team.active) return <div className="min-h-screen flex items-center justify-center p-6"><div className="card p-6 text-center max-w-md"><p className="font-bold mt-0">حسابك موقوف</p><p className="muted text-sm">تواصل مع صاحب المشروع عشان يفعّله تاني.</p><button className="btn" onClick={logout}>تسجيل الخروج</button></div></div>;
   if (adm && view === 'admin') return <AdminApp key={'a' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onStore={() => go('store')} />;
-  return <App key={'s' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onAdmin={adm ? () => go('admin') : null} />;
+  return <App key={'s' + uid} userId={uid} ownerId={team ? team.owner_id : uid} member={team} email={session.user.email} profile={profile} onLogout={logout} onAdmin={adm && !team ? () => go('admin') : null} />;
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
