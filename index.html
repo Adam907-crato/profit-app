@@ -153,7 +153,7 @@ const DEFAULT_RETURN_FEE = 100;
 let RETURN_PENALTY = DEFAULT_RETURN_FEE; // يُحدَّث من الإعدادات عند كل عرض للتطبيق
 let BATCHES = {}; // دفعات المخزون بالمعرّف، تُحدَّث عند كل عرض للتطبيق
 const DEFAULT_LOW_STOCK = 3;
-const FREE_SHIPPING_THRESHOLD = 2000;
+let FREE_SHIPPING_THRESHOLD = 2000; // بيتغير من الإعدادات (حد البنود المشروطة)
 const HOLD_DAYS = 14;
 const DAY = 86400000;
 const DEFAULT_RISK = 40;
@@ -162,7 +162,7 @@ const CATS = {
   basic: { label: 'أساسي (يُخصم نهائياً)' },
   pending: { label: 'احتياطي معلق (14 يوماً)' },
   fund: { label: 'صندوق المرتجعات' },
-  cond: { label: 'مشروط بـ 2000 ج' },
+  cond: { label: 'مشروط بحد أدنى لإجمالي الأوردر' },
   tier: { label: 'مشروط متدرج (يتكرر كل شريحة)' },
 };
 const tierCount = (total, it) => { const f = Number(it.from) || 2000, st = Number(it.step) || 1000; return total >= f ? Math.floor((total - f) / st) + 1 : 0; };
@@ -200,6 +200,25 @@ SUB.forEach((x) => { SUB_MAP[x.label] = x.key; SUB_MAP[x.key] = x.key; });
 const subOf = (o) => (o.subStatus && SUBK[o.subStatus] && SUBK[o.subStatus].kind === o.status ? o.subStatus : DEFAULT_SUB[o.status]);
 const freesStock = (st) => st === 'returned' || st === 'cancelled';
 const importStatus = (lbl) => { const sub = SUB_MAP[lbl] || ''; return { status: sub ? SUBK[sub].kind : (STATUS_MAP[lbl] || 'confirmed'), sub }; };
+const BASE_SUB = SUB.map((x) => ({ ...x })); const BASE_SUB_MAP = { ...SUB_MAP };
+const KIND_HELP = { confirmed: 'لسه في التجهيز (مفيش ربح لسه)', shipping: 'خرج مع شركة الشحن', delivered: 'اتسلّم للعميل (بيتحسب ربح)', returned: 'رجع (خسارة + رسوم المرتجع، والمخزون يرجع)', noanswer: 'العميل مردش', cancelled: 'ملغي (من غير خسارة، والمخزون يرجع)' };
+const cleanStatusCfg = (st) => {
+  const cfg = {}; const src = st && st.statusCfg && typeof st.statusCfg === 'object' ? st.statusCfg : {};
+  BASE_SUB.forEach((b) => { const c = src[b.key]; if (c && typeof c === 'object') { const o = {}; if (typeof c.label === 'string' && c.label.trim()) o.label = c.label.trim().slice(0, 40); if (c.on === false) o.on = false; if (Object.keys(o).length) cfg[b.key] = o; } });
+  const customs = (st && Array.isArray(st.customStatuses) ? st.customStatuses : []).filter((c) => c && typeof c.key === 'string' && /^c_/.test(c.key) && String(c.label || '').trim() && STATUS[c.kind])
+    .map((c) => ({ key: c.key, label: String(c.label).trim().slice(0, 40), kind: c.kind, on: c.on !== false }));
+  return { cfg, customs };
+};
+function configureCustom(st) {
+  const { cfg, customs } = cleanStatusCfg(st);
+  const all = [...BASE_SUB.map((x) => ({ ...x, label: (cfg[x.key] && cfg[x.key].label) || x.label, on: !(cfg[x.key] && cfg[x.key].on === false), base: true })), ...customs.map((c) => ({ ...c, base: false }))];
+  SUB.length = 0; Object.keys(SUBK).forEach((k) => delete SUBK[k]); Object.keys(SUB_MAP).forEach((k) => delete SUB_MAP[k]); Object.assign(SUB_MAP, BASE_SUB_MAP);
+  all.forEach((x) => { SUBK[x.key] = x; SUB_MAP[x.key] = x.key; SUB_MAP[x.label] = x.key; if (x.on) SUB.push(x); });
+  const off = new Set(st && Array.isArray(st.reasonsOff) ? st.reasonsOff : []);
+  REASONS.length = 0; BASE_REASONS.filter((r) => !off.has(r)).forEach((r) => REASONS.push(r));
+  (st && Array.isArray(st.customReasons) ? st.customReasons : []).forEach((r) => { if (r && r.label && !off.has(r.label)) { REASONS.push(r.label); REASON_CAUSE[r.label] = CAUSES[r.cause] ? r.cause : 'other'; } });
+}
+const subOptions = (cur) => (cur && SUBK[cur] && !SUBK[cur].on ? [...SUB, SUBK[cur]] : SUB);
 const STATUS_KEYS = Object.keys(STATUS);
 const STATUS_MAP = (() => {
   const m = { 'تأكيد': 'confirmed', 'جاري التجهيز': 'confirmed' };
@@ -215,6 +234,7 @@ const CAUSES = {
   other: { label: 'سبب آخر', color: 'var(--muted)' },
 };
 const REASON_CAUSE = { 'رفض الاستلام': 'customer', 'مقاس/لون غير مناسب': 'customer', 'تأخر الشحن': 'shipping', 'خطأ في الطلب': 'store', 'قطعة تالفة من المصنع': 'factory', 'تلف أثناء الشحن': 'shipping', 'ضياع الشحنة': 'shipping' };
+const BASE_REASONS = [...REASONS];
 const causeOf = (o) => (o.returnCause && CAUSES[o.returnCause] ? o.returnCause : (REASON_CAUSE[o.returnReason] || 'other'));
 const TAGS = { vip: 'VIP / عميل مميز', normal: 'عادي', strict: 'يُشترط تأكيد مشدد / دفع مقدم' };
 const GOVS = ['القاهرة', 'الجيزة', 'الإسكندرية', 'الدقهلية', 'البحر الأحمر', 'البحيرة', 'الفيوم', 'الغربية', 'الإسماعيلية', 'المنوفية', 'المنيا', 'القليوبية', 'الوادي الجديد', 'السويس', 'الشرقية', 'أسوان', 'أسيوط', 'بني سويف', 'بورسعيد', 'دمياط', 'جنوب سيناء', 'كفر الشيخ', 'مطروح', 'الأقصر', 'قنا', 'شمال سيناء', 'سوهاج'];
@@ -483,6 +503,7 @@ function reconcile(s) {
 
 function migrate(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
+  configureCustom(s.settings);
   const th = s.settings && typeof s.settings.riskThreshold === 'number' ? s.settings.riskThreshold : DEFAULT_RISK;
   const fee = s.settings && typeof s.settings.returnFee === 'number' && s.settings.returnFee >= 0 ? s.settings.returnFee : DEFAULT_RETURN_FEE;
   const ls = s.settings && typeof s.settings.lowStock === 'number' && s.settings.lowStock >= 0 ? s.settings.lowStock : DEFAULT_LOW_STOCK;
@@ -512,6 +533,17 @@ function migrate(raw) {
     platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
     leadDays: Math.min(90, Math.max(1, Number(s.settings && s.settings.leadDays) || 10)), coverDays: Math.min(120, Math.max(7, Number(s.settings && s.settings.coverDays) || 30)),
     storeName: String((s.settings && s.settings.storeName) || '').trim().slice(0, 40), lastBackupAt: Number(s.settings && s.settings.lastBackupAt) || 0,
+    biz: ['online', 'shop', 'both'].includes(s.settings && s.settings.biz) ? s.settings.biz : 'online',
+    branches: !!(s.settings && s.settings.branches), staff: !!(s.settings && s.settings.staff),
+    suppliers: !(s.settings && s.settings.suppliers === false), eo: !(s.settings && s.settings.eo === false),
+    onboarded: s.settings && s.settings.onboarded !== undefined ? !!s.settings.onboarded : !!(products.length || orders.length || (s.settings && Object.keys(s.settings).length)),
+    condThreshold: Math.max(1, Number(s.settings && s.settings.condThreshold) || 2000),
+    statusCfg: cleanStatusCfg(s.settings).cfg, customStatuses: cleanStatusCfg(s.settings).customs,
+    reasonsOff: (s.settings && Array.isArray(s.settings.reasonsOff) ? s.settings.reasonsOff : []).filter((x) => typeof x === 'string'),
+    customReasons: (s.settings && Array.isArray(s.settings.customReasons) ? s.settings.customReasons : []).filter((r) => r && String(r.label || '').trim()).map((r) => ({ label: String(r.label).trim().slice(0, 40), cause: CAUSES[r.cause] ? r.cause : 'other' })),
+    costTemplate: s.settings && Array.isArray(s.settings.costTemplate)
+      ? s.settings.costTemplate.filter((i) => i && String(i.name || '').trim()).map((i) => ({ id: i.id || uid(), name: String(i.name).trim(), value: Number(i.value) || 0, mode: MODES[i.mode] ? i.mode : 'unit', cat: CATS[i.cat] ? i.cat : 'basic', on: i.on !== false }))
+      : (products.length || orders.length || (s.settings && Object.keys(s.settings).length) ? DEFAULT_TEMPLATE() : DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond')).map((i) => ({ ...i, on: true })),
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
@@ -1391,14 +1423,15 @@ function TagInput({ id, label, values, onChange, placeholder }) {
   );
 }
 
-function ProductForm({ initial, onSave, onClose, skus }) {
+function ProductForm({ initial, onSave, onClose, skus, template }) {
   const [p, setP] = useState(() => ({ ...initial, colors: [...(initial.colors || [])], sizes: [...(initial.sizes || [])], items: initial.items.map((i) => ({ ...i })) }));
   const [err, setErr] = useState('');
   const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
   const setItem = (id, k, v) => setP((x) => ({ ...x, items: x.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
   const addItem = () => setP((x) => ({ ...x, items: [...x.items, { id: uid(), name: '', value: '', mode: 'unit', cat: 'basic' }] }));
   const delItem = (id) => setP((x) => ({ ...x, items: x.items.filter((i) => i.id !== id) }));
-  const loadTemplate = () => setP((x) => ({ ...x, items: DEFAULT_TEMPLATE() }));
+  const tpl = (template || []).filter((i) => i.on !== false);
+  const loadTemplate = () => setP((x) => ({ ...x, items: tpl.map((i) => ({ id: uid(), name: i.name, value: i.value, mode: i.mode, cat: i.cat })) }));
 
   const preview = useMemo(() => {
     const line = { sku: p.sku, name: p.name, qty: 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0, items: p.items.map((i) => ({ ...i, value: Number(i.value) || 0 })) };
@@ -1431,7 +1464,7 @@ function ProductForm({ initial, onSave, onClose, skus }) {
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">بنود التكاليف الإضافية</h3>
         <div className="flex gap-2 flex-wrap">
-          <button className="btn btn-sm" onClick={loadTemplate}>⚡ تحميل القالب الافتراضي للتكاليف</button>
+          {tpl.length > 0 && <button className="btn btn-sm" onClick={loadTemplate}>⚡ تحميل خانات المصاريف المحفوظة ({tpl.length})</button>}
           <button className="btn btn-sm btn-primary" onClick={addItem}>+ إضافة بند تكلفة جديد</button>
         </div>
       </div>
@@ -1559,7 +1592,7 @@ function Products({ state, setState, toast }) {
           })}
         </div>
       )}
-      {edit && <ProductForm initial={edit} onClose={() => setEdit(null)} onSave={save}
+      {edit && <ProductForm initial={edit} template={state.settings.costTemplate} onClose={() => setEdit(null)} onSave={save}
         skus={state.products.filter((x) => x.id !== edit.id).map((x) => x.sku.toLowerCase())} />}
     </div>
   );
@@ -2434,7 +2467,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
         <Field id="o-date" label="تاريخ الأوردر"><input id="o-date" type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></Field>
         <Field id="o-status" label="حالة الأوردر">
           <select id="o-status" className="input" value={f.sub} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, sub: v, status: SUBK[v].kind })); }}>
-            {SUB.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            {subOptions(f.sub).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
         </Field>
       </div>
@@ -2748,7 +2781,7 @@ function Orders({ state, setState, toast, per, setPer }) {
           <Field id="o-filter" label="الحالة">
             <select id="o-filter" className="input" value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option value="all">كل الحالات</option>
-              {SUB.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+              {Object.values(SUBK).map((x) => <option key={x.key} value={x.key}>{x.label}{x.on ? '' : ' (موقوفة)'}</option>)}
             </select>
           </Field>
         </div>
@@ -2805,7 +2838,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                       : <span className={proj ? 'muted' : 'k-pending font-semibold'}><Money v={c.pendingOut} />{o.status === 'delivered' && c.pendingOut > 0 && <span className="text-xs muted"> ({c.daysLeft} يوم)</span>}</span>}</td>
                     <td>
                       <select id={'st-' + o.id} aria-label={'تغيير حالة الأوردر ' + o.no} className="input input-sm" style={{ width: 170 }} value={subOf(o)} onChange={(e) => changeStatus(o, e.target.value)}>
-                        {SUB.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                        {subOptions(subOf(o)).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                       </select>
                     </td>
                     <td>
@@ -3159,13 +3192,110 @@ function ProfilePage({ profile, email, toast, onLogout }) {
   );
 }
 
-const SET_SECS = [['general', 'عام', '🏪'], ['accounting', 'المحاسبة', '＄'], ['inventory', 'المخزون', '▦'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
+const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
 function SetRow({ title, hint, children }) {
   return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div>{hint && <div className="muted text-xs mt-1">{hint}</div>}</div><div>{children}</div></div>;
 }
+function StatusesEditor({ state, setSt, toast }) {
+  const ask = useContext(ConfirmCtx);
+  const st = state.settings;
+  const all = Object.values(SUBK);
+  const used = (k) => state.orders.filter((o) => subOf(o) === k).length;
+  const [label, setLabel] = useState(''); const [kind, setKind] = useState('confirmed');
+  const setCfg = (key, p) => { const cur = (st.statusCfg || {})[key] || {}; const nx = { ...cur, ...p }; if (!nx.label || nx.label === BASE_SUB.find((b) => b.key === key).label) delete nx.label; if (nx.on !== false) delete nx.on; const cfg = { ...(st.statusCfg || {}) }; if (Object.keys(nx).length) cfg[key] = nx; else delete cfg[key]; setSt({ statusCfg: cfg }); };
+  const setCustom = (key, p) => setSt({ customStatuses: (st.customStatuses || []).map((c) => (c.key === key ? { ...c, ...p } : c)) });
+  const dup = (l, except) => all.some((x) => x.key !== except && arNorm(x.label) === arNorm(l));
+  const canOff = (x) => all.filter((y) => y.kind === x.kind && y.on && y.key !== x.key).length > 0;
+  const toggle = (x) => {
+    if (x.on && !canOff(x)) return toast('لازم يفضل على الأقل حالة شغالة من نوع "' + STATUS[x.kind].label + '".');
+    if (x.base) setCfg(x.key, { on: !x.on }); else setCustom(x.key, { on: !x.on });
+  };
+  const rename = (x, v) => { const t = v.slice(0, 40); if (x.base) setCfg(x.key, { label: t }); else setCustom(x.key, { label: t }); };
+  const blur = (x) => { const t = x.label.trim(); if (!t || dup(t, x.key)) { toast(!t ? 'الاسم مينفعش يبقى فاضي.' : 'فيه حالة بنفس الاسم.'); if (x.base) setCfg(x.key, { label: BASE_SUB.find((b) => b.key === x.key).label }); else setCustom(x.key, { label: x.label.trim() || 'حالة' }); } };
+  const add = () => {
+    const t = label.trim(); if (!t) return toast('اكتب اسم الحالة.'); if (dup(t)) return toast('فيه حالة بنفس الاسم.');
+    setSt({ customStatuses: [...(st.customStatuses || []), { key: 'c_' + uid(), label: t, kind, on: true }] }); setLabel(''); toast('تمت إضافة الحالة');
+  };
+  const del = (x) => { if (used(x.key)) return toast('فيه ' + used(x.key) + ' أوردر على الحالة دي. أوقفها بدل ما تحذفها.'); ask('حذف الحالة "' + x.label + '"؟', () => setSt({ customStatuses: (st.customStatuses || []).filter((c) => c.key !== x.key) }), 'حذف'); };
+  return (
+    <section className="card p-4 flex flex-col gap-3">
+      <div><h3 className="font-bold">حالات الأوردر</h3><p className="muted text-sm m-0">غيّر الأسماء، أو أوقف الحالة اللي مش بتستخدمها، أو أضف حالة جديدة. كل حالة ليها "نوع" بيحدد أثرها على الأرباح والمخزون.</p></div>
+      <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
+        <thead><tr><th>الاسم</th><th>النوع (الأثر المالي)</th><th>أوردرات</th><th>شغالة</th><th></th></tr></thead>
+        <tbody>{all.map((x) => (
+          <tr key={x.key} style={x.on ? undefined : { opacity: .55 }}>
+            <td><input aria-label={'اسم الحالة ' + x.label} className="input input-sm" style={{ width: 190 }} value={x.label} onChange={(e) => rename(x, e.target.value)} onBlur={() => blur(x)} /></td>
+            <td className="text-sm"><span className={'pill ' + STATUS[x.kind].cls}>{STATUS[x.kind].label}</span><div className="muted text-xs">{KIND_HELP[x.kind]}</div></td>
+            <td className="num">{used(x.key)}</td>
+            <td><input type="checkbox" className="selbox" aria-label={'تشغيل ' + x.label} checked={x.on} onChange={() => toggle(x)} /></td>
+            <td>{x.base ? <span className="muted text-xs">أساسية</span> : <button className="btn btn-sm btn-danger" onClick={() => del(x)}>حذف</button>}</td>
+          </tr>))}</tbody>
+      </table></div>
+      <div className="muted text-xs">الحالات الأساسية بتتوقف بس (مش بتتحذف) عشان الأوردرات اللي بتيجي من إيزي أوردرز تفضل تتسجل صح.</div>
+      <div className="card p-3 flex flex-col gap-2" style={{ background: 'var(--bg)' }}>
+        <div className="font-semibold">إضافة حالة جديدة</div>
+        <div className="flex gap-2 flex-wrap items-end">
+          <Field id="ns-label" label="اسم الحالة" className="flex-1"><input id="ns-label" className="input" placeholder="مثال: مؤجل لحد ما العميل يرد" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
+          <Field id="ns-kind" label="تتعامل كأنها"><select id="ns-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.keys(STATUS).map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}</select></Field>
+          <button className="btn btn-primary" onClick={add}>+ إضافة</button>
+        </div>
+        <div className="muted text-xs">{KIND_HELP[kind]}</div>
+      </div>
+    </section>
+  );
+}
+function ReasonsEditor({ state, setSt, toast }) {
+  const st = state.settings; const off = st.reasonsOff || [];
+  const [label, setLabel] = useState(''); const [cause, setCause] = useState('customer');
+  const toggle = (r) => setSt({ reasonsOff: off.includes(r) ? off.filter((x) => x !== r) : [...off, r] });
+  const customs = st.customReasons || [];
+  const add = () => { const t = label.trim(); if (!t) return toast('اكتب السبب.'); if ([...BASE_REASONS, ...customs.map((c) => c.label)].includes(t)) return toast('السبب ده موجود.'); setSt({ customReasons: [...customs, { label: t, cause }] }); setLabel(''); };
+  return (
+    <section className="card p-4 flex flex-col gap-3">
+      <div><h3 className="font-bold">أسباب المرتجع</h3><p className="muted text-sm m-0">الأسباب اللي بتظهر وانت بتسجل مرتجع. كل سبب بينسب الخسارة لمسؤول (العميل، الشحن، المصنع…) عشان التقارير.</p></div>
+      <ul className="m-0 p-0 flex flex-col gap-1" style={{ listStyle: 'none' }}>
+        {[...BASE_REASONS.map((r) => ({ label: r, cause: REASON_CAUSE[r] || 'other', base: true })), ...customs.map((c) => ({ ...c, base: false }))].map((r) => (
+          <li key={r.label} className="flex items-center gap-3 flex-wrap" style={off.includes(r.label) ? { opacity: .55 } : undefined}>
+            <input type="checkbox" className="selbox" aria-label={'تشغيل ' + r.label} checked={!off.includes(r.label)} onChange={() => toggle(r.label)} />
+            <span className="flex-1 min-w-0">{r.label}</span><span className="muted text-xs">{(CAUSES[r.cause] || CAUSES.other).label}</span>
+            {!r.base && <button className="btn btn-sm btn-danger" onClick={() => setSt({ customReasons: customs.filter((c) => c.label !== r.label), reasonsOff: off.filter((x) => x !== r.label) })}>حذف</button>}
+          </li>))}
+      </ul>
+      <div className="flex gap-2 flex-wrap items-end">
+        <Field id="nr-label" label="سبب جديد" className="flex-1"><input id="nr-label" className="input" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
+        <Field id="nr-cause" label="المسؤول"><select id="nr-cause" className="input" value={cause} onChange={(e) => setCause(e.target.value)}>{Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+        <button className="btn btn-primary" onClick={add}>+ إضافة</button>
+      </div>
+    </section>
+  );
+}
+function CostSlotsEditor({ state, setSt }) {
+  const ask = useContext(ConfirmCtx);
+  const list = state.settings.costTemplate || [];
+  const upd = (id, p) => setSt({ costTemplate: list.map((i) => (i.id === id ? { ...i, ...p } : i)) });
+  return (
+    <section className="card p-4 flex flex-col gap-3">
+      <div><h3 className="font-bold">خانات المصاريف</h3><p className="muted text-sm m-0">دي بنود المصاريف اللي بتتحمّل على المنتج (تغليف، طباعة، عمولة…). اكتب كل بند وطريقة حسابه، وبعدها في أي منتج اضغط "تحميل خانات المصاريف المحفوظة" وتتضاف كلها. الأداة بتحسب بالظبط اللي انت كاتبه.</p></div>
+      {list.length === 0 && <p className="muted text-sm m-0">لسه مفيش خانات. أضف أول بند.</p>}
+      {list.map((i) => (
+        <div key={i.id} className="card p-3 grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', background: 'var(--bg)', opacity: i.on === false ? .55 : 1 }}>
+          <Field id={'cs-n-' + i.id} label="اسم البند"><input id={'cs-n-' + i.id} className="input" value={i.name} onChange={(e) => upd(i.id, { name: e.target.value })} /></Field>
+          <Field id={'cs-v-' + i.id} label="القيمة (ج)"><input id={'cs-v-' + i.id} type="number" min="0" className="input" value={i.value} onChange={(e) => upd(i.id, { value: Number(e.target.value) || 0 })} /></Field>
+          <Field id={'cs-m-' + i.id} label="طريقة الحساب"><select id={'cs-m-' + i.id} className="input" value={i.mode} onChange={(e) => upd(i.id, { mode: e.target.value })}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field id={'cs-c-' + i.id} label="التصنيف المالي"><select id={'cs-c-' + i.id} className="input" value={i.cat} onChange={(e) => upd(i.id, { cat: e.target.value })}>{Object.entries(CATS).filter(([k]) => k !== 'tier').map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+          <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={i.on !== false} onChange={(e) => upd(i.id, { on: e.target.checked })} />شغّال</label>
+          <button className="btn btn-sm btn-danger" onClick={() => ask('حذف البند "' + i.name + '" من الخانات المحفوظة؟ (المنتجات اللي فيها البند مش بتتأثر)', () => setSt({ costTemplate: list.filter((x) => x.id !== i.id) }), 'حذف')}>حذف</button>
+        </div>))}
+      {list.some((i) => i.cat === 'cond') && <Field id="cond-th" label="حد إجمالي الأوردر للبنود المشروطة (ج)"><input id="cond-th" type="number" min="1" className="input" style={{ width: 140 }} value={state.settings.condThreshold} onChange={(e) => setSt({ condThreshold: Math.max(1, Number(e.target.value) || 1) })} /></Field>}
+      <div><button className="btn btn-primary" onClick={() => setSt({ costTemplate: [...list, { id: uid(), name: '', value: 0, mode: 'unit', cat: 'basic', on: true }] })}>+ إضافة بند</button></div>
+      <p className="muted text-xs m-0">التعديل هنا بيأثر على المنتجات اللي هتضيفها بعد كده. المنتجات الحالية بتتعدل من صفحة المنتج.</p>
+    </section>
+  );
+}
+
 function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const ask = useContext(ConfirmCtx);
-  const [sec, setSec] = useState('general');
+  const [sec, setSec] = useState('business');
   const [waOpen, setWaOpen] = useState(false);
   const fileRef = useRef(null);
   const st = state.settings; const setSt = (p) => setState((x) => ({ ...x, settings: { ...x.settings, ...p } }));
@@ -3190,7 +3320,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
     rd.readAsText(f); e.target.value = '';
   };
   const clearAll = () => ask('سيتم مسح كل المنتجات والأوردرات والعملاء والإعلانات نهائياً. نزّل نسخة احتياطية قبل المتابعة. هل تريد المسح؟',
-    () => { setState(() => migrate({})); toast('تم مسح كل البيانات'); }, 'مسح كل البيانات');
+    () => { setState((x) => { const k = x.settings; return migrate({ settings: { storeName: k.storeName, biz: k.biz, branches: k.branches, staff: k.staff, suppliers: k.suppliers, eo: k.eo, onboarded: true, tourDone: true } }); }); toast('تم مسح كل البيانات'); }, 'مسح كل البيانات');
   const [tok, setTok] = useState(null); const [tokErr, setTokErr] = useState('');
   const newTok = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); };
   useEffect(() => {
@@ -3222,13 +3352,22 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
-        {SET_SECS.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
+        {SET_SECS.filter(([k]) => k !== 'connect' || (st.eo && st.biz !== 'shop')).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
       </div>
       <p className="muted text-xs m-0">أي تعديل هنا بيتحفظ تلقائياً.</p>
 
-      {sec === 'general' && (
+      {sec === 'business' && (
         <section className="card p-4">
           <SetRow title="اسم المتجر" hint="بيظهر في أعلى الصفحة."><input id="set-store" className="input" style={{ width: 240 }} maxLength={40} placeholder="مثال: متجر نيرو" value={st.storeName} onChange={(e) => setSt({ storeName: e.target.value })} /></SetRow>
+          <SetRow title="نوع الشغل" hint="الأقسام اللي مش محتاجها بتختفي من القايمة."><div className="seg" role="group" aria-label="نوع الشغل">{[['online', 'أونلاين'], ['shop', 'محل'], ['both', 'الاتنين']].map(([k, l]) => <button key={k} className={st.biz === k ? 'on' : ''} aria-pressed={st.biz === k} onClick={() => setSt({ biz: k })}>{l}</button>)}</div></SetRow>
+          {st.biz !== 'online' && <SetRow title="عندي أكتر من فرع"><input type="checkbox" className="selbox" aria-label="عندي أكتر من فرع" checked={st.branches} onChange={(e) => setSt({ branches: e.target.checked })} /></SetRow>}
+          {st.biz !== 'shop' && <SetRow title="بستقبل أوردرات من متجر إلكتروني" hint="بيظهر قسم الربط والشحن."><input type="checkbox" className="selbox" aria-label="بستقبل أوردرات من متجر إلكتروني" checked={st.eo} onChange={(e) => setSt({ eo: e.target.checked })} /></SetRow>}
+          <SetRow title="فيه ناس بتشتغل معايا"><input type="checkbox" className="selbox" aria-label="فيه ناس بتشتغل معايا" checked={st.staff} onChange={(e) => setSt({ staff: e.target.checked })} /></SetRow>
+          <SetRow title="بشتري من موردين / مصانع" hint="بيظهر قسم الموردين."><input type="checkbox" className="selbox" aria-label="بشتري من موردين" checked={st.suppliers} onChange={(e) => setSt({ suppliers: e.target.checked })} /></SetRow>
+        </section>
+      )}
+      {sec === 'general' && (
+        <section className="card p-4">
           <SetRow title="شكل الأداة" hint="اختار الثيم اللي مريح لعينك. بيتفتكر على جهازك."><ThemeToggle /></SetRow>
           <SetRow title="الشرح السريع" hint="جولة قصيرة تشرح الأداة خطوة خطوة."><div className="flex gap-2 flex-wrap"><button className="btn btn-sm" onClick={onTour}>؟ افتح الشرح</button>{st.checklistHidden && <button className="btn btn-sm" onClick={() => setSt({ checklistHidden: false })}>رجّع قايمة "ابدأ من هنا"</button>}</div></SetRow>
         </section>
@@ -3242,6 +3381,9 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="المصاريف الثابتة وهدف الربح" hint="بتتسجل من صفحة الأرباح الشهرية."><button className="btn btn-sm" onClick={() => go('profit')}>افتح الأرباح الشهرية</button></SetRow>
         </section>
       )}
+
+      {sec === 'statuses' && <><StatusesEditor state={state} setSt={setSt} toast={toast} /><ReasonsEditor state={state} setSt={setSt} toast={toast} /></>}
+      {sec === 'costs' && <CostSlotsEditor state={state} setSt={setSt} />}
 
       {sec === 'inventory' && (
         <section className="card p-4">
@@ -3610,6 +3752,59 @@ function StartCard({ state, setState, go }) {
   );
 }
 
+function Choice({ on, onClick, icon, title, sub }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', padding: '14px 16px', textAlign: 'right', cursor: 'pointer', font: 'inherit', color: 'var(--fg)', borderWidth: 2, borderColor: on ? 'var(--accent)' : 'var(--line)', background: on ? 'color-mix(in srgb, var(--accent) 14%, var(--surface))' : 'var(--surface)' }}>
+      <span aria-hidden="true" style={{ fontSize: 28 }}>{icon}</span>
+      <span className="min-w-0"><span className="font-bold block">{title}</span>{sub && <span className="muted text-sm block">{sub}</span>}</span>
+      <span aria-hidden="true" className="k-accent" style={{ marginInlineStart: 'auto', fontSize: 22, opacity: on ? 1 : 0 }}>✔</span>
+    </button>
+  );
+}
+function Onboarding({ initial, onDone }) {
+  const [a, setA] = useState({ storeName: initial.storeName || '', biz: '', branches: null, staff: null, eo: null, suppliers: null });
+  const [i, setI] = useState(0);
+  const set = (p) => setA((x) => ({ ...x, ...p }));
+  const shop = a.biz === 'shop' || a.biz === 'both'; const online = a.biz === 'online' || a.biz === 'both';
+  const steps = ['name', 'biz', ...(shop ? ['branches'] : []), ...(online ? ['eo'] : []), 'staff', 'suppliers'];
+  const cur = steps[Math.min(i, steps.length - 1)];
+  const ready = { name: a.storeName.trim().length >= 2, biz: !!a.biz, branches: a.branches !== null, eo: a.eo !== null, staff: a.staff !== null, suppliers: a.suppliers !== null }[cur];
+  const last = i >= steps.length - 1;
+  const finish = () => onDone({ storeName: a.storeName.trim(), biz: a.biz, branches: shop && !!a.branches, eo: online && !!a.eo, staff: !!a.staff, suppliers: !!a.suppliers });
+  const Q = {
+    name: ['اسم متجرك أو مشروعك إيه؟', 'هيظهر فوق في الأداة، وتقدر تغيّره بعدين.'],
+    biz: ['شغلك عامل إزاي؟', 'عشان نظبطلك الأداة على قد احتياجك.'],
+    branches: ['عندك أكتر من فرع؟', 'لو عندك فرع واحد بس اختار "لأ".'],
+    eo: ['بتستقبل أوردرات من متجر إلكتروني؟', 'زي إيزي أوردرز. بنربطه بالأداة وأوردراتك توصل لوحدها.'],
+    staff: ['فيه ناس بتشتغل معاك؟', 'زي كاشير أو موظفين أو ناس بتغلف الأوردرات.'],
+    suppliers: ['بتشتري بضاعتك من مصانع أو موردين؟', 'لو آه هنفعّلك متابعة الموردين وأسعارهم.'],
+  }[cur];
+  return (
+    <div className="modal-back" style={{ zIndex: 90, background: 'var(--bg)', alignItems: 'center' }} role="dialog" aria-modal="true" aria-label="إعداد الأداة">
+      <div style={{ width: '100%', maxWidth: 560 }} className="flex flex-col gap-4">
+        <div className="text-center"><div className="display font-extrabold k-accent text-xl">أهلاً بيك 👋</div><p className="muted text-sm m-0">كام سؤال سريع ونظبطلك الأداة. الخطوة {Math.min(i + 1, steps.length)} من {steps.length}</p></div>
+        <Bar pct={((Math.min(i, steps.length - 1) + 1) / steps.length) * 100} />
+        <div className="card p-5 flex flex-col gap-3">
+          <div><h2 className="text-xl font-extrabold m-0">{Q[0]}</h2><p className="muted text-sm mt-1 mb-0">{Q[1]}</p></div>
+          {cur === 'name' && <input id="ob-name" autoFocus className="input" style={{ fontSize: 18, padding: '.8rem 1rem' }} placeholder="مثال: متجر نيرو" maxLength={40} value={a.storeName} onChange={(e) => set({ storeName: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && ready) setI(i + 1); }} />}
+          {cur === 'biz' && (<>
+            <Choice on={a.biz === 'online'} onClick={() => set({ biz: 'online' })} icon="🛒" title="أونلاين بس" sub="بشتغل من البيت أو من مخزن، وبيع على النت" />
+            <Choice on={a.biz === 'shop'} onClick={() => set({ biz: 'shop' })} icon="🏪" title="محل" sub="عندي محل أو أكتر وبيع للناس مباشرة" />
+            <Choice on={a.biz === 'both'} onClick={() => set({ biz: 'both' })} icon="🏬" title="الاتنين" sub="محل وكمان بيع أونلاين" />
+          </>)}
+          {['branches', 'eo', 'staff', 'suppliers'].includes(cur) && (<>
+            <Choice on={a[cur] === true} onClick={() => set({ [cur]: true })} icon="👍" title="أيوه" />
+            <Choice on={a[cur] === false} onClick={() => set({ [cur]: false })} icon="🙅" title="لأ" />
+          </>)}
+        </div>
+        <div className="flex justify-between gap-2">
+          <button className="btn" disabled={i === 0} onClick={() => setI(i - 1)}>رجوع</button>
+          {last ? <button className="btn btn-primary" disabled={!ready} onClick={finish}>يلا نبدأ 🚀</button> : <button className="btn btn-primary" disabled={!ready} onClick={() => setI(i + 1)}>التالي</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
 function ThemeToggle({ compact }) {
   const [t, setT] = useState(() => (document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night'));
   const set = (n) => {
@@ -3659,6 +3854,13 @@ const NAV_GROUPS = [
   ['النظام', [['settings', 'الإعدادات', '⚙']]],
 ];
 const NAV = [...NAV_GROUPS.flatMap((g) => g[1]), ['profile', 'الملف الشخصي', '👤']];
+// أقسام بتظهر حسب نوع نشاط العميل (من أسئلة البداية، وبتتعدل من الإعدادات)
+const modOn = (st, k) => {
+  if (k === 'ship') return st.biz !== 'shop';
+  if (k === 'suppliers') return !!st.suppliers;
+  return true;
+};
+const navFor = (st) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]))]).filter((g) => g[1].length);
 const HINTS = {
   dash: 'ملخص سريع لأرباحك. اختار الفترة من فوق.',
   orders: 'سجّل أوردراتك هنا أو استوردها، وغيّر حالتها لما تتحرك.',
@@ -3678,6 +3880,8 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
   const { state, setState, phase, sync, syncErr, refresh } = useCloudStore(userId);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
+  FREE_SHIPPING_THRESHOLD = state.settings.condThreshold;
+  configureCustom(state.settings);
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); if (h === 'backup') return 'settings'; return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
@@ -3688,7 +3892,8 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
   const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
   const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
-  useEffect(() => { if (phase === 'ready' && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase]);
+  useEffect(() => { if (phase === 'ready' && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
+  const finishOnb = (a) => setState((x) => ({ ...x, settings: { ...x.settings, ...a, onboarded: true } }));
   const closeTour = (goP) => { setTour(false); if (!state.settings.tourDone) setState((s) => ({ ...s, settings: { ...s.settings, tourDone: true } })); if (goP === true) setTab('products'); };
   useEffect(() => {
     const h = () => { const x = location.hash.slice(1); if (NAV.some((n) => n[0] === x)) setTab(x); };
@@ -3738,7 +3943,7 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         <aside className="md:w-56 md:shrink-0 md:sticky md:top-20 md:self-start mb-4 md:mb-0">
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
-            {NAV_GROUPS.map(([gt, items]) => (
+            {navFor(state.settings).map(([gt, items]) => (
               <React.Fragment key={gt}>
                 <div className="nav-group hidden md:block">{gt}</div>
                 {items.map(([k, l, ic]) => (
@@ -3773,7 +3978,8 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
           {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} />}
         </main>
         </div>
-        {tour && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
+        {!state.settings.onboarded && <Onboarding initial={state.settings} onDone={finishOnb} />}
+        {tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className="toast" role="status">{msg}</div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
