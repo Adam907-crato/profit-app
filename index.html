@@ -9,39 +9,39 @@
 <style>
 /* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
 :root {
-  /* الثيم الليلي (بنفسجي) هو الافتراضي */
-  --bg: #100e1d;
-  --surface: #17142a;
-  --raised: #1f1b38;
-  --line: #2f2a50;
-  --fg: #ece9ff;
-  --muted: #9d98c4;
-  --accent: #9d7bff;
-  --accent-ink: #140a30;
-  --good: #4ade80;
-  --pending: #2dd4bf;
-  --fund: #60a5fa;
-  --bad: #f0657a;
-  --on-bad: #1d060b;
-  --warn: #f0b64a;
+  /* الثيم الليلي: كحلي عميق + أزرق صافي */
+  --bg: #0b1120;
+  --surface: #131c31;
+  --raised: #1b2745;
+  --line: #2c3c63;
+  --fg: #f3f6fc;
+  --muted: #a9b8d6;
+  --accent: #4d8dff;
+  --accent-ink: #ffffff;
+  --good: #34d399;
+  --pending: #b494ff;
+  --fund: #38bdf8;
+  --bad: #ff6b7f;
+  --on-bad: #2a0710;
+  --warn: #fbbf24;
   --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
   color-scheme: dark;
 }
 /* الثيم النهاري (تركواز فاتح) */
 :root[data-theme="day"] {
-  --bg: #f3f6f5;
+  --bg: #f1f4fa;
   --surface: #ffffff;
-  --raised: #eaf0ee;
-  --line: #d5dedb;
-  --fg: #13211d;
-  --muted: #5a6e67;
-  --accent: #0f766e;
+  --raised: #e6ecf7;
+  --line: #ccd6e8;
+  --fg: #0e1a33;
+  --muted: #475a7c;
+  --accent: #1d5fe0;
   --accent-ink: #ffffff;
-  --good: #15803d;
-  --pending: #6d4fe0;
-  --fund: #1d6fd1;
-  --bad: #c42b43;
+  --good: #0f8a4b;
+  --pending: #6840d8;
+  --fund: #0a74b8;
+  --bad: #d3213c;
   --on-bad: #ffffff;
   --warn: #b45309;
   color-scheme: light;
@@ -85,7 +85,8 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .alert-info { border: 1px solid var(--fund); background: color-mix(in srgb, var(--fund) 9%, var(--surface)); border-radius: 10px; padding: .8rem 1rem; }
 .nav-btn { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .6rem .8rem; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; text-align: right; white-space: nowrap; }
 .nav-btn:hover { color: var(--fg); background: var(--raised); }
-.nav-btn.on { color: var(--fg); background: var(--raised); box-shadow: inset -3px 0 0 var(--accent); }
+.nav-btn.on { color: var(--accent-ink); background: var(--accent); }
+.nav-btn.on span { opacity: 1; }
 .selbox { width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
 .rbar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 60px; }
 .rbar > div { height: 100%; border-radius: 99px; }
@@ -108,6 +109,19 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .k-good { color: var(--good); } .k-pending { color: var(--pending); } .k-fund { color: var(--fund); } .k-bad { color: var(--bad); } .k-accent { color: var(--accent); } .k-warn { color: var(--warn); }
 .nav-group { font-size: .72rem; color: var(--muted); padding: .7rem .8rem .2rem; font-weight: 600; letter-spacing: .02em; }
 .tip { border: 1px dashed var(--line); border-radius: 10px; padding: .6rem .9rem; color: var(--muted); font-size: .88rem; }
+/* الشريط العلوي وقائمة الحساب والإعدادات */
+.topbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: .6rem; padding: .6rem 0; margin-bottom: .5rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 800; font-size: .95rem; flex: none; }
+.avatar-lg { width: 64px; height: 64px; font-size: 1.6rem; }
+.menu-pop { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; min-width: 240px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.35); padding: .4rem; z-index: 60; }
+.menu-pop button.mi { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .7rem; border: 0; background: transparent; color: var(--fg); font: inherit; border-radius: 8px; cursor: pointer; text-align: right; }
+.menu-pop button.mi:hover { background: var(--raised); }
+.sec-nav { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .3rem; }
+.sec-btn { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sec-btn:hover { color: var(--fg); }
+.sec-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.row-set { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.row-set:last-child { border-bottom: 0; }
 @media print {
   body * { visibility: hidden !important; }
   #print-area, #print-area * { visibility: visible !important; }
@@ -497,6 +511,7 @@ function migrate(raw) {
   return reconcile({ v: 2, demo: !!s.demo, products, batches, suppliers, orders, ads, alerts, inbox, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
     platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
     leadDays: Math.min(90, Math.max(1, Number(s.settings && s.settings.leadDays) || 10)), coverDays: Math.min(120, Math.max(7, Number(s.settings && s.settings.coverDays) || 30)),
+    storeName: String((s.settings && s.settings.storeName) || '').trim().slice(0, 40), lastBackupAt: Number(s.settings && s.settings.lastBackupAt) || 0,
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
@@ -1217,12 +1232,11 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
     <div className="flex flex-col gap-5">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <PeriodBar per={per} setPer={setPer} />
-        <Field id="return-fee" label="المبلغ المخصوم من الصندوق عن كل مرتجع (ج)">
-          <input id="return-fee" type="number" min="0" className="input" style={{ width: 150 }} value={state.settings.returnFee}
-            onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0); setState((s) => ({ ...s, settings: { ...s.settings, returnFee: v } })); }} />
-        </Field>
       </div>
       {go && <StartCard state={state} setState={setState} go={go} />}
+      {go && state.orders.length > 0 && Date.now() - (state.settings.lastBackupAt || 0) > 7 * DAY && (
+        <div className="tip flex items-center justify-between gap-3 flex-wrap"><span>💾 مفيش نسخة احتياطية من بياناتك بقالها أكتر من أسبوع.</span><button className="btn btn-sm" onClick={() => go('settings')}>اعمل نسخة دلوقتي</button></div>
+      )}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         <Stat label="إجمالي المبيعات" note="الأوردرات المسلّمة فقط"><Money v={agg.sales} /></Stat>
         <Stat label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم فرق الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
@@ -1719,7 +1733,7 @@ function BatchForm({ state, initial, onSave, onClose, onAddSupplier }) {
 
 function ReorderCard({ state, setState, reorder }) {
   const [open, setOpen] = useState(true);
-  const st = state.settings; const setSt = (p) => setState((s) => ({ ...s, settings: { ...s.settings, ...p } }));
+  const st = state.settings;
   const urgent = reorder.filter((v) => v.urgent).length;
   const msgFor = (sup, list) => `أهلاً ${sup.name} 👋\nمحتاج أطلب:\n` + list.map((v) => `• ${v.name} (${variantLabel(v.color, v.size)}) × ${v.need}`).join('\n') + '\nياريت تبعتلي السعر ومعاد التجهيز.';
   const bySup = {}; reorder.forEach((v) => { const sp = lastSupplierFor(state, v.sku); const k = sp ? sp.id : ''; (bySup[k] = bySup[k] || { sp, list: [] }).list.push(v); });
@@ -1731,10 +1745,7 @@ function ReorderCard({ state, setState, reorder }) {
       </div>
       {open && (
         <>
-          <div className="flex gap-3 flex-wrap items-end">
-            <Field id="lead-days" label="الشحنة بتوصل في (يوم)"><input id="lead-days" type="number" min="1" max="90" className="input" style={{ width: 120 }} value={st.leadDays} onChange={(e) => setSt({ leadDays: Math.min(90, Math.max(1, Number(e.target.value) || 10)) })} /></Field>
-            <Field id="cover-days" label="عايز تغطي مبيعات (يوم)"><input id="cover-days" type="number" min="7" max="120" className="input" style={{ width: 120 }} value={st.coverDays} onChange={(e) => setSt({ coverDays: Math.min(120, Math.max(7, Number(e.target.value) || 30)) })} /></Field>
-          </div>
+          <p className="muted text-xs m-0">الشحنة بتوصل في {st.leadDays} يوم، وبنغطي مبيعات {st.coverDays} يوم. (بتتغير من الإعدادات ← المخزون)</p>
           {reorder.length === 0 ? <p className="muted text-sm m-0">المخزون كفاية دلوقتي، ومفيش حاجة لازم تطلبها. 👌 (بيظهر هنا بعد ما تسجّل أوردرات ومخزون.)</p> : (
             <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
               <thead><tr><th>المنتج</th><th>باقي</th><th>بيتباع/يوم</th><th>بيخلص بعد</th><th>اطلب</th></tr></thead>
@@ -1910,10 +1921,6 @@ function Inventory({ state, setState, toast }) {
           <div className="card p-3"><div className="text-xs muted">المتبقي في المخزون</div><div className="display text-xl font-extrabold num k-good">{totals.rem}</div></div>
         </div>
         <div className="flex items-end gap-2 flex-wrap">
-          <Field id="low-stock" label="تنبيه عند بقاء (قطعة) أو أقل">
-            <input id="low-stock" type="number" min="0" className="input" style={{ width: 120 }} value={low}
-              onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0); setState((s) => ({ ...s, settings: { ...s.settings, lowStock: v } })); }} />
-          </Field>
           <SelToggle s={sel} />
           <button className="btn" onClick={() => setLabels(true)}>🏷 ملصقات باركود</button>
           <button className="btn btn-primary" onClick={() => setEdit(blankBatch())}>+ مخزون جديد</button>
@@ -2943,8 +2950,7 @@ function ShippingTab({ state, setState, toast }) {
 
       <div className="card p-4 flex flex-col gap-3">
         <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div><h3 className="font-bold">أوردرات متأخرة في الشحن</h3><p className="muted text-xs m-0">أوردرات "قيد التوصيل" بقالها أكتر من المدة دي. وبتظهر كمان في الجرس.</p></div>
-          <Field id="sh-days" label="تعتبر متأخرة بعد (يوم)"><input id="sh-days" type="number" min="1" max="60" className="input" style={{ width: 110 }} value={st.stuckDays} onChange={(e) => setSt({ stuckDays: Math.min(60, Math.max(1, Number(e.target.value) || 7)) })} /></Field>
+          <div><h3 className="font-bold">أوردرات متأخرة في الشحن</h3><p className="muted text-xs m-0">أوردرات "قيد التوصيل" بقالها أكتر من {st.stuckDays} يوم. وبتظهر كمان في الجرس. (المدة من الإعدادات ← الشحن)</p></div>
         </div>
         {stuck.length === 0 ? <p className="muted text-sm m-0">مفيش أوردرات متأخرة. 👌</p> : (
           <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
@@ -3089,46 +3095,85 @@ function Customers({ state, setState, toast }) {
 }
 
 /* ---------- Backup ---------- */
-function AccountCard({ profile, email, toast }) {
+function initialsOf(n, e) { const t = String(n || '').trim() || String(e || '').trim(); return t ? Array.from(t)[0].toUpperCase() : '?'; }
+
+function ProfilePage({ profile, email, toast, onLogout }) {
   const [name, setName] = useState((profile && profile.name) || ''); const [phone, setPhone] = useState((profile && profile.phone) || '');
-  const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  const [newEmail, setNewEmail] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState('');
   const saveProfile = async () => {
     if (name.trim().length < 2) return toast('اكتب اسمك.');
     if (!/^01[0125]\d{8}$/.test(normPhone(phone))) return toast('اكتب رقم موبايل مصري صحيح.');
-    setBusy(true);
-    const { error } = await sb.auth.updateUser({ data: { full_name: name.trim(), phone: normPhone(phone) } });
-    setBusy(false); toast(error ? 'تعذر الحفظ: ' + authMsg(error.message) : 'تم حفظ بياناتك');
+    setBusy('p'); const { error } = await sb.auth.updateUser({ data: { full_name: name.trim(), phone: normPhone(phone) } }); setBusy('');
+    toast(error ? 'تعذر الحفظ: ' + authMsg(error.message) : 'تم حفظ بياناتك');
+  };
+  const saveEmail = async () => {
+    const e = newEmail.trim();
+    if (!/^\S+@\S+\.\S+$/.test(e)) return toast('اكتب إيميل صحيح.');
+    if (e.toLowerCase() === String(email || '').toLowerCase()) return toast('ده نفس إيميلك الحالي.');
+    setBusy('e'); const { error } = await sb.auth.updateUser({ email: e }, { emailRedirectTo: SITE_URL() }); setBusy('');
+    if (error) return toast('تعذر التغيير: ' + authMsg(error.message));
+    setNewEmail(''); toast('بعتنالك رسالة تأكيد. افتحها عشان يتم تغيير الإيميل.');
   };
   const savePw = async () => {
     if (pw.length < 8) return toast('كلمة المرور 8 حروف أو أرقام على الأقل.');
-    setBusy(true);
-    const { error } = await sb.auth.updateUser({ password: pw });
-    setBusy(false); if (error) return toast('تعذر التغيير: ' + authMsg(error.message));
-    setPw(''); toast('تم تغيير كلمة المرور');
+    if (pw !== pw2) return toast('كلمتي المرور مش متطابقتين.');
+    setBusy('w'); const { error } = await sb.auth.updateUser({ password: pw }); setBusy('');
+    if (error) return toast('تعذر التغيير: ' + authMsg(error.message));
+    setPw(''); setPw2(''); toast('تم تغيير كلمة المرور');
   };
+  const outAll = async () => { setBusy('o'); try { await sb.auth.signOut({ scope: 'global' }); } catch (e) {} setBusy(''); onLogout(); };
   return (
-    <section className="card p-4 flex flex-col gap-3">
-      <h3 className="font-bold">بيانات حسابي</h3>
-      <div className="text-sm muted">الإيميل: <span className="num" dir="ltr">{email}</span></div>
-      <div className="flex gap-2 flex-wrap items-end">
-        <Field id="ac-name" label="الاسم" className="flex-1"><input id="ac-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field id="ac-phone" label="رقم الموبايل" className="flex-1"><input id="ac-phone" className="input num" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <button className="btn btn-sm btn-primary" disabled={busy} onClick={saveProfile}>حفظ</button>
-      </div>
-      <div className="flex gap-2 flex-wrap items-end">
-        <Field id="ac-pw" label="كلمة مرور جديدة (8 على الأقل)" className="flex-1"><input id="ac-pw" type="password" autoComplete="new-password" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-        <button className="btn btn-sm" disabled={busy || pw.length < 8} onClick={savePw}>تغيير كلمة المرور</button>
-      </div>
-    </section>
+    <div className="flex flex-col gap-4 max-w-3xl">
+      <section className="card p-5 flex items-center gap-4 flex-wrap">
+        <div className="avatar avatar-lg" aria-hidden="true">{initialsOf(name, email)}</div>
+        <div className="min-w-0"><div className="display text-xl font-extrabold truncate">{name || 'حسابي'}</div><div className="muted num" dir="ltr">{email}</div></div>
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">بياناتي</h3><p className="muted text-sm m-0">الاسم ورقم الموبايل المسجلين في حسابك.</p></div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <Field id="ac-name" label="الاسم"><input id="ac-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field id="ac-phone" label="رقم الموبايل"><input id="ac-phone" className="input num" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        </div>
+        <div><button className="btn btn-primary" disabled={busy === 'p'} onClick={saveProfile}>حفظ البيانات</button></div>
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">البريد الإلكتروني</h3><p className="muted text-sm m-0">إيميلك الحالي: <span className="num" dir="ltr">{email}</span>. عند التغيير هتوصلك رسالة تأكيد.</p></div>
+        <div className="flex gap-2 flex-wrap items-end">
+          <Field id="ac-email" label="الإيميل الجديد" className="flex-1"><input id="ac-email" type="email" className="input" dir="ltr" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></Field>
+          <button className="btn" disabled={busy === 'e' || !newEmail.trim()} onClick={saveEmail}>تغيير الإيميل</button>
+        </div>
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">كلمة المرور</h3><p className="muted text-sm m-0">اختار كلمة قوية (8 حروف أو أرقام على الأقل).</p></div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <Field id="ac-pw" label="كلمة المرور الجديدة"><input id="ac-pw" type="password" autoComplete="new-password" className="input" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field id="ac-pw2" label="أعد كتابتها"><input id="ac-pw2" type="password" autoComplete="new-password" className="input" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+        </div>
+        <div><button className="btn" disabled={busy === 'w' || !pw} onClick={savePw}>تغيير كلمة المرور</button></div>
+      </section>
+      <section className="card p-4 flex flex-col gap-3">
+        <div><h3 className="font-bold">الأمان والخروج</h3><p className="muted text-sm m-0">لو دخلت من جهاز مش بتاعك، اخرج من كل الأجهزة مرة واحدة.</p></div>
+        <div className="flex gap-2 flex-wrap"><button className="btn" onClick={onLogout}>تسجيل الخروج</button><button className="btn btn-danger" disabled={busy === 'o'} onClick={outAll}>خروج من كل الأجهزة</button></div>
+      </section>
+    </div>
   );
 }
 
-function Backup({ state, setState, toast, where, userId, profile, email}) {
+const SET_SECS = [['general', 'عام', '🏪'], ['accounting', 'المحاسبة', '＄'], ['inventory', 'المخزون', '▦'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
+function SetRow({ title, hint, children }) {
+  return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div>{hint && <div className="muted text-xs mt-1">{hint}</div>}</div><div>{children}</div></div>;
+}
+function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const ask = useContext(ConfirmCtx);
+  const [sec, setSec] = useState('general');
+  const [waOpen, setWaOpen] = useState(false);
   const fileRef = useRef(null);
+  const st = state.settings; const setSt = (p) => setState((x) => ({ ...x, settings: { ...x.settings, ...p } }));
+  const num = (id, v, set, min, max, w) => <input id={id} type="number" min={min} max={max} className="input" style={{ width: w || 130 }} value={v} onChange={(e) => set(Math.min(max, Math.max(min, Number(e.target.value) || 0)))} />;
   const exportJson = async () => {
     const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, suppliers: state.suppliers, orders: state.orders, customers: state.customers, ads: state.ads, alerts: state.alerts, settings: state.settings };
     await saveFile('backup-' + dstr(Date.now()) + '.json', JSON.stringify(data, null, 2), toast);
+    setSt({ lastBackupAt: Date.now() });
   };
   const restore = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -3149,6 +3194,7 @@ function Backup({ state, setState, toast, where, userId, profile, email}) {
   const [tok, setTok] = useState(null); const [tokErr, setTokErr] = useState('');
   const newTok = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); };
   useEffect(() => {
+    if (sec !== 'connect' || tok) return;
     let off = false;
     (async () => {
       try {
@@ -3162,7 +3208,7 @@ function Backup({ state, setState, toast, where, userId, profile, email}) {
       } catch (e) { if (!off) setTokErr((e && e.message) || String(e)); }
     })();
     return () => { off = true; };
-  }, [userId]);
+  }, [userId, sec]);
   const regenTok = () => ask('تغيير الرابط هيوقف الرابط القديم، وهتحتاج تحط الرابط الجديد في إعدادات المتجر. متابعة؟', async () => {
     const t = newTok();
     const w = await sb.from('webhook_tokens').upsert({ user_id: userId, token: t }, { onConflict: 'user_id' });
@@ -3172,44 +3218,91 @@ function Backup({ state, setState, toast, where, userId, profile, email}) {
   const hookUrl = tok ? SUPABASE_URL + '/functions/v1/easyorders-webhook?t=' + tok : '';
   const copy = (txt) => { try { navigator.clipboard.writeText(txt).then(() => toast('تم النسخ'), () => toast('تعذر النسخ، انسخ يدوياً')); } catch (e) { toast('تعذر النسخ، انسخ يدوياً'); } };
   const eoCount = state.orders.filter((o) => o.source === 'easyorders').length;
+  const th = document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night';
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
-      <AccountCard profile={profile} email={email} toast={toast} />
-      <section className="card p-4 flex flex-col gap-3">
-        <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
-        <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
-        {tokErr ? (
-          <div className="k-bad text-sm" role="alert">تعذر تجهيز الرابط: <span className="num" dir="ltr">{tokErr}</span><br />لو الرسالة بتقول إن الجدول مش موجود، شغّل ملف schema-v2.sql في Supabase.</div>
-        ) : (
-          <Field id="hook-url" label="رابط الـ Webhook الخاص بك (حطه في إيزي أوردرز)">
-            <div className="flex gap-2"><input id="hook-url" readOnly className="input num" dir="ltr" value={hookUrl || 'جاري التجهيز…'} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" disabled={!hookUrl} onClick={() => copy(hookUrl)}>نسخ</button><button className="btn btn-sm" disabled={!hookUrl} onClick={regenTok}>تغيير</button></div>
-          </Field>
-        )}
-        <ol className="muted text-sm m-0" style={{ paddingInlineStart: 20, lineHeight: 1.9 }}>
-          <li>في إيزي أوردرز افتح الإعدادات ← Webhooks.</li>
-          <li>أضف Webhook نوع <b>Orders</b> وحط الرابط.</li>
-          <li>أضف Webhook تاني نوع <b>Orders status update</b> وحط <b>نفس الرابط</b>.</li>
-        </ol>
-        <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
-          <span className="muted">أوردرات وصلت من إيزي أوردرز: <span className="num font-semibold">{eoCount}</span></span>
-          <span className="muted">في الانتظار: <span className="num font-semibold">{state.inbox.length}</span></span>
-        </div>
-        <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، واللون والمقاس من خيارات المنتج في إيزي أوردرز (لازم تكون مكتوبة بنفس الاسم عندك). أي مشكلة بتظهر في جرس الإشعارات.</p>
-      </section>
-      <section className="card p-4 flex flex-col gap-3">
-        <h3 className="font-bold">نسخة احتياطية كاملة</h3>
-        <p className="muted text-sm m-0">تشمل المنتجات وبنود تكاليفها، والأوردرات، والعملاء، ومصاريف الإعلانات، والإعدادات.</p>
-        <div className="flex gap-2 flex-wrap">
-          <button className="btn btn-primary" onClick={exportJson}>⬇ تصدير نسخة احتياطية كاملة (JSON)</button>
-          <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استعادة نسخة احتياطية (JSON)</button>
-          <input ref={fileRef} id="restore-file" type="file" accept=".json,application/json" className="hidden" onChange={restore} />
-        </div>
-      </section>
-      <section className="card p-4 flex flex-col gap-3">
-        <h3 className="font-bold">البيانات</h3>
-        <p className="muted text-sm m-0">البيانات محفوظة في قاعدة بيانات Supabase الخاصة بك، وتظهر على أي جهاز بعد تسجيل الدخول. نزّل نسخة JSON بين فترة وأخرى كاحتياط إضافي.</p>
-        <div><button className="btn btn-danger" onClick={clearAll}>مسح كل البيانات</button></div>
-      </section>
+      <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
+        {SET_SECS.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
+      </div>
+      <p className="muted text-xs m-0">أي تعديل هنا بيتحفظ تلقائياً.</p>
+
+      {sec === 'general' && (
+        <section className="card p-4">
+          <SetRow title="اسم المتجر" hint="بيظهر في أعلى الصفحة."><input id="set-store" className="input" style={{ width: 240 }} maxLength={40} placeholder="مثال: متجر نيرو" value={st.storeName} onChange={(e) => setSt({ storeName: e.target.value })} /></SetRow>
+          <SetRow title="شكل الأداة" hint="اختار الثيم اللي مريح لعينك. بيتفتكر على جهازك."><ThemeToggle /></SetRow>
+          <SetRow title="الشرح السريع" hint="جولة قصيرة تشرح الأداة خطوة خطوة."><div className="flex gap-2 flex-wrap"><button className="btn btn-sm" onClick={onTour}>؟ افتح الشرح</button>{st.checklistHidden && <button className="btn btn-sm" onClick={() => setSt({ checklistHidden: false })}>رجّع قايمة "ابدأ من هنا"</button>}</div></SetRow>
+        </section>
+      )}
+
+      {sec === 'accounting' && (
+        <section className="card p-4">
+          <SetRow title="المبلغ المخصوم من الصندوق عن كل مرتجع (ج)" hint="كل أوردر بيرجع بيتخصم منه المبلغ ده من صندوق تغطية المرتجعات."><Field id="return-fee" label="بالجنيه"><>{num('return-fee', st.returnFee, (v) => setSt({ returnFee: v }), 0, 100000)}</></Field></SetRow>
+          <SetRow title="رسوم المنصة / الضريبة (%)" hint="نسبة من المبيعات المسلّمة بتتخصم من الربح النهائي."><Field id="fee-pct" label="نسبة %"><input id="fee-pct" type="number" min="0" max="100" step="0.1" className="input" style={{ width: 130 }} value={st.platformFeePct || ''} placeholder="0" onChange={(e) => setSt({ platformFeePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></Field></SetRow>
+          <SetRow title="مدة تعليق الربح" hint="الربح بيفضل معلق بعد التسليم لحد ما تعدي المدة دي، وبعدها بيتحول لربح تلقائياً."><span className="font-semibold num">{HOLD_DAYS} يوم</span></SetRow>
+          <SetRow title="المصاريف الثابتة وهدف الربح" hint="بتتسجل من صفحة الأرباح الشهرية."><button className="btn btn-sm" onClick={() => go('profit')}>افتح الأرباح الشهرية</button></SetRow>
+        </section>
+      )}
+
+      {sec === 'inventory' && (
+        <section className="card p-4">
+          <SetRow title="تنبيه المخزون القليل (قطعة)" hint="لما المتبقي يوصل للرقم ده أو أقل بيجيلك تنبيه."><Field id="low-stock" label="عدد القطع">{num('low-stock', st.lowStock, (v) => setSt({ lowStock: v }), 0, 10000, 120)}</Field></SetRow>
+          <SetRow title="الشحنة بتوصل في (يوم)" hint="المدة من وقت ما تطلب من المورد لحد ما البضاعة توصلك. بتدخل في اقتراح إعادة الطلب."><Field id="lead-days" label="أيام">{num('lead-days', st.leadDays, (v) => setSt({ leadDays: Math.max(1, v) }), 1, 90, 120)}</Field></SetRow>
+          <SetRow title="عايز تغطي مبيعات كام يوم" hint="كمية الطلب المقترحة بتكفي المدة دي."><Field id="cover-days" label="أيام">{num('cover-days', st.coverDays, (v) => setSt({ coverDays: Math.max(7, v) }), 7, 120, 120)}</Field></SetRow>
+          <SetRow title="الموردين" hint="أضف مصنعك وتابع أسعاره."><button className="btn btn-sm" onClick={() => go('suppliers')}>افتح الموردين</button></SetRow>
+        </section>
+      )}
+
+      {sec === 'shipping' && (
+        <section className="card p-4">
+          <SetRow title="الأوردر يعتبر متأخر بعد (يوم)" hint="أوردرات قيد التوصيل بقالها أكتر من المدة دي بتظهر في الشحن وفي الجرس."><Field id="sh-days" label="أيام">{num('sh-days', st.stuckDays, (v) => setSt({ stuckDays: Math.max(1, v) }), 1, 60, 120)}</Field></SetRow>
+          <SetRow title="رسائل واتساب الجاهزة" hint="عدّل نص رسائل التأكيد والمتابعة اللي بتتبعت للعملاء."><button className="btn btn-sm" onClick={() => setWaOpen(true)}>تعديل الرسائل</button></SetRow>
+          <SetRow title="شركات الشحن" hint="أضف شركاتك وتابع مستحقاتها."><button className="btn btn-sm" onClick={() => go('ship')}>افتح الشحن والمرتجعات</button></SetRow>
+          {waOpen && <WaTemplates state={state} setState={setState} toast={toast} onClose={() => setWaOpen(false)} />}
+        </section>
+      )}
+
+      {sec === 'connect' && (
+        <section className="card p-4 flex flex-col gap-3">
+          <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
+          <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
+          {tokErr ? (
+            <div className="k-bad text-sm" role="alert">تعذر تجهيز الرابط: <span className="num" dir="ltr">{tokErr}</span><br />لو الرسالة بتقول إن الجدول مش موجود، شغّل ملف schema-v2.sql في Supabase.</div>
+          ) : (
+            <Field id="hook-url" label="رابط الـ Webhook الخاص بك (حطه في إيزي أوردرز)">
+              <div className="flex gap-2"><input id="hook-url" readOnly className="input num" dir="ltr" value={hookUrl || 'جاري التجهيز…'} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" disabled={!hookUrl} onClick={() => copy(hookUrl)}>نسخ</button><button className="btn btn-sm" disabled={!hookUrl} onClick={regenTok}>تغيير</button></div>
+            </Field>
+          )}
+          <ol className="muted text-sm m-0" style={{ paddingInlineStart: 20, lineHeight: 1.9 }}>
+            <li>في إيزي أوردرز افتح الإعدادات ← Webhooks.</li>
+            <li>أضف Webhook نوع <b>Orders</b> وحط الرابط.</li>
+            <li>أضف Webhook تاني نوع <b>Orders status update</b> وحط <b>نفس الرابط</b>.</li>
+          </ol>
+          <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
+            <span className="muted">أوردرات وصلت من إيزي أوردرز: <span className="num font-semibold">{eoCount}</span></span>
+            <span className="muted">في الانتظار: <span className="num font-semibold">{state.inbox.length}</span></span>
+          </div>
+          <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، واللون والمقاس من خيارات المنتج في إيزي أوردرز (لازم تكون مكتوبة بنفس الاسم عندك). أي مشكلة بتظهر في جرس الإشعارات.</p>
+        </section>
+      )}
+
+      {sec === 'data' && (
+        <>
+          <section className="card p-4 flex flex-col gap-3">
+            <h3 className="font-bold">نسخة احتياطية كاملة</h3>
+            <p className="muted text-sm m-0">تشمل المنتجات والمخزون والموردين والأوردرات والعملاء والإعلانات والإعدادات. {st.lastBackupAt ? <>آخر نسخة: <span className="num">{fmtDate(st.lastBackupAt)}</span></> : 'لسه معملتش نسخة.'}</p>
+            <div className="flex gap-2 flex-wrap">
+              <button className="btn btn-primary" onClick={exportJson}>⬇ تصدير نسخة احتياطية (JSON)</button>
+              <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استعادة نسخة احتياطية</button>
+              <input ref={fileRef} id="restore-file" type="file" accept=".json,application/json" className="hidden" onChange={restore} />
+            </div>
+          </section>
+          <section className="card p-4 flex flex-col gap-3">
+            <h3 className="font-bold">منطقة الخطر</h3>
+            <p className="muted text-sm m-0">بياناتك محفوظة في حسابك وتظهر على أي جهاز. مسح البيانات نهائي ومش بيرجع، فنزّل نسخة قبله.</p>
+            <div><button className="btn btn-danger" onClick={clearAll}>مسح كل البيانات</button></div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
@@ -3453,8 +3546,8 @@ function Profit({ state, setState, toast }) {
         </div>
         <div className="card p-4 min-w-0">
           <h3 className="font-bold mb-2">رسوم المنصة / الضريبة</h3>
-          <Field id="fee-pct" label="نسبة من المبيعات المسلّمة (%)"><input id="fee-pct" type="number" min="0" max="100" step="0.1" className="input" style={{ width: 150 }} value={st.platformFeePct || ''} placeholder="0" onChange={(e) => setSt({ platformFeePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></Field>
-          <p className="muted text-xs mt-2">لو إيزي أوردرز أو أي منصة بتاخد نسبة، أو فيه ضريبة، اكتبها وهتتخصم من الربح النهائي.</p>
+          <p className="text-sm m-0">النسبة الحالية: <span className="num font-semibold">{st.platformFeePct || 0}%</span> من المبيعات المسلّمة.</p>
+          <p className="muted text-xs mt-2 mb-0">بتتغير من الإعدادات ← المحاسبة.</p>
         </div>
       </div>
     </div>
@@ -3517,23 +3610,55 @@ function StartCard({ state, setState, go }) {
   );
 }
 
-function ThemeToggle() {
+function ThemeToggle({ compact }) {
   const [t, setT] = useState(() => (document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night'));
-  const flip = () => {
-    const n = t === 'day' ? 'night' : 'day'; setT(n);
+  const set = (n) => {
+    setT(n);
     if (n === 'day') document.documentElement.setAttribute('data-theme', 'day'); else document.documentElement.removeAttribute('data-theme');
     try { localStorage.setItem('theme', n); } catch (e) {}
   };
-  return <button className="btn btn-sm" onClick={flip} aria-label={t === 'day' ? 'التبديل للثيم الليلي' : 'التبديل للثيم النهاري'}>{t === 'day' ? '🌙 ليلي' : '☀ نهاري'}</button>;
+  if (compact) return <button className="btn" onClick={() => set(t === 'day' ? 'night' : 'day')} aria-label={t === 'day' ? 'التبديل للثيم الليلي' : 'التبديل للثيم النهاري'} title={t === 'day' ? 'ليلي' : 'نهاري'}>{t === 'day' ? '🌙' : '☀'}</button>;
+  return <div className="seg" role="group" aria-label="الثيم"><button className={t === 'day' ? 'on' : ''} aria-pressed={t === 'day'} onClick={() => set('day')}>☀ نهاري</button><button className={t === 'night' ? 'on' : ''} aria-pressed={t === 'night'} onClick={() => set('night')}>🌙 ليلي</button></div>;
+}
+function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout }) {
+  const [open, setOpen] = useState(false); const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const d = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const k = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', d); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', d); document.removeEventListener('keydown', k); };
+  }, [open]);
+  const nm = (profile && profile.name) || '';
+  const item = (ic, l, fn, cls) => <button className={'mi ' + (cls || '')} role="menuitem" onClick={() => { setOpen(false); fn(); }}><span aria-hidden="true">{ic}</span>{l}</button>;
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button className="btn" style={{ padding: '.2rem .5rem .2rem .7rem' }} aria-haspopup="menu" aria-expanded={open} aria-label="قائمة الحساب" onClick={() => setOpen(!open)}>
+        <span className="avatar" aria-hidden="true">{initialsOf(nm, email)}</span><span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          <div style={{ padding: '.5rem .7rem .6rem', borderBottom: '1px solid var(--line)', marginBottom: 4 }}>
+            <div className="font-semibold truncate">{nm || 'حسابي'}</div><div className="muted text-xs num truncate" dir="ltr">{email}</div>
+          </div>
+          {item('👤', 'الملف الشخصي', () => go('profile'))}
+          {item('⚙', 'الإعدادات', () => go('settings'))}
+          {item('؟', 'شرح سريع', onTour)}
+          {onAdmin && item('🛡', 'لوحة الأدمن', onAdmin)}
+          <div style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>{item('⎋', 'تسجيل الخروج', onLogout, 'k-bad')}</div>
+        </div>
+      )}
+    </div>
+  );
 }
 const NAV_GROUPS = [
   ['البداية', [['dash', 'الرئيسية', '◧']]],
   ['المبيعات', [['orders', 'الأوردرات', '☰'], ['ship', 'الشحن والمرتجعات', '⛟'], ['customers', 'العملاء', '☺']]],
   ['المنتجات والمخزون', [['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['suppliers', 'الموردين', '⚒'], ['winners', 'المنتجات الرابحة', '★']]],
   ['الحسابات', [['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔']]],
-  ['الإعدادات', [['backup', 'الإعدادات والربط', '⚙']]],
+  ['النظام', [['settings', 'الإعدادات', '⚙']]],
 ];
-const NAV = NAV_GROUPS.flatMap((g) => g[1]);
+const NAV = [...NAV_GROUPS.flatMap((g) => g[1]), ['profile', 'الملف الشخصي', '👤']];
 const HINTS = {
   dash: 'ملخص سريع لأرباحك. اختار الفترة من فوق.',
   orders: 'سجّل أوردراتك هنا أو استوردها، وغيّر حالتها لما تتحرك.',
@@ -3545,7 +3670,8 @@ const HINTS = {
   winners: 'المنتجات الأكتر ربحاً مرتبة من الأعلى.',
   profit: 'ربحك النهائي بعد الإعلانات والمصاريف، وهل وصلت لهدفك.',
   reports: 'تقارير تفصيلية: المرتجعات، الألوان، المحافظات، والمخزون.',
-  backup: 'ربط متجرك، وبيانات حسابك، ونسخة احتياطية.',
+  settings: 'كل ضبط الأداة في مكان واحد: المحاسبة، المخزون، الشحن، الربط، والنسخ الاحتياطي.',
+  profile: 'بياناتك الشخصية، الإيميل، وكلمة المرور.',
 };
 
 function App({ userId, email, profile, onLogout, onAdmin }) {
@@ -3553,7 +3679,7 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
-  const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'dash'; });
+  const [tab, setTab] = useState(() => { const h = location.hash.slice(1); if (h === 'backup') return 'settings'; return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
   const [tour, setTour] = useState(false);
   const [msg, setMsg] = useState('');
@@ -3601,11 +3727,16 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
 
   return (
     <ConfirmCtx.Provider value={ask}>
-      <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
-        <aside className="md:w-56 md:shrink-0 md:sticky md:top-4 md:self-start mb-4 md:mb-0">
-          <div className="flex items-center gap-2 px-2 mb-3">
-            <span className="display font-extrabold text-lg">أرباح المتجر</span>
-          </div>
+      <div className="max-w-[1280px] mx-auto" style={{ paddingBottom: 24 }}>
+        <header className="topbar">
+          <span className="display font-extrabold text-lg truncate" style={{ flex: 1, minWidth: 0 }}>{state.settings.storeName || 'أرباح المتجر'}</span>
+          <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>● {syncLabel[0]}</span>
+          <ThemeToggle compact />
+          <NotifBell state={state} setState={setState} />
+          <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} />
+        </header>
+        <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
+        <aside className="md:w-56 md:shrink-0 md:sticky md:top-20 md:self-start mb-4 md:mb-0">
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
             {NAV_GROUPS.map(([gt, items]) => (
               <React.Fragment key={gt}>
@@ -3618,21 +3749,9 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
               </React.Fragment>
             ))}
           </nav>
-          <div className="px-2 mt-3 text-xs flex flex-col gap-1">
-            <div className={syncLabel[1] + ' font-semibold'} role="status">{syncLabel[0]}</div>
-            {sync === 'error' && <div className="muted num" dir="ltr" style={{ wordBreak: 'break-word' }}>{syncErr}</div>}
-            {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
-            <div className="muted num truncate" dir="ltr" title={email}>{email}</div>
-            <div className="flex gap-1 flex-wrap mt-1">
-              <button className="btn btn-sm" onClick={() => toast(refresh() ? 'تم تحديث البيانات' : 'انتظر انتهاء الحفظ أولاً')}>تحديث</button>
-              {onAdmin && <button className="btn btn-sm" onClick={onAdmin}>⚙ لوحة الأدمن</button>}
-              <button className="btn btn-sm btn-danger" onClick={onLogout}>تسجيل الخروج</button>
-            </div>
-            <div className="flex gap-1 flex-wrap"><ThemeToggle /><button className="btn btn-sm" onClick={() => setTour(true)}>؟ شرح سريع</button></div>
-          </div>
         </aside>
         <main className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-3 mb-1"><h1 className="text-2xl font-extrabold m-0">{title}</h1><NotifBell state={state} setState={setState} /></div>
+          <h1 className="text-2xl font-extrabold m-0 mb-1">{title}</h1>
           {HINTS[tab] && <p className="muted text-sm mt-0 mb-4">{HINTS[tab]}</p>}
           {state.demo && (
             <div className="card p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-sm" style={{ borderColor: 'var(--accent)' }}>
@@ -3650,8 +3769,10 @@ function App({ userId, email, profile, onLogout, onAdmin }) {
           {tab === 'suppliers' && <Suppliers state={state} setState={setState} toast={toast} />}
           {tab === 'ship' && <ShippingTab state={state} setState={setState} toast={toast} />}
           {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
-          {tab === 'backup' && <Backup state={state} setState={setState} toast={toast} where={where} userId={userId} profile={profile} email={email} />}
+          {tab === 'settings' && <SettingsPage state={state} setState={setState} toast={toast} userId={userId} go={setTab} onTour={() => setTour(true)} />}
+          {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} />}
         </main>
+        </div>
         {tour && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className="toast" role="status">{msg}</div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
