@@ -180,6 +180,7 @@ const FEATURES = [
 const permsFrom = (features) => {
   const p = {}; const f = features || {};
   FEATURES.forEach(([k, , view, edit]) => { if (f[k] && f[k].v) { view.forEach((x) => { p[x] = true; }); if (f[k].e) edit.forEach((x) => { p[x] = true; }); } });
+  p.attendance_r = true; p.attendance_w = true;   // كل موظف يسجّل حضوره
   return p;
 };
 const mkRole = (id, name, v, e = []) => { const features = {}; FEATURES.forEach(([k]) => { features[k] = { v: v.includes(k), e: v.includes(k) && e.includes(k) }; }); return { id, name, features, perms: permsFrom(features) }; };
@@ -206,9 +207,14 @@ const cleanRoles = (st) => {
 const cleanBranches = (st) => {
   const src = st && Array.isArray(st.branchList) ? st.branchList : [];
   const seen = new Set(); const out = [];
-  src.forEach((b) => { if (b && typeof b.id === 'string' && String(b.name || '').trim() && !seen.has(b.id)) { seen.add(b.id); out.push({ id: b.id, name: String(b.name).trim().slice(0, 40), on: b.id === 'main' ? true : b.on !== false }); } });
+  src.forEach((b) => { if (b && typeof b.id === 'string' && String(b.name || '').trim() && !seen.has(b.id)) { seen.add(b.id); out.push({ id: b.id, name: String(b.name).trim().slice(0, 40), on: b.id === 'main' ? true : b.on !== false, ...(b.loc && isFinite(Number(b.loc.lat)) && isFinite(Number(b.loc.lng)) ? { loc: { lat: Number(b.loc.lat), lng: Number(b.loc.lng), r: Math.max(20, Math.min(2000, Number(b.loc.r) || 100)) } } : {}) }); } });
   if (!seen.has('main')) out.unshift({ id: 'main', name: 'الفرع الرئيسي', on: true });
   return out;
+};
+const cleanStaffWork = (w) => {
+  const o = {}; if (!w || typeof w !== 'object') return o;
+  Object.keys(w).forEach((k) => { const x = w[k]; if (x && Array.isArray(x.days)) o[k] = { days: x.days.map(Number).filter((d) => d >= 0 && d <= 6), since: Number(x.since) || 0 }; });
+  return o;
 };
 const cleanPay = (st) => {
   const src = st && Array.isArray(st.payMethods) ? st.payMethods : null;
@@ -586,12 +592,24 @@ function migrate(raw) {
     closedAt: x.closedAt ? Number(x.closedAt) : null, countedCash: x.closedAt ? Number(x.countedCash) || 0 : null, expectedCash: x.closedAt ? Number(x.expectedCash) || 0 : null,
     salesTotal: Number(x.salesTotal) || 0, salesCount: Number(x.salesCount) || 0, note: String(x.note || '').slice(0, 200),
   }));
+  const attendance = (Array.isArray(s.attendance) ? s.attendance : []).filter((x) => x && x.id && x.uid).map((x) => ({
+    id: String(x.id), uid: String(x.uid), name: String(x.name || '').slice(0, 60), date: String(x.date || ''), branchId: String(x.branchId || 'main'), status: x.status === 'absent' ? 'absent' : 'present',
+    inAt: Number(x.inAt) || 0, outAt: x.outAt ? Number(x.outAt) : null,
+    inLoc: x.inLoc && isFinite(Number(x.inLoc.lat)) ? { lat: Number(x.inLoc.lat), lng: Number(x.inLoc.lng), d: Number(x.inLoc.d) || 0 } : null,
+    outLoc: x.outLoc && isFinite(Number(x.outLoc.lat)) ? { lat: Number(x.outLoc.lat), lng: Number(x.outLoc.lng), d: Number(x.outLoc.d) || 0 } : null,
+    lastAt: Number(x.lastAt) || 0, lastDist: Number(x.lastDist) || 0, lastInside: x.lastInside === true ? true : x.lastInside === false ? false : null,
+    exits: (Array.isArray(x.exits) ? x.exits : []).map((e) => ({ at: Number(e.at) || 0, back: e.back ? Number(e.back) : null })).filter((e) => e.at),
+    reason: String(x.reason || '').slice(0, 300), excused: !!x.excused,
+  }));
+  const payroll = (Array.isArray(s.payroll) ? s.payroll : []).filter((x) => x && x.id && x.uid).map((x) => (x.t === 'cfg'
+    ? { id: String(x.id), t: 'cfg', uid: String(x.uid), salary: Number(x.salary) || 0, absRule: ['none', 'day', 'fixed'].includes(x.absRule) ? x.absRule : 'none', absAmt: Number(x.absAmt) || 0 }
+    : { id: String(x.id), t: 'tx', uid: String(x.uid), type: ['advance', 'salary', 'bonus', 'deduction'].includes(x.type) ? x.type : 'advance', amount: Number(x.amount) || 0, date: Number(x.date) || Date.now(), note: String(x.note || '').slice(0, 200) }));
   const transfers = (Array.isArray(s.transfers) ? s.transfers : []).filter((x) => x && x.id).map((x) => ({
     id: String(x.id), no: String(x.no || ''), date: Number(x.date) || Date.now(), from: String(x.from || 'main'), to: String(x.to || 'main'), by: String(x.by || ''), note: String(x.note || '').slice(0, 200),
     lines: (Array.isArray(x.lines) ? x.lines : []).map((l) => ({ sku: String(l.sku || ''), color: l.color || '', size: l.size || '', qty: Number(l.qty) || 0, batchId: String(l.batchId || '') })).filter((l) => l.qty > 0 && l.batchId),
   }));
   const suppliers = (Array.isArray(s.suppliers) ? s.suppliers : []).filter((x) => x && String(x.name || '').trim()).map((x) => ({ id: x.id || uid(), name: String(x.name).trim(), phone: String(x.phone || '').trim(), note: String(x.note || '').trim() }));
-  return reconcile({ v: 2, demo: !!s.demo, products, batches, suppliers, orders, ads, alerts, inbox, shifts, transfers, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
+  return reconcile({ v: 2, demo: !!s.demo, products, batches, suppliers, orders, ads, alerts, inbox, shifts, transfers, attendance, payroll, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
     platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
     leadDays: Math.min(90, Math.max(1, Number(s.settings && s.settings.leadDays) || 10)), coverDays: Math.min(120, Math.max(7, Number(s.settings && s.settings.coverDays) || 30)),
     storeName: String((s.settings && s.settings.storeName) || '').trim().slice(0, 40), lastBackupAt: Number(s.settings && s.settings.lastBackupAt) || 0,
@@ -604,7 +622,7 @@ function migrate(raw) {
     branchList: cleanBranches(s.settings),
     memberBranch: (() => { const m = {}; const src = s.settings && s.settings.memberBranch && typeof s.settings.memberBranch === 'object' ? s.settings.memberBranch : {}; Object.keys(src).forEach((k) => { if (typeof src[k] === 'string') m[k] = src[k]; }); return m; })(),
     payMethods: cleanPay(s.settings), posDiscount: !(s.settings && s.settings.posDiscount === false), receiptNote: String((s.settings && s.settings.receiptNote) || '').slice(0, 120),
-    roles: cleanRoles(s.settings), rolesV: Number(s.settings && s.settings.rolesV) >= 3 ? 3 : (Number(s.settings && s.settings.rolesV) >= 2 ? 2 : 0), posShift: !(s.settings && s.settings.posShift === false),
+    roles: cleanRoles(s.settings), rolesV: Number(s.settings && s.settings.rolesV) >= 2 ? Math.min(4, Math.floor(Number(s.settings.rolesV))) : 0, attGeo: !(s.settings && s.settings.attGeo === false), staffWork: cleanStaffWork(s.settings && s.settings.staffWork), posShift: !(s.settings && s.settings.posShift === false),
     statusCfg: cleanStatusCfg(s.settings).cfg, customStatuses: cleanStatusCfg(s.settings).customs,
     reasonsOff: (s.settings && Array.isArray(s.settings.reasonsOff) ? s.settings.reasonsOff : []).filter((x) => typeof x === 'string'),
     customReasons: (s.settings && Array.isArray(s.settings.customReasons) ? s.settings.customReasons : []).filter((r) => r && String(r.label || '').trim()).map((r) => ({ label: String(r.label).trim().slice(0, 40), cause: CAUSES[r.cause] ? r.cause : 'other' })),
@@ -662,12 +680,14 @@ function toRecords(s) {
   s.inbox.forEach((x) => m.set('inbox:' + x.id, { kind: 'inbox', id: x.id, data: x }));
   (s.shifts || []).forEach((x) => m.set('shift:' + x.id, { kind: 'shift', id: x.id, data: x }));
   (s.transfers || []).forEach((x) => m.set('transfer:' + x.id, { kind: 'transfer', id: x.id, data: x }));
+  (s.attendance || []).forEach((x) => m.set('attendance:' + x.id, { kind: 'attendance', id: x.id, data: x }));
+  (s.payroll || []).forEach((x) => m.set('payroll:' + x.id, { kind: 'payroll', id: x.id, data: x }));
   Object.keys(s.customers).forEach((ph) => m.set('customer:' + ph, { kind: 'customer', id: ph, data: s.customers[ph] }));
   m.set('settings:main', { kind: 'settings', id: 'main', data: s.settings });
   return m;
 }
 function fromRows(rows) {
-  const s = { products: [], batches: [], suppliers: [], orders: [], ads: [], alerts: [], inbox: [], shifts: [], transfers: [], customers: {}, settings: {} };
+  const s = { products: [], batches: [], suppliers: [], orders: [], ads: [], alerts: [], inbox: [], shifts: [], transfers: [], attendance: [], payroll: [], customers: {}, settings: {} };
   rows.forEach((r) => {
     if (r.kind === 'supplier') s.suppliers.push({ ...r.data, id: r.id });
     else if (r.kind === 'product') s.products.push(r.data);
@@ -678,6 +698,8 @@ function fromRows(rows) {
     else if (r.kind === 'inbox') s.inbox.push({ ...r.data, id: r.id });
     else if (r.kind === 'shift') s.shifts.push(r.data);
     else if (r.kind === 'transfer') s.transfers.push(r.data);
+    else if (r.kind === 'attendance') s.attendance.push(r.data);
+    else if (r.kind === 'payroll') s.payroll.push(r.data);
     else if (r.kind === 'customer') s.customers[r.id] = r.data;
     else if (r.kind === 'settings') s.settings = r.data;
   });
@@ -1105,14 +1127,14 @@ function SelBar({ s, ids, children }) {
   );
 }
 
-function NotifBell({ state, setState }) {
+function NotifBell({ state, setState, owner }) {
   const [open, setOpen] = useState(false);
   const [flt, setFlt] = useState('all');
-  const items = useMemo(() => buildAlerts(state), [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays]);
+  const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, owner]);
   const cnt = (t) => items.filter((x) => x.type === t).length;
   const shown = items.filter((x) => flt === 'all' || x.type === flt);
-  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
-  const TY = { price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
+  const chips = [['all', 'الكل', items.length], ['staff', 'موظفين', cnt('staff')], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
+  const TY = { staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات، عددها ' + items.length} style={{ position: 'relative' }}>
@@ -3518,7 +3540,7 @@ function TeamSection({ state, setSt, toast }) {
   const [made, setMade] = useState(null);
   const load = async () => { try { const r = await teamCall('list'); setMembers(r.members || []); setErr(''); } catch (e) { setErr(e.message || String(e)); setMembers([]); } };
   useEffect(() => { load(); }, []);
-  useEffect(() => { if (state.settings.rolesV !== 3) setSt({ rolesV: 3 }); }, []); // يضمن إن الأدوار تتخزن في قاعدة البيانات (الصلاحيات بتتقرأ منها)
+  useEffect(() => { if (state.settings.rolesV !== 4) setSt({ rolesV: 4 }); }, []); // يضمن إن الأدوار تتخزن في قاعدة البيانات (الصلاحيات بتتقرأ منها)
   const roleName = (id) => (roles.find((r) => r.id === id) || {}).name || 'دور محذوف';
   const add = async () => {
     const role_id = f.role_id || (roles[0] && roles[0].id);
@@ -3531,11 +3553,12 @@ function TeamSection({ state, setSt, toast }) {
   const upd = async (m, p) => { try { await teamCall('update', { id: m.user_id, ...p }); await load(); } catch (e) { toast(e.message || 'تعذر التعديل'); } };
   const setPassword = async (m) => { try { await teamCall('set_password', { id: m.user_id, password: pw }); toast('تم تغيير كلمة السر'); setPwFor(''); setPw(''); } catch (e) { toast(e.message || 'تعذر التغيير'); } };
   const del = (m) => ask('حذف الموظف "' + m.name + '" نهائياً؟ مش هيقدر يدخل تاني.', async () => { try { await teamCall('delete', { id: m.user_id }); await load(); toast('تم حذف الموظف'); } catch (e) { toast(e.message || 'تعذر الحذف'); } }, 'حذف');
-  const waMsg = made ? `أهلاً ${made.name} 👋\nحسابك على الأداة جاهز.\nالرابط: ${location.origin + location.pathname}\nرقم الدخول: ${made.phone}\nكلمة السر: ${made.password}` : '';
+  const waMsg = made ? `أهلاً ${made.name} 👋\nحسابك على الأداة جاهز.\nرابط دخول الموظفين: ${staffLink()}\nرقم الموبايل: ${made.phone}\nكلمة السر: ${made.password}` : '';
   return (
     <>
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">الفريق</h3><p className="muted text-sm m-0">كل موظف بيدخل بحسابه (رقم موبايله + كلمة سر) ويشوف الأقسام اللي دوره مسموح بيها بس.</p></div>
+        <div><h3 className="font-bold">الفريق</h3><p className="muted text-sm m-0">كل موظف بيدخل من رابط خاص بيه (رقم موبايله + كلمة سر) ويشوف الأقسام اللي دوره مسموح بيها بس.</p>
+          <div className="flex gap-2 items-center flex-wrap mt-2"><code className="num text-xs" dir="ltr" style={{ wordBreak: 'break-all' }}>{staffLink()}</code><button className="btn btn-sm" onClick={() => { try { navigator.clipboard.writeText(staffLink()).then(() => toast('تم نسخ الرابط'), () => toast('انسخ الرابط يدوياً')); } catch (e) { toast('انسخ الرابط يدوياً'); } }}>نسخ رابط الموظفين</button></div></div>
         {err && <div className="k-bad text-sm" role="alert">تعذر تحميل الفريق: <span className="num" dir="ltr">{err}</span><br />لازم تشغّل ملف schema-v3.sql وتنشر دالة team-api في Supabase.</div>}
         {members === null ? <p className="muted m-0">جاري التحميل…</p> : members.length === 0 ? <p className="muted text-sm m-0">لسه مضفتش أي موظف.</p> : (
           <div className="scroll-x"><table className="tbl" style={{ minWidth: 620 }}>
@@ -3977,7 +4000,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const st = state.settings; const setSt = (p) => setState((x) => ({ ...x, settings: { ...x.settings, ...p } }));
   const num = (id, v, set, min, max, w) => <input id={id} type="number" min={min} max={max} className="input" style={{ width: w || 130 }} value={v} onChange={(e) => set(Math.min(max, Math.max(min, Number(e.target.value) || 0)))} />;
   const exportJson = async () => {
-    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, suppliers: state.suppliers, orders: state.orders, shifts: state.shifts, transfers: state.transfers, customers: state.customers, ads: state.ads, alerts: state.alerts, settings: state.settings };
+    const data = { app: 'profit-dashboard', version: 2, exportedAt: new Date().toISOString(), products: state.products, batches: state.batches, suppliers: state.suppliers, orders: state.orders, shifts: state.shifts, transfers: state.transfers, attendance: state.attendance, payroll: state.payroll, customers: state.customers, ads: state.ads, alerts: state.alerts, settings: state.settings };
     await saveFile('backup-' + dstr(Date.now()) + '.json', JSON.stringify(data, null, 2), toast);
     setSt({ lastBackupAt: Date.now() });
   };
@@ -4403,6 +4426,274 @@ function TourModal({ onClose, onFinish }) {
     </Modal>
   );
 }
+/* ================= الحضور والمرتبات ================= */
+const DAYN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const DAYS_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const hhmm = (t) => new Date(t).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+const attId = (u, d) => u + '_' + d;
+const distM = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, dp = (c - a) * r, dl = (d - b) * r; const x = Math.sin(dp / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const getPos = (fast) => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('nogeo')); navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }), (e) => rej(e), fast ? { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 } : { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); });
+const staffLink = () => location.origin + location.pathname + '?staff=1';
+const monthNow = () => dstr(Date.now()).slice(0, 7);
+
+function absentList(state, u, ym) {
+  const w = (state.settings.staffWork || {})[u]; if (!w) return [];
+  const [y, m] = ym.split('-').map(Number); const n = new Date(y, m, 0).getDate();
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const out = [];
+  for (let d = 1; d <= n; d++) {
+    const dt = new Date(y, m - 1, d); if (dt.getTime() >= t0.getTime()) break;
+    if (dt.getTime() < w.since || !w.days.includes(dt.getDay())) continue;
+    const ds = dstr(dt); const recs = state.attendance.filter((a) => a.uid === u && a.date === ds);
+    if (recs.some((a) => a.status === 'present')) continue;
+    const ab = recs.find((a) => a.status === 'absent');
+    out.push({ date: ds, reason: ab ? ab.reason : '', excused: !!(ab && ab.excused), id: attId(u, ds) });
+  }
+  return out;
+}
+function payCalc(state, u, ym) {
+  const cfg = state.payroll.find((p) => p.t === 'cfg' && p.uid === u) || { salary: 0, absRule: 'none', absAmt: 0 };
+  const ab = absentList(state, u, ym); const days = ab.filter((x) => !x.excused).length;
+  const per = cfg.absRule === 'day' ? cfg.salary / 30 : cfg.absRule === 'fixed' ? cfg.absAmt : 0;
+  const tx = state.payroll.filter((p) => p.t === 'tx' && p.uid === u && dstr(p.date).slice(0, 7) === ym);
+  const sum = (ty) => round2(tx.filter((x) => x.type === ty).reduce((a, x) => a + x.amount, 0));
+  const r = { cfg, ab, absDays: days, absDed: round2(days * per), bonus: sum('bonus'), ded: sum('deduction'), adv: sum('advance'), paid: sum('salary'), tx };
+  r.remaining = round2(cfg.salary + r.bonus - r.absDed - r.ded - r.adv - r.paid);
+  return r;
+}
+/* إشعارات خروج الموظفين (بتظهر للمالك بس) */
+function staffAlerts(state) {
+  const today = dstr(Date.now()); const out = [];
+  (state.attendance || []).filter((a) => a.date === today && a.status === 'present').forEach((a) => (a.exits || []).forEach((e) => {
+    out.push({ id: 'staff:' + a.id + ':' + e.at, type: 'staff', at: e.at, back: e.back, text: a.name + ' خرج من المحل الساعة ' + hhmm(e.at) + (e.back ? ' ورجع الساعة ' + hhmm(e.back) : ' ولسه برّه') });
+  }));
+  return out.sort((a, b) => b.at - a.at);
+}
+
+function AbsencePrompt({ state, setState, userId, name, onSkip }) {
+  const [why, setWhy] = useState('');
+  const w = (state.settings.staffWork || {})[userId];
+  const missed = useMemo(() => {
+    if (!w) return []; const out = []; const t = new Date(); t.setHours(0, 0, 0, 0);
+    for (let i = 1; i <= 14; i++) { const d = new Date(t); d.setDate(d.getDate() - i); if (d.getTime() < w.since) break; if (!w.days.includes(d.getDay())) continue; const ds = dstr(d); if (!state.attendance.some((a) => a.uid === userId && a.date === ds)) out.push(ds); }
+    return out.reverse();
+  }, [state.attendance, w, userId]);
+  if (!missed.length) return null;
+  const day = missed[0]; const dn = DAYN[new Date(day + 'T12:00:00').getDay()];
+  const save = () => {
+    if (why.trim().length < 2) return;
+    const a = { id: attId(userId, day), uid: userId, name, date: day, branchId: 'main', status: 'absent', inAt: 0, outAt: null, inLoc: null, outLoc: null, lastAt: 0, lastDist: 0, lastInside: null, exits: [], reason: why.trim().slice(0, 300), excused: false };
+    setState((s) => ({ ...s, attendance: [...s.attendance.filter((x) => x.id !== a.id), a] })); setWhy('');
+  };
+  return (
+    <Modal title="غبت ليه؟" onClose={onSkip} narrow>
+      <p className="mt-0">مالقيناش حضور ليك يوم <b>{dn} {day}</b>. اكتب سبب الغياب وصاحب الشغل هيشوفه.</p>
+      <Field id="abs-why" label="سبب الغياب"><textarea id="abs-why" className="input" rows={3} maxLength={300} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="مثال: كنت تعبان" /></Field>
+      <div className="flex gap-2 mt-3"><button className="btn btn-primary" onClick={save} disabled={why.trim().length < 2}>حفظ{missed.length > 1 ? ' (فاضل ' + (missed.length - 1) + ' يوم)' : ''}</button><button className="btn" onClick={onSkip}>بعدين</button></div>
+    </Modal>
+  );
+}
+
+function AttendanceMe({ state, setState, toast, userId, name, branchId }) {
+  const st = state.settings; const today = dstr(Date.now());
+  const rec = state.attendance.find((a) => a.id === attId(userId, today) && a.status === 'present');
+  const loc = ((st.branchList || []).find((b) => b.id === branchId) || {}).loc || null;
+  const geoReq = st.attGeo !== false && !!loc;
+  const [busy, setBusy] = useState(false);
+  const recRef = useRef(rec); recRef.current = rec;
+  const open = !!rec && !rec.outAt;
+  useEffect(() => {
+    if (!open || !loc || !navigator.geolocation) return;
+    let last = 0;
+    const wid = navigator.geolocation.watchPosition((p) => {
+      const cur = recRef.current; if (!cur || cur.outAt) return;
+      const now = Date.now(); const d = Math.round(distM(p.coords.latitude, p.coords.longitude, loc.lat, loc.lng)); const inside = d <= loc.r;
+      if (cur.lastInside === inside && now - last < 90000) return; last = now;
+      setState((s) => ({ ...s, attendance: s.attendance.map((a) => {
+        if (a.id !== cur.id) return a; const ex = a.exits.map((e) => ({ ...e }));
+        if (!inside && a.lastInside !== false) ex.push({ at: now, back: null });
+        if (inside && ex.length && !ex[ex.length - 1].back) ex[ex.length - 1].back = now;
+        return { ...a, lastAt: now, lastDist: d, lastInside: inside, exits: ex };
+      }) }));
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 30000 });
+    return () => navigator.geolocation.clearWatch(wid);
+  }, [rec && rec.id, open, loc && loc.lat, loc && loc.lng, loc && loc.r]);
+  const checkIn = async () => {
+    setBusy(true); let pos = null, d = null;
+    try { pos = await getPos(); if (loc) d = Math.round(distM(pos.lat, pos.lng, loc.lat, loc.lng)); } catch (e) { pos = null; }
+    if (geoReq) {
+      if (!pos) { setBusy(false); return toast('لازم تسمح للموقع عشان تسجّل حضور. شغّل الـGPS واسمح للمتصفح.'); }
+      if (d > loc.r + Math.min(pos.acc, 50)) { setBusy(false); return toast('انت بعيد عن المحل حوالي ' + d + ' متر. لازم تكون في المحل عشان تسجّل حضور.'); }
+    }
+    const now = Date.now();
+    const a = { id: attId(userId, today), uid: userId, name, date: today, branchId, status: 'present', inAt: now, outAt: null, inLoc: pos ? { lat: pos.lat, lng: pos.lng, d: d || 0 } : null, outLoc: null, lastAt: pos ? now : 0, lastDist: d || 0, lastInside: loc && d != null ? d <= loc.r : null, exits: [], reason: '', excused: false };
+    setState((s) => ({ ...s, attendance: [...s.attendance.filter((x) => x.id !== a.id), a] })); toast('تم تسجيل حضورك ✓'); setBusy(false);
+  };
+  const checkOut = async () => {
+    setBusy(true); let pos = null, d = 0;
+    try { pos = await getPos(true); if (loc) d = Math.round(distM(pos.lat, pos.lng, loc.lat, loc.lng)); } catch (e) { pos = null; }
+    const now = Date.now();
+    setState((s) => ({ ...s, attendance: s.attendance.map((a) => (a.id === rec.id ? { ...a, outAt: now, outLoc: pos ? { lat: pos.lat, lng: pos.lng, d } : null, exits: a.exits.map((e, i) => (i === a.exits.length - 1 && !e.back ? { ...e, back: now } : e)) } : a)) }));
+    toast('تم تسجيل انصرافك ✓'); setBusy(false);
+  };
+  const ym = monthNow(); const mine = state.attendance.filter((a) => a.uid === userId && a.date.slice(0, 7) === ym);
+  const present = mine.filter((a) => a.status === 'present').length; const abs = absentList(state, userId, ym);
+  const mins = rec ? Math.round(((rec.outAt || Date.now()) - rec.inAt) / 60000) : 0;
+  return (
+    <div className="flex flex-col gap-4" style={{ maxWidth: 520 }}>
+      <section className="card p-5 flex flex-col gap-3 text-center">
+        <div className="muted">النهارده {DAYN[new Date().getDay()]} {today}</div>
+        {!rec && <><div className="text-2xl font-extrabold">لسه ما سجلتش حضور</div><button className="btn btn-primary" style={{ padding: '1rem', fontSize: 20 }} disabled={busy} onClick={checkIn}>{busy ? 'لحظة…' : '📍 تسجيل حضور'}</button></>}
+        {open && <><div className="text-2xl font-extrabold k-good">🟢 حاضر من {hhmm(rec.inAt)}</div><div className="muted num">{Math.floor(mins / 60)} ساعة و {mins % 60} دقيقة</div><button className="btn btn-primary" style={{ padding: '1rem', fontSize: 20 }} disabled={busy} onClick={checkOut}>{busy ? 'لحظة…' : '🚪 تسجيل انصراف'}</button></>}
+        {rec && rec.outAt && <div className="text-xl font-extrabold">انصرفت الساعة {hhmm(rec.outAt)} ✓<div className="muted text-sm font-normal">شغلك من {hhmm(rec.inAt)} لـ {hhmm(rec.outAt)}</div></div>}
+        {geoReq && <p className="muted text-xs m-0">الموقع بيتأكد منه وقت الحضور. سيب الصفحة مفتوحة وشاشة الموبايل شغّالة وانت في الشغل، وصاحب الشغل هيعرف لو خرجت من المحل.</p>}
+      </section>
+      <section className="card p-4 flex flex-col gap-2">
+        <h3 className="font-bold m-0">شهري ده</h3>
+        <div className="num">حضرت <b>{present}</b> يوم{abs.length > 0 && <> • غبت <b className="k-bad">{abs.length}</b> يوم</>}</div>
+        {abs.length > 0 && <ul className="m-0 p-0 text-sm muted" style={{ listStyle: 'none' }}>{abs.map((x) => <li key={x.date}>{x.date}: {x.reason || 'من غير سبب مسجّل'}{x.excused ? ' (مبرر)' : ''}</li>)}</ul>}
+      </section>
+    </div>
+  );
+}
+
+function PayTxModal({ type, who, onSave, onClose }) {
+  const L = { advance: 'سلفة', salary: 'صرف من المرتب', bonus: 'مكافأة', deduction: 'خصم' };
+  const [amt, setAmt] = useState(''); const [note, setNote] = useState('');
+  return (
+    <Modal title={L[type] + ' — ' + who} onClose={onClose} narrow>
+      <Field id="tx-amt" label="المبلغ (ج)"><input id="tx-amt" type="number" min="0" className="input num" style={{ fontSize: 18 }} value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus /></Field>
+      <div className="mt-2"><Field id="tx-note" label="ملاحظة (اختياري)"><input id="tx-note" className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></Field></div>
+      <div className="flex gap-2 mt-3"><button className="btn btn-primary" disabled={!(Number(amt) > 0)} onClick={() => onSave(Number(amt), note)}>حفظ</button><button className="btn" onClick={onClose}>إلغاء</button></div>
+    </Modal>
+  );
+}
+
+function AttendanceAdmin({ state, setState, toast }) {
+  const ask = useContext(ConfirmCtx); const st = state.settings;
+  const [members, setMembers] = useState(null); const [err, setErr] = useState('');
+  const [tab, setTab] = useState('today'); const [ym, setYm] = useState(monthNow());
+  const [tx, setTx] = useState(null); const [edit, setEdit] = useState({});
+  const load = async () => { try { const r = await teamCall('list'); setMembers(r.members || []); setErr(''); } catch (e) { setErr(e.message || String(e)); setMembers([]); } };
+  useEffect(() => { load(); }, []);
+  const list = (members || []).filter((m) => m.active);
+  const today = dstr(Date.now()); const now = Date.now();
+  const setSt = (p) => setState((x) => ({ ...x, settings: { ...x.settings, ...p } }));
+  const bname = (id) => ((st.branchList || []).find((b) => b.id === id) || { name: id }).name;
+  const stat = (m) => {
+    const a = state.attendance.find((x) => x.id === attId(m.user_id, today)); const w = (st.staffWork || {})[m.user_id];
+    if (!a) return { k: w && !w.days.includes(new Date().getDay()) ? 'off' : 'none', a };
+    if (a.status === 'absent') return { k: 'absent', a };
+    if (a.outAt) return { k: 'out', a };
+    return { k: 'in', a };
+  };
+  const setExcused = (u, name, date, v) => setState((s) => {
+    const id = attId(u, date); const ex = s.attendance.find((a) => a.id === id);
+    if (ex) return { ...s, attendance: s.attendance.map((a) => (a.id === id ? { ...a, excused: v } : a)) };
+    return { ...s, attendance: [...s.attendance, { id, uid: u, name, date, branchId: 'main', status: 'absent', inAt: 0, outAt: null, inLoc: null, outLoc: null, lastAt: 0, lastDist: 0, lastInside: null, exits: [], reason: '', excused: v }] };
+  });
+  const addTx = (u, type, amount, note) => setState((s) => ({ ...s, payroll: [...s.payroll, { id: uid(), t: 'tx', uid: u, type, amount, date: Date.now(), note }] }));
+  const saveCfg = (m) => {
+    const e = edit[m.user_id] || {}; const cur = payCalc(state, m.user_id, ym).cfg; const w = (st.staffWork || {})[m.user_id] || { days: [6, 0, 1, 2, 3, 4], since: 0 };
+    const salary = e.salary !== undefined ? Math.max(0, Number(e.salary) || 0) : cur.salary; const absRule = e.absRule || cur.absRule; const absAmt = e.absAmt !== undefined ? Math.max(0, Number(e.absAmt) || 0) : cur.absAmt;
+    const days = e.days || w.days; const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    setState((s) => ({ ...s, payroll: [...s.payroll.filter((p) => !(p.t === 'cfg' && p.uid === m.user_id)), { id: 'cfg_' + m.user_id, t: 'cfg', uid: m.user_id, salary, absRule, absAmt }],
+      settings: { ...s.settings, staffWork: { ...(s.settings.staffWork || {}), [m.user_id]: { days, since: w.since || t0.getTime() } } } }));
+    setEdit((x) => { const y = { ...x }; delete y[m.user_id]; return y; }); toast('تم حفظ بيانات ' + m.name);
+  };
+  const setLoc = async (b) => { try { const p = await getPos(); setSt({ branchList: st.branchList.map((x) => (x.id === b.id ? { ...x, loc: { lat: p.lat, lng: p.lng, r: (x.loc && x.loc.r) || 100 } } : x)) }); toast('تم حفظ موقع ' + b.name + ' (دقة الموقع حوالي ' + Math.round(p.acc) + ' متر)'); } catch (e) { toast('تعذر تحديد موقعك. شغّل الـGPS واسمح للمتصفح.'); } };
+  const TABS = [['today', 'النهارده'], ['month', 'الشهر'], ['pay', 'المرتبات'], ['people', 'الموظفين والإعدادات']];
+  const live = (a) => {
+    if (!a.lastAt) return ['muted', '⚪ مفيش موقع متسجل'];
+    const age = Math.round((now - a.lastAt) / 60000);
+    if (age > 8) return ['muted', '⚪ مفيش إشارة من ' + age + ' دقيقة (ممكن قفل الصفحة)'];
+    return a.lastInside === false ? ['k-bad', '🔴 برّه المحل (حوالي ' + a.lastDist + ' م)'] : a.lastInside === true ? ['k-good', '🟢 في المحل'] : ['muted', '⚪ مفيش موقع'];
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="seg" role="tablist" style={{ flexWrap: 'wrap' }}>{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {err && <div className="k-bad text-sm" role="alert">تعذر تحميل الموظفين: <span dir="ltr" className="num">{err}</span></div>}
+      {members === null && <p className="muted">جاري التحميل…</p>}
+      {members !== null && list.length === 0 && tab !== 'people' && <div className="card p-6 text-center muted">لسه مفيش موظفين. ضيفهم من الإعدادات ← الفريق.</div>}
+      {tab === 'today' && list.length > 0 && (
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))' }}>
+          {list.map((m) => { const { k, a } = stat(m); const lv = a && k === 'in' ? live(a) : null; return (
+            <div key={m.user_id} className="card p-4 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2"><b>{m.name}</b>
+                <span className={'pill ' + (k === 'in' ? 'pill-delivered' : k === 'out' ? '' : k === 'absent' ? 'pill-returned' : 'pill-noanswer')}>{{ in: 'حاضر', out: 'انصرف', absent: 'غايب', none: 'لسه ماجاش', off: 'إجازة' }[k]}</span></div>
+              {a && a.inAt > 0 && <div className="num text-sm">حضور {hhmm(a.inAt)}{a.outAt ? ' • انصراف ' + hhmm(a.outAt) : ''}{a.branchId ? ' • ' + bname(a.branchId) : ''}</div>}
+              {lv && <div className={'text-sm font-semibold ' + lv[0]}>{lv[1]}</div>}
+              {a && a.exits.length > 0 && <div className="text-xs k-bad">خرج {a.exits.length} مرة: {a.exits.map((e) => hhmm(e.at) + (e.back ? '→' + hhmm(e.back) : '→لسه')).join(' ، ')}</div>}
+              {k === 'absent' && <div className="text-sm">السبب: {a.reason || '—'}</div>}
+              <div className="flex gap-2 mt-1 flex-wrap">{m.phone && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={waLink(m.phone, 'أهلاً ' + m.name + '،')}>واتساب</a>}</div>
+            </div>); })}
+        </div>)}
+      {tab === 'month' && list.length > 0 && (<>
+        <div className="flex items-end gap-2"><Field id="att-m" label="الشهر"><input id="att-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field></div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))' }}>
+          {list.map((m) => { const days = state.attendance.filter((a) => a.uid === m.user_id && a.status === 'present' && a.date.slice(0, 7) === ym); const ab = absentList(state, m.user_id, ym); const hrs = days.reduce((t, a) => t + (a.outAt ? (a.outAt - a.inAt) / 3600000 : 0), 0); return (
+            <div key={m.user_id} className="card p-4 flex flex-col gap-2">
+              <div className="flex items-center justify-between"><b>{m.name}</b><span className="num text-sm">حضر {days.length} • غاب <b className={ab.some((x) => !x.excused) ? 'k-bad' : ''}>{ab.length}</b> • {round2(hrs)} ساعة</span></div>
+              {ab.length === 0 ? <span className="muted text-sm">مفيش غياب.</span> : ab.map((x) => (
+                <div key={x.date} className="flex items-center gap-2 flex-wrap text-sm" style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+                  <span className="num">{x.date}</span><span className="muted flex-1 min-w-0">{x.reason || 'من غير سبب'}</span>
+                  <label className="flex items-center gap-1 text-xs"><input type="checkbox" className="selbox" checked={x.excused} onChange={(e) => setExcused(m.user_id, m.name, x.date, e.target.checked)} aria-label={'غياب مبرر ' + x.date} />مبرر (من غير خصم)</label>
+                </div>))}
+            </div>); })}
+        </div></>)}
+      {tab === 'pay' && list.length > 0 && (<>
+        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field></div>
+        <div className="card scroll-x"><table className="tbl" style={{ minWidth: 880 }}>
+          <thead><tr><th>الموظف</th><th>المرتب</th><th>مكافآت</th><th>خصم غياب</th><th>خصومات</th><th>سلف</th><th>اتصرف</th><th>المتبقي</th><th></th></tr></thead>
+          <tbody>{list.map((m) => { const c = payCalc(state, m.user_id, ym); return (
+            <tr key={m.user_id}><td className="font-semibold">{m.name}</td><td><Money v={c.cfg.salary} /></td><td><Money v={c.bonus} /></td>
+              <td><Money v={c.absDed} />{c.absDays > 0 && <span className="muted text-xs"> ({c.absDays} يوم)</span>}</td><td><Money v={c.ded} /></td><td><Money v={c.adv} /></td><td><Money v={c.paid} /></td>
+              <td><b className={c.remaining < 0 ? 'k-bad' : 'k-good'}><Money v={c.remaining} /></b></td>
+              <td><div className="flex gap-1 flex-wrap">{[['advance', 'سلفة'], ['salary', 'صرف'], ['deduction', 'خصم'], ['bonus', 'مكافأة']].map(([t, l]) => <button key={t} className="btn btn-sm" onClick={() => setTx({ type: t, m })}>{l}</button>)}</div></td></tr>); })}</tbody>
+        </table></div>
+        <p className="muted text-xs m-0">المتبقي = المرتب + المكافآت − خصم الغياب − الخصومات − السلف − اللي اتصرف. اضبط المرتب وقاعدة الغياب من "الموظفين والإعدادات".</p>
+        {list.map((m) => { const c = payCalc(state, m.user_id, ym); if (!c.tx.length) return null; return (
+          <section key={m.user_id} className="card p-3 flex flex-col gap-1"><b>{m.name} — حركات الشهر</b>
+            {c.tx.sort((a, b) => b.date - a.date).map((x) => (
+              <div key={x.id} className="flex items-center gap-2 text-sm flex-wrap"><span className="num muted">{fmtDate(x.date)}</span><span>{{ advance: 'سلفة', salary: 'صرف', bonus: 'مكافأة', deduction: 'خصم' }[x.type]}</span><b className="num">{money(x.amount)}</b><span className="muted flex-1 min-w-0 truncate">{x.note}</span>
+                <button className="btn btn-sm btn-danger" onClick={() => ask('حذف الحركة دي؟', () => setState((s) => ({ ...s, payroll: s.payroll.filter((p) => p.id !== x.id) })))}>حذف</button></div>))}
+          </section>); })}
+      </>)}
+      {tab === 'people' && (<>
+        <section className="card p-4 flex flex-col gap-2">
+          <h3 className="font-bold m-0">رابط دخول الموظفين</h3>
+          <p className="muted text-sm m-0">ابعت الرابط ده للموظفين. بيدخلوا منه برقم الموبايل وكلمة السر (من الإعدادات ← الفريق).</p>
+          <div className="flex gap-2 flex-wrap items-center"><code className="num" dir="ltr" style={{ wordBreak: 'break-all' }}>{staffLink()}</code>
+            <button className="btn btn-sm" onClick={() => { try { navigator.clipboard.writeText(staffLink()).then(() => toast('تم النسخ'), () => toast('انسخ الرابط يدوياً')); } catch (e) { toast('انسخ الرابط يدوياً'); } }}>نسخ</button>
+            <a className="btn btn-sm" target="_blank" rel="noreferrer" href={'https://wa.me/?text=' + encodeURIComponent('رابط الدخول للأداة: ' + staffLink())}>مشاركة واتساب</a></div>
+        </section>
+        <section className="card p-4 flex flex-col gap-3">
+          <div><h3 className="font-bold m-0">مكان المحل (للحضور)</h3><p className="muted text-sm m-0">وانت واقف في المحل اضغط "حدد من موقعي". الموظف مش هيقدر يسجّل حضور وهو بعيد، وهتشوف لو خرج.</p></div>
+          {(st.branchList || []).filter((b) => b.on).map((b) => (
+            <div key={b.id} className="flex items-center gap-2 flex-wrap"><b style={{ minWidth: 110 }}>{b.name}</b>
+              <button className="btn btn-sm btn-primary" onClick={() => setLoc(b)}>{b.loc ? '📍 تحديث من موقعي' : '📍 حدد من موقعي'}</button>
+              {b.loc && <><label className="text-sm flex items-center gap-1">النطاق <input aria-label={'نطاق ' + b.name} type="number" min="20" max="2000" className="input input-sm num" style={{ width: 80 }} value={b.loc.r} onChange={(e) => setSt({ branchList: st.branchList.map((x) => (x.id === b.id ? { ...x, loc: { ...x.loc, r: Math.max(20, Math.min(2000, Number(e.target.value) || 100)) } } : x)) })} /> متر</label>
+                <button className="btn btn-sm btn-danger" onClick={() => setSt({ branchList: st.branchList.map((x) => { if (x.id !== b.id) return x; const { loc, ...r } = x; return r; }) })}>مسح</button></>}
+              {!b.loc && <span className="muted text-xs">لسه</span>}</div>))}
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="selbox" checked={st.attGeo !== false} onChange={(e) => setSt({ attGeo: e.target.checked })} aria-label="لازم يكون في المحل" />الموظف لازم يكون جوه المحل عشان يسجّل حضور</label>
+          <div className="flex gap-2 items-center flex-wrap"><button className="btn btn-sm" onClick={() => { try { Notification.requestPermission().then((r) => toast(r === 'granted' ? 'تم تفعيل إشعارات المتصفح' : 'الإشعارات مش مسموحة')); } catch (e) { toast('المتصفح ده مش بيدعم الإشعارات'); } }}>🔔 فعّل إشعارات المتصفح</button><span className="muted text-xs">بتوصلك لما الأداة تبقى مفتوحة عندك (حتى لو في تبويب تاني).</span></div>
+        </section>
+        {(members || []).map((m) => { const c = payCalc(state, m.user_id, ym); const w = (st.staffWork || {})[m.user_id] || { days: [6, 0, 1, 2, 3, 4] }; const e = edit[m.user_id] || {}; const days = e.days || w.days; const ed = (p) => setEdit((x) => ({ ...x, [m.user_id]: { ...(x[m.user_id] || {}), ...p } })); return (
+          <section key={m.user_id} className="card p-4 flex flex-col gap-3" style={m.active ? undefined : { opacity: .55 }}>
+            <div className="flex items-center justify-between gap-2"><b>{m.name}</b><span className="muted num text-sm" dir="ltr">{m.phone}</span></div>
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+              <Field id={'sal-' + m.user_id} label="المرتب الشهري (ج)"><input id={'sal-' + m.user_id} type="number" min="0" className="input num" value={e.salary !== undefined ? e.salary : c.cfg.salary} onChange={(x) => ed({ salary: x.target.value })} /></Field>
+              <Field id={'rule-' + m.user_id} label="لو غاب من غير عذر"><select id={'rule-' + m.user_id} className="input" value={e.absRule || c.cfg.absRule} onChange={(x) => ed({ absRule: x.target.value })}><option value="none">مفيش خصم</option><option value="day">يخصم يوم (المرتب ÷ 30)</option><option value="fixed">مبلغ ثابت عن اليوم</option></select></Field>
+              {(e.absRule || c.cfg.absRule) === 'fixed' && <Field id={'amt-' + m.user_id} label="مبلغ الخصم عن اليوم (ج)"><input id={'amt-' + m.user_id} type="number" min="0" className="input num" value={e.absAmt !== undefined ? e.absAmt : c.cfg.absAmt} onChange={(x) => ed({ absAmt: x.target.value })} /></Field>}
+            </div>
+            <div><div className="text-sm font-semibold mb-1">أيام الشغل</div><div className="flex gap-1 flex-wrap">{DAYS_ORDER.map((d) => <button key={d} type="button" className={'btn btn-sm ' + (days.includes(d) ? 'btn-primary' : '')} aria-pressed={days.includes(d)} onClick={() => ed({ days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] })}>{DAYN[d]}</button>)}</div></div>
+            <div><button className="btn btn-primary btn-sm" onClick={() => saveCfg(m)}>حفظ</button></div>
+          </section>); })}
+      </>)}
+      {tx && <PayTxModal type={tx.type} who={tx.m.name} onClose={() => setTx(null)} onSave={(a, n) => { addTx(tx.m.user_id, tx.type, a, n); setTx(null); toast('تم الحفظ'); }} />}
+    </div>
+  );
+}
+
 function StartCard({ state, setState, go }) {
   const st = state.settings;
   const steps = [
@@ -4410,9 +4701,18 @@ function StartCard({ state, setState, go }) {
     [state.batches.length > 0, 'سجّل مخزونك', 'الكميات اللي اشتريتها وسعر القطعة', 'inventory'],
     [state.orders.length > 0, 'أضف أول أوردر', 'بإيدك، أو من Excel، أو اربط متجرك', 'orders'],
     [state.ads.length > 0 || (st.expenses || []).length > 0, 'سجّل إعلان أو مصروف ثابت', 'عشان ربحك النهائي يبقى حقيقي', 'profit'],
+    ...(st.biz !== 'online' ? [[state.orders.some((o) => o.channel === 'pos'), 'جرّب الكاشير', 'افتح وردية وبيع أول فاتورة', 'pos']] : []),
+    ...(st.branches ? [[(st.branchList || []).length > 1, 'أضف فروعك', 'من الإعدادات ← الفروع', 'settings']] : []),
+    ...(st.staff ? [[Object.keys(st.staffWork || {}).length > 0, 'اضبط موظفينك', 'المرتب وأيام الشغل وقاعدة الغياب، وابعتلهم رابط الدخول', 'att']] : []),
+    ...(st.staff && st.biz !== 'online' ? [[(st.branchList || []).some((b) => b.loc), 'حدد مكان المحل', 'عشان الحضور يتسجل من المحل بس وتعرف لو الموظف خرج', 'att']] : []),
   ];
   const done = steps.filter((x) => x[0]).length;
-  if (st.checklistHidden || done === steps.length) return null;
+  if (st.checklistHidden) return null;
+  if (done === steps.length) return (
+    <div className="card p-4 flex items-center justify-between gap-2" style={{ borderColor: 'var(--good)' }}>
+      <div><h3 className="font-bold m-0">خلّصت كل الخطوات 🎉</h3><p className="muted text-sm m-0">أداتك جاهزة بالكامل.</p></div>
+      <button className="btn btn-sm" onClick={() => setState((x) => ({ ...x, settings: { ...x.settings, checklistHidden: true } }))}>تمام</button>
+    </div>);
   return (
     <div className="card p-4 flex flex-col gap-3" style={{ borderColor: 'var(--accent)' }}>
       <div className="flex items-start justify-between gap-2">
@@ -4529,6 +4829,7 @@ function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }
 const NAV_GROUPS = [
   ['البداية', [['dash', 'الرئيسية', '◧']]],
   ['المبيعات', [['pos', 'الكاشير', '▣'], ['orders', 'الأوردرات', '☰'], ['ship', 'الشحن والمرتجعات', '⛟'], ['customers', 'العملاء', '☺']]],
+  ['الفريق', [['att', 'الحضور', '◷']]],
   ['المنتجات والمخزون', [['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['suppliers', 'الموردين', '⚒'], ['winners', 'المنتجات الرابحة', '★']]],
   ['الحسابات', [['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔']]],
   ['النظام', [['settings', 'الإعدادات', '⚙']]],
@@ -4556,13 +4857,14 @@ const HINTS = {
   reports: 'تقارير تفصيلية: المرتجعات، الألوان، المحافظات، والمخزون.',
   settings: 'كل ضبط الأداة في مكان واحد: المحاسبة، المخزون، الشحن، الربط، والنسخ الاحتياطي.',
   profile: 'بياناتك الشخصية، الإيميل، وكلمة المرور.',
+  att: 'الحضور والانصراف، المرتبات والسلف، ومكان الموظفين.',
 };
 
 function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const { state, setState, phase, sync, syncErr, refresh, online } = useCloudStore(ownerId || userId, member ? member.role_id : null);
   const role = member ? (state.settings.roles || []).find((r) => r.id === member.role_id) : null;
   const perms = member ? (role ? role.perms : {}) : null;
-  const tabOk = (k) => !member || k === 'profile' || (k !== 'settings' && !!perms['tab_' + k]);
+  const tabOk = (k) => !member || k === 'profile' || k === 'att' || (k !== 'settings' && !!perms['tab_' + k]);
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   FREE_SHIPPING_THRESHOLD = state.settings.condThreshold;
@@ -4580,7 +4882,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
   useEffect(() => { if (phase === 'ready' && !member && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
   const finishOnb = (a) => setState((x) => ({ ...x, settings: { ...x.settings, ...a, onboarded: true } }));
-  useEffect(() => { if (phase === 'ready' && !member && state.settings.rolesV !== 3) setState((s) => ({ ...s, settings: { ...s.settings, rolesV: 3 } })); }, [phase]);
+  useEffect(() => { if (phase === 'ready' && !member && state.settings.rolesV !== 4) setState((s) => ({ ...s, settings: { ...s.settings, rolesV: 4 } })); }, [phase]);
   useEffect(() => {
     if (phase !== 'ready' || member || !state.orders.some((o) => o.costPending)) return;
     setState((s) => ({ ...s, orders: s.orders.map((o) => {
@@ -4590,6 +4892,15 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     }) }));
   }, [phase, state.orders]);
   useEffect(() => { if (phase === 'ready' && member && !tabOk(tab)) setTab(NAV.map((n) => n[0]).find(tabOk) || 'profile'); }, [phase, tab]);
+  const [skipAbs, setSkipAbs] = useState(false);
+  const exitSeen = useRef(null);
+  useEffect(() => {
+    if (phase !== 'ready' || member) return;
+    const ids = staffAlerts(state); const cur = new Set(ids.map((x) => x.id));
+    if (exitSeen.current === null) { exitSeen.current = cur; return; }
+    ids.forEach((x) => { if (!exitSeen.current.has(x.id)) { toast('⚠ ' + x.text); try { if (window.Notification && Notification.permission === 'granted') new Notification('أرباح المتجر', { body: x.text }); } catch (e) {} } });
+    exitSeen.current = cur;
+  }, [phase, state.attendance]);
   const closeTour = (goP) => { setTour(false); if (!state.settings.tourDone) setState((s) => ({ ...s, settings: { ...s.settings, tourDone: true } })); if (goP === true) setTab('products'); };
   useEffect(() => {
     const h = () => { const x = location.hash.slice(1); if (NAV.some((n) => n[0] === x)) setTab(x); };
@@ -4633,13 +4944,13 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           <span className="display font-extrabold text-lg truncate" style={{ flex: 1, minWidth: 0 }}>{state.settings.storeName || 'أرباح المتجر'}</span>
           <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>● {syncLabel[0]}</span>
           <ThemeToggle compact />
-          <NotifBell state={state} setState={setState} />
+          <NotifBell state={state} setState={setState} owner={!member} />
           <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         <aside className="md:w-56 md:shrink-0 md:sticky md:top-20 md:self-start mb-4 md:mb-0">
           <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
-            {navFor(state.settings, tabOk).map(([gt, items]) => (
+            {navFor(state.settings, (k) => tabOk(k) && (k !== 'att' || !!member || !!state.settings.staff)).map(([gt, items]) => (
               <React.Fragment key={gt}>
                 <div className="nav-group hidden md:block">{gt}</div>
                 {items.map(([k, l, ic]) => (
@@ -4662,6 +4973,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           )}
           {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} />}
           {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
+          {tab === 'att' && (member ? <AttendanceMe state={state} setState={setState} toast={toast} userId={userId} name={(profile && profile.name) || member.name || ''} branchId={(state.settings.memberBranch || {})[userId] || 'main'} /> : <AttendanceAdmin state={state} setState={setState} toast={toast} />)}
           {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} canTransfer={!member || !!perms.transfer_w} />}
           {tab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
           {tab === 'reports' && <Reports state={state} />}
@@ -4677,6 +4989,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         </main>
         </div>
         {!member && !state.settings.onboarded && <Onboarding initial={state.settings} onDone={finishOnb} />}
+        {member && !skipAbs && <AbsencePrompt state={state} setState={setState} userId={userId} name={(profile && profile.name) || member.name || ''} onSkip={() => setSkipAbs(true)} />}
         {!member && tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className="toast" role="status">{msg}</div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
@@ -4723,6 +5036,7 @@ function PwInput({ id, value, onChange, auto, placeholder }) {
   );
 }
 function AuthScreen() {
+  const staffMode = /[?&]staff=1/.test(location.search);
   const [mode, setMode] = useState('login'); // login | signup | forgot
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
   const [fname, setFname] = useState(''); const [phone, setPhone] = useState('');
@@ -4757,8 +5071,8 @@ function AuthScreen() {
     } catch (x) { setErr(authMsg(x && x.message)); }
     setBusy(false);
   };
-  const title = mode === 'login' ? 'تسجيل الدخول' : mode === 'signup' ? 'إنشاء حساب جديد' : 'استعادة كلمة المرور';
-  const sub = mode === 'login' ? 'سجّل الدخول للوصول إلى بياناتك.' : mode === 'signup' ? 'ابدأ تحسب أرباح متجرك. بياناتك ليك لوحدك.' : 'اكتب إيميلك وهنبعتلك رابط لتعيين كلمة مرور جديدة.';
+  const title = mode === 'login' ? (staffMode ? 'دخول الموظفين' : 'تسجيل الدخول') : mode === 'signup' ? 'إنشاء حساب جديد' : 'استعادة كلمة المرور';
+  const sub = mode === 'login' ? (staffMode ? 'اكتب رقم موبايلك وكلمة السر اللي صاحب الشغل إداهالك.' : 'سجّل الدخول للوصول إلى بياناتك.') : mode === 'signup' ? 'ابدأ تحسب أرباح متجرك. بياناتك ليك لوحدك.' : 'اكتب إيميلك وهنبعتلك رابط لتعيين كلمة مرور جديدة.';
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 400 }}>
@@ -4769,7 +5083,7 @@ function AuthScreen() {
         </div>
         {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
-        <Field id="login-email" label={mode === 'login' ? 'البريد الإلكتروني أو رقم الموبايل (للموظفين)' : 'البريد الإلكتروني'}><input id="login-email" type={mode === 'login' ? 'text' : 'email'} autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field id="login-email" label={mode === 'login' ? (staffMode ? 'رقم الموبايل' : 'البريد الإلكتروني') : 'البريد الإلكتروني'}><input id="login-email" type={mode === 'login' ? 'text' : 'email'} autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
         {mode === 'signup' && <Field id="login-pw2" label="تأكيد كلمة المرور"><PwInput id="login-pw2" auto="new-password" value={pw2} onChange={setPw2} /></Field>}
         {mode === 'signup' && (
@@ -4784,8 +5098,9 @@ function AuthScreen() {
           {busy ? 'لحظة…' : mode === 'login' ? 'تسجيل الدخول' : mode === 'signup' ? 'إنشاء الحساب' : 'إرسال رابط الاستعادة'}
         </button>
         <div className="flex flex-col gap-2 text-sm items-start">
-          {mode === 'login' && <button type="button" className="btn btn-sm" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button>}
-          {mode === 'login' && <button type="button" className="btn btn-sm" onClick={() => go('signup')}>إنشاء حساب جديد</button>}
+          {mode === 'login' && !staffMode && <button type="button" className="btn btn-sm" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button>}
+          {mode === 'login' && !staffMode && <button type="button" className="btn btn-sm" onClick={() => go('signup')}>إنشاء حساب جديد</button>}
+          {mode === 'login' && staffMode && <span className="muted text-xs">نسيت كلمة السر؟ اطلب من صاحب الشغل يغيّرها.</span>}
           {mode !== 'login' && <button type="button" className="btn btn-sm" onClick={() => go('login')}>← رجوع</button>}
         </div>
       </form>
