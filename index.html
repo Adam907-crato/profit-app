@@ -63,6 +63,10 @@ body {
 }
 h1, h2, h3, .display { font-family: var(--font-display); text-wrap: balance; }
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+td.num, th.num { display: table-cell; text-align: center; direction: inherit; unicode-bidi: plaintext; }
+td > .num, th > .num { text-align: center; }
+.tbl th:not(:first-child), .tbl td:not(:first-child) { text-align: center; }
+.tbl td > .num { display: inline-block; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--fg); font: inherit; font-weight: 500; cursor: pointer; transition: border-color .15s, background .15s; white-space: nowrap; }
 .btn:hover { border-color: var(--muted); }
@@ -137,6 +141,21 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+
+/* ===== القائمة الجانبية (بتتفتح وتتقفل) + موبايل ===== */
+.side-btn { padding: .4rem .7rem; font-size: 1.1rem; line-height: 1; }
+.side-back { display: none; }
+.topbar { flex-wrap: wrap; }
+@media (min-width: 768px) { .side { width: 14rem; flex-shrink: 0; position: sticky; top: 5rem; align-self: flex-start; margin-bottom: 0; } .side.closed { display: none; } }
+@media (max-width: 767px) {
+  .side { position: fixed; top: 0; bottom: 0; right: 0; width: min(290px, 84vw); z-index: 70; background: var(--surface); border-left: 1px solid var(--line); padding: 14px 10px; overflow-y: auto; transform: translateX(105%); transition: transform .22s ease; box-shadow: -12px 0 32px rgba(0,0,0,.35); visibility: hidden; }
+  .side.open { transform: none; visibility: visible; }
+  .side-back { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.5); }
+}
+@media (max-width: 520px) {
+  .sync-txt { display: none; }
+  .hd-logo .lp-word { display: none; } .topbar { gap: .4rem; }
+}
 /* ===== Landing page (3D) ===== */
 .lp { min-height: 100vh; background: var(--bg); color: var(--fg); overflow-x: hidden; position: relative; }
 .lp * { box-sizing: border-box; }
@@ -190,6 +209,14 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .lp-brand { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
 .lp-word { font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; letter-spacing: .02em; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .lp-scene, .lp-bars i { animation: none; } .lp-card, .lp-chip, .lp-btn-3d { transition: none; } }
+@media (max-width: 520px) {
+  .lp-bar .lp-wrap { height: auto; padding-block: 8px; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; }
+  .lp-bar .lp-word { font-size: 20px !important; }
+  .lp-stage { height: 300px; } .lp-scene { width: 250px; height: 250px; }
+  .lp-l2 { top: -26px; right: 0; width: 112px; } .lp-l3 { left: 0; width: 132px; } .lp-l4 { right: 14px; }
+  .lp-hero { padding-top: 24px; } .lp-cta .btn { width: 100%; }
+  .lp-h1 { font-size: 1.85rem; }
+}
 </style>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -1494,6 +1521,7 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
   const list = useMemo(() => state.orders.filter((o) => inPeriod(o.createdAt, per)), [state.orders, per]);
   const adsList = useMemo(() => state.ads.filter((a) => inPeriod(a.date, per)).sort((a, b) => b.date - a.date), [state.ads, per]);
   const adsTotal = adsList.reduce((s, a) => s + a.amount, 0);
+  const dailyList = (state.dayExp || []).filter((e) => inPeriod(e.date, per)); const dailyTotal = dailyList.reduce((t, e) => t + (Number(e.amount) || 0), 0);
   const [detail, setDetail] = useState(null);
 
   const agg = useMemo(() => {
@@ -1516,7 +1544,7 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
   }, [list, state.settings.returnFee, state.batches]);
 
   const rate =pct(agg.cnt.returned, agg.count);
-  const finalNet = agg.net - adsTotal;
+  const finalNet = agg.net - adsTotal - dailyTotal;
 
   const recent = [...list].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
 
@@ -1541,7 +1569,8 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
         <Stat label="إجمالي المبيعات" note="الأوردرات المسلّمة فقط"><Money v={agg.sales} /></Stat>
         <Stat label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم فرق الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
         <Stat label="تكلفة الإعلانات" tone="k-warn" note={`${adsList.length} مصروف في الفترة`}><Money v={adsTotal} /></Stat>
-        <Stat strong label="صافي الربح النهائي بعد الإعلانات" tone={finalNet < 0 ? 'k-bad' : 'k-accent'} note="الربح الفعلي ناقص الإعلانات"><Money v={finalNet} /></Stat>
+        {dailyTotal > 0 && <Stat label="المصروفات اليومية" tone="k-warn" note={`${dailyList.length} مصروف في الفترة`}><Money v={dailyTotal} /></Stat>}
+        <Stat strong label={dailyTotal ? 'صافي الربح النهائي بعد الإعلانات والمصروفات' : 'صافي الربح النهائي بعد الإعلانات'} tone={finalNet < 0 ? 'k-bad' : 'k-accent'} note={dailyTotal ? 'الربح الفعلي ناقص الإعلانات والمصروفات اليومية' : 'الربح الفعلي ناقص الإعلانات'}><Money v={finalNet} /></Stat>
         <Stat label="الأرباح المعلقة" tone="k-pending" note={`تتحول لربح تلقائياً بعد ${HOLD_DAYS} يوماً من التسليم`}>
           <Money v={agg.pending} />
         </Stat>
@@ -2366,7 +2395,7 @@ function Reports({ state }) {
       if (isClosed) closed++;
       if (isDel) { delivered++; sales += c.revenue; net += c.immediate; }
       if (isRet) {
-        returned++;
+        returned++; net += c.immediate;
         const loss = -(c.fundDelta + c.immediate);
         causes[cz].n++; causes[cz].loss += loss; totalLoss += loss;
         const rs = o.returnReason || 'بدون سبب'; causes[cz].reasons[rs] = (causes[cz].reasons[rs] || 0) + 1;
@@ -2475,7 +2504,7 @@ function Reports({ state }) {
         <Stat label="أوردرات منتهية (تسليم + مرتجع)"><span className="num">{R.closed}</span></Stat>
         <Stat label="نسبة المرتجعات" tone={retPct >= 30 ? 'k-bad' : ''}><span className="num">{retPct}%</span></Stat>
         <Stat label="خسارة المرتجعات" tone="k-bad" note="غرامة المرتجع + فرق الشحن"><Money v={R.totalLoss} /></Stat>
-        <Stat label="صافي الربح" tone="k-good" note="قبل الإعلانات"><Money v={R.net} /></Stat>
+        <Stat label="صافي الربح" tone="k-good" note="بعد خصم فرق الشحن وقبل الإعلانات"><Money v={R.net} /></Stat>
       </div>
 
       <RSection title="خلاصة سريعة">
@@ -4354,6 +4383,7 @@ function BranchReport({ state, per }) {
       const id = o.channel === 'pos' ? (o.branchId || 'main') : '_online'; const r = m[id] || mk(id, id);
       if (o.status === 'cancelled') { if (o.channel === 'pos') r.voids++; return; }
       if (o.channel !== 'pos' && o.status !== 'delivered') return;
+      if (o.status === 'returned') { r.net += calcOrder(o).immediate; return; }
       const c = calcOrder(o); r.n++; r.sales += c.total; r.net += c.immediate;
       o.lines.forEach((l) => { r.pcs += l.qty; r.prod[l.name] = (r.prod[l.name] || 0) + l.qty; });
       if (o.channel === 'pos') { r.pay[o.payMethod] = (r.pay[o.payMethod] || 0) + c.total; const w = o.cashier || '—'; r.by[w] = (r.by[w] || 0) + c.total; }
@@ -5631,6 +5661,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   BATCHES = {}; state.batches.forEach((bt) => { BATCHES[bt.id] = bt; });
   const [tab, setTab] = useState(() => { const h = location.hash.slice(1); if (h === 'backup') return 'settings'; return NAV.some((n) => n[0] === h) ? h : 'dash'; });
   const [per, setPer] = useState({ key: 'all', from: '', to: '' });
+  const [sideOpen, toggleSide, sidePick] = useSide();
   const [tour, setTour] = useState(false);
   const [msg, setMsg] = useState('');
   const [cf, setCf] = useState(null);
@@ -5699,8 +5730,9 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     <ConfirmCtx.Provider value={ask}>
       <div className="max-w-[1280px] mx-auto" style={{ paddingBottom: 24 }}>
         <header className="topbar">
-          <span style={{ flex: 1, minWidth: 0 }}><Logo size={34} /></span>
-          <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>● {syncLabel[0]}</span>
+          <button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button>
+          <span className="hd-logo" style={{ flex: 1, minWidth: 0 }}><Logo size={34} /></span>
+          <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>
           <ThemeToggle compact />
           <NotifBell state={state} setState={setState} owner={!member} />
           <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, minWidth: 0, maxWidth: 150 }}>
@@ -5711,13 +5743,15 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
-        <aside className="md:w-56 md:shrink-0 md:sticky md:top-20 md:self-start mb-4 md:mb-0">
-          <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="الأقسام">
+        {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
+        <aside className={'side ' + (sideOpen ? 'open' : 'closed')}>
+          <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
+          <nav className="flex flex-col gap-1" aria-label="الأقسام">
             {navFor(state.settings, (k) => tabOk(k) && (k !== 'att' || !!member || !!state.settings.staff)).map(([gt, items]) => (
               <React.Fragment key={gt}>
-                <div className="nav-group hidden md:block">{gt}</div>
+                <div className="nav-group">{gt}</div>
                 {items.map(([k, l, ic]) => (
-                  <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}>
+                  <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => { setTab(k); sidePick(); }} aria-current={tab === k ? 'page' : undefined}>
                     <span aria-hidden="true">{ic}</span>{l}
                   </button>
                 ))}
@@ -5805,6 +5839,13 @@ function PwInput({ id, value, onChange, auto, placeholder }) {
   );
 }
 
+function useSide() {
+  const mob = () => { try { return window.matchMedia('(max-width: 767px)').matches; } catch (e) { return false; } };
+  const [open, setOpen] = useState(() => { if (mob()) return false; try { return localStorage.getItem('sideOpen') !== '0'; } catch (e) { return true; } });
+  const toggle = () => setOpen((o) => { const n = !o; if (!mob()) { try { localStorage.setItem('sideOpen', n ? '1' : '0'); } catch (e) {} } return n; });
+  const pick = () => { if (mob()) setOpen(false); };
+  return [open, toggle, pick];
+}
 /* ===== شعار محاسب + صفحة الهبوط ===== */
 const BRAND_TAG = 'إدارة شغلك كله في مكان واحد';
 
@@ -6187,54 +6228,157 @@ function AdminUser({ u, myId, onClose, onChanged, toast, staff, onOpen }) {
     </Modal>
   );
 }
-const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['suppliers', 'الموردين', '▦']];
-function AdminActs({ users }) {
+const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦']];
+function AdminActs({ users, toast }) {
+  const [f, setF] = useState('open'); const [mk, setMk] = useMarks('act'); const [hideDup, setHideDup] = useState(false);
   const owners = users.filter((u) => !u.staff_of);
-  const others = owners.filter((u) => u.activity === 'other').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const names = Object.entries(others.reduce((m, u) => { const k = (u.activity_name || '—').trim(); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+  const othersAll = owners.filter((u) => u.activity === 'other').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const di = dupInfo(othersAll, (u) => u.activity_name);
+  const others = othersAll.filter((u) => (f === 'all' || (f === 'done' ? mk[u.id] : !mk[u.id])) && !(hideDup && di.get(u).rep));
+  const names = Object.entries(othersAll.reduce((m, u) => { const k = (u.activity_name || '—').trim(); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
   const none = owners.filter((u) => !u.activity);
   return (
     <div className="flex flex-col gap-4">
-      <section className="card p-4"><h3 className="font-bold mt-0">أنشطة اتكتبت بـ "نشاط آخر" ({others.length})</h3>
+      <section className="card p-4"><h3 className="font-bold mt-0">أنشطة اتكتبت بـ "نشاط آخر" ({othersAll.length})</h3>
         {names.length === 0 ? <p className="muted m-0">مفيش أنشطة جديدة لسه.</p> : <div className="flex flex-wrap gap-2">{names.map(([k, n]) => <span key={k} className="pill">{k} • <span className="num">{n}</span></span>)}</div>}</section>
-      {others.length > 0 && <div className="card p-2 overflow-x-auto"><table className="tbl"><thead><tr><th>النشاط</th><th>العميل</th><th>المتجر</th><th>الموبايل</th><th>سجّل</th></tr></thead><tbody>
-        {others.map((u) => <tr key={u.id}><td><b>{u.activity_name || '—'}</b></td><td>{u.name || u.email}</td><td>{u.store || '—'}</td><td className="num" dir="ltr">{u.phone || '—'} {u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، شفنا إن نشاطك "' + (u.activity_name || '') + '". إيه اللي محتاجه في المنصة لنشاطك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</td><td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td></tr>)}
+      {othersAll.length > 0 && <div className="flex gap-2 flex-wrap items-center"><DoneFilter f={f} setF={setF} openN={othersAll.filter((u) => !mk[u.id]).length} doneN={othersAll.filter((u) => mk[u.id]).length} /><DupBar info={di} hide={hideDup} setHide={setHideDup} /></div>}
+      {others.length > 0 && <div className="card p-2 overflow-x-auto"><table className="tbl" style={{ minWidth: 640 }}><thead><tr><th>النشاط</th><th>العميل</th><th>المتجر</th><th>الموبايل</th><th>سجّل</th><th>الحالة</th></tr></thead><tbody>
+        {others.map((u) => <tr key={u.id}><td><b>{u.activity_name || '—'}</b> <DupBadge i={di.get(u)} /></td><td>{u.name || u.email}</td><td>{u.store || '—'}</td><td className="num" dir="ltr">{u.phone || '—'} {u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، شفنا إن نشاطك "' + (u.activity_name || '') + '". إيه اللي محتاجه في المنصة لنشاطك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</td><td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td><td>{mk[u.id] ? <span className="flex items-center gap-1 flex-wrap"><DoneBadge /><button className="btn btn-sm" onClick={() => setMk(u.id, false, toast)}>رجّع</button></span> : <button className="btn btn-sm btn-primary" onClick={() => setMk(u.id, true, toast)}>متحررة ✓</button>}</td></tr>)}
       </tbody></table></div>}
       <section className="card p-4"><h3 className="font-bold mt-0">عملاء لسه ما حددوش نشاطهم ({none.length})</h3>
         {none.length === 0 ? <p className="muted m-0">الكل حدد نشاطه.</p> : <div className="flex flex-col gap-1 text-sm">{none.slice(0, 50).map((u) => <div key={u.id} className="flex gap-2 items-center flex-wrap"><span>{u.name || u.email}</span>{u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، ممكن تحدد نشاطك من الإعدادات ← نشاطي عشان نظهرلك اللي يناسبك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</div>)}</div>}</section>
     </div>
   );
 }
+function useMarks(kind) {
+  const [m, setM] = useState({});
+  useEffect(() => { adminCall('marks_list').then((d) => { const o = {}; (d.marks || []).forEach((x) => { if (x.kind === kind && x.done) o[x.ref] = true; }); setM(o); }).catch(() => {}); }, [kind]);
+  const set = async (ref, done, toast) => { try { await adminCall('mark_set', { kind, ref: String(ref), done }); setM((x) => { const n = { ...x }; if (done) n[ref] = true; else delete n[ref]; return n; }); } catch (e) { if (toast) toast(e.message); } };
+  return [m, set];
+}
+function DoneFilter({ f, setF, openN, doneN }) {
+  return <div className="seg" role="group" aria-label="تصفية">{[['open', 'غير متحررة (' + openN + ')'], ['done', 'متحررة (' + doneN + ')'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>;
+}
+const normK = (t) => String(t || '').toLowerCase().replace(/[\s\u064B-\u0652\u0640.,،؛:!؟?"'()\-_/\\]+/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+// بيعلّم المتكرر: أول ظهور في القايمة هو الأصلي، والباقي "متكرر"
+function dupInfo(rows, keyFn) {
+  const cnt = {}; const seen = {}; const info = new Map();
+  rows.forEach((r) => { const k = normK(keyFn(r)); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+  rows.forEach((r) => { const k = normK(keyFn(r)); const n = k ? cnt[k] : 1; const rep = !!k && !!seen[k]; if (k) seen[k] = true; info.set(r, { n, rep, dup: n > 1 }); });
+  return info;
+}
+function DupBar({ info, hide, setHide }) {
+  const n = [...info.values()].filter((x) => x.rep).length;
+  if (!n && !hide) return null;
+  return <button type="button" className={'btn btn-sm' + (hide ? ' btn-primary' : '')} aria-pressed={hide} onClick={() => setHide(!hide)}>{hide ? 'إظهار المتكرر' : 'إخفاء المتكرر (' + n + ')'}</button>;
+}
+const DupBadge = ({ i }) => (i && i.dup ? <span className="pill k-warn" style={{ fontWeight: 700 }}>متكرر <span className="num">×{i.n}</span></span> : null);
+const DoneBadge = () => <span className="pill k-good" style={{ fontWeight: 700 }}>✓ متحررة</span>;
 function AdminFeedback({ toast, users }) {
-  const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [f, setF] = useState('new');
+  const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [f, setF] = useState('open'); const [hideDup, setHideDup] = useState(false);
   const load = async () => { try { setRows((await adminCall('feedback_list')).feedback); } catch (e) { setErr(e.message); } };
   useEffect(() => { load(); }, []);
   const mark = async (id, status) => { try { await adminCall('feedback_set', { fid: id, status }); setRows((r) => r.map((x) => (x.id === id ? { ...x, status } : x))); } catch (e) { toast(e.message); } };
+  const del = async (id) => { if (!window.confirm('تحذف الملاحظة دي نهائي؟')) return; try { await adminCall('feedback_delete', { fid: id }); setRows((r) => r.filter((x) => x.id !== id)); toast('اتحذفت.'); } catch (e) { toast(e.message); } };
   if (err) return <div className="card p-4 k-bad">{err}</div>;
   if (!rows) return <p className="muted">جاري التحميل…</p>;
-  const list = rows.filter((r) => f === 'all' || r.status === f);
+  const isDone = (r) => r.status === 'done';
+  const di = dupInfo(rows, (r) => r.text);
+  const list = rows.filter((r) => (f === 'all' || (f === 'done' ? isDone(r) : !isDone(r))) && !(hideDup && di.get(r).rep));
   const kl = (k) => (FB_KINDS.find((x) => x[0] === k) || [])[1] || k;
   return (
     <div className="flex flex-col gap-3">
-      <div className="seg" role="group" aria-label="تصفية">{[['new', 'جديدة'], ['seen', 'اتشافت'], ['done', 'اتنفذت'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
+      <div className="flex gap-2 flex-wrap items-center"><DoneFilter f={f} setF={setF} openN={rows.filter((r) => !isDone(r)).length} doneN={rows.filter(isDone).length} /><DupBar info={di} hide={hideDup} setHide={setHideDup} /></div>
       {list.length === 0 && <p className="muted">مفيش ملاحظات هنا.</p>}
       {list.map((r) => <div key={r.id} className="card p-3 flex flex-col gap-1">
-        <div className="muted text-xs">{kl(r.kind)} · {actLabel(r.activity) || 'نشاط غير محدد'} · <span dir="ltr">{r.email}</span> · {r.created_at ? fmtDate(r.created_at) : ''}</div>
+        <div className="muted text-xs flex items-center gap-2 flex-wrap">{isDone(r) && <DoneBadge />}<DupBadge i={di.get(r)} /><span>{kl(r.kind)} · {actLabel(r.activity) || 'نشاط غير محدد'} · <span dir="ltr">{r.email}</span> · {r.created_at ? fmtDate(r.created_at) : ''}</span></div>
         <div style={{ whiteSpace: 'pre-wrap' }}>{r.text}</div>
-        <div className="flex gap-2 flex-wrap">{(() => { const u = (users || []).find((x) => x.id === r.user_id); return u && u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، وصلتنا ملاحظتك: "' + r.text.slice(0, 80) + '". شكراً ليك.')} target="_blank" rel="noopener noreferrer">واتساب العميل</a> : null; })()}{r.status !== 'seen' && <button className="btn btn-sm" onClick={() => mark(r.id, 'seen')}>اتشافت</button>}{r.status !== 'done' && <button className="btn btn-sm btn-primary" onClick={() => mark(r.id, 'done')}>اتنفذت</button>}{r.status !== 'new' && <button className="btn btn-sm" onClick={() => mark(r.id, 'new')}>رجّعها جديدة</button>}</div>
+        <div className="flex gap-2 flex-wrap">{(() => { const u = (users || []).find((x) => x.id === r.user_id); return u && u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، وصلتنا ملاحظتك: "' + r.text.slice(0, 80) + '". شكراً ليك.')} target="_blank" rel="noopener noreferrer">واتساب العميل</a> : null; })()}
+          {r.status === 'new' && <button className="btn btn-sm" onClick={() => mark(r.id, 'seen')}>اتشافت</button>}
+          {!isDone(r) && <button className="btn btn-sm btn-primary" onClick={() => mark(r.id, 'done')}>متحررة ✓</button>}
+          {r.status !== 'new' && <button className="btn btn-sm" onClick={() => mark(r.id, 'new')}>رجّعها جديدة</button>}
+          <button className="btn btn-sm btn-danger" onClick={() => del(r.id)}>حذف</button></div>
       </div>)}
     </div>
   );
 }
-function AdminDeletions() {
-  const [rows, setRows] = useState(null); const [err, setErr] = useState('');
+function AdminDeletions({ toast }) {
+  const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [f, setF] = useState('open'); const [mk, setMk] = useMarks('deletion'); const [hideDup, setHideDup] = useState(false);
   useEffect(() => { adminCall('deletions_list').then((d) => setRows(d.deletions)).catch((e) => setErr(e.message)); }, []);
   if (err) return <div className="card p-4 k-bad">{err}</div>;
   if (!rows) return <p className="muted">جاري التحميل…</p>;
+  const di = dupInfo(rows, (r) => r.email || r.reason);
+  const list = rows.filter((r) => (f === 'all' || (f === 'done' ? mk[r.id] : !mk[r.id])) && !(hideDup && di.get(r).rep));
   return (
     <div className="flex flex-col gap-3">
-      {rows.length === 0 && <p className="muted">محدش حذف حسابه لحد دلوقتي.</p>}
-      {rows.map((r) => <div key={r.id} className="card p-3"><div className="muted text-xs">{r.name || '—'} · {actLabel(r.activity) || 'نشاط غير محدد'} · <span dir="ltr">{r.email}</span> · {r.created_at ? fmtDate(r.created_at) : ''}</div><div style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</div></div>)}
+      <div className="flex gap-2 flex-wrap items-center"><DoneFilter f={f} setF={setF} openN={rows.filter((r) => !mk[r.id]).length} doneN={rows.filter((r) => mk[r.id]).length} /><DupBar info={di} hide={hideDup} setHide={setHideDup} /></div>
+      {list.length === 0 && <p className="muted">{rows.length === 0 ? 'محدش حذف حسابه لحد دلوقتي.' : 'مفيش حاجة هنا.'}</p>}
+      {list.map((r) => <div key={r.id} className="card p-3 flex flex-col gap-1"><div className="muted text-xs flex items-center gap-2 flex-wrap">{mk[r.id] && <DoneBadge />}<DupBadge i={di.get(r)} /><span>{r.name || '—'} · {actLabel(r.activity) || 'نشاط غير محدد'} · <span dir="ltr">{r.email}</span> · {r.created_at ? fmtDate(r.created_at) : ''}</span></div><div style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</div>
+        <div className="flex gap-2">{mk[r.id] ? <button className="btn btn-sm" onClick={() => setMk(r.id, false, toast)}>رجّعها غير متحررة</button> : <button className="btn btn-sm btn-primary" onClick={() => setMk(r.id, true, toast)}>متحررة ✓</button>}</div></div>)}
+    </div>
+  );
+}
+
+function AdminBackup({ toast }) {
+  const [busy, setBusy] = useState(''); const [prog, setProg] = useState(''); const [file, setFile] = useState(null); const [log, setLog] = useState([]); const [mk, setMk] = useState(false);
+  const [mkUsers, setMkUsers] = useState(true);
+  const download = (obj, name) => { const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const doBackup = async () => {
+    setBusy('backup'); setLog([]);
+    try {
+      setProg('بقرا قايمة الحسابات…');
+      const L = await adminCall('backup_list');
+      const out = { app: 'mohaseb-backup', version: 1, created_at: new Date().toISOString(), users: [], team: L.team || [] };
+      let total = 0;
+      for (let i = 0; i < L.users.length; i++) {
+        const u = L.users[i]; setProg('بنسخ ' + (i + 1) + ' من ' + L.users.length + ' — ' + (u.email || u.id));
+        const d = await adminCall('backup_user', { id: u.id });
+        out.users.push({ id: u.id, email: u.email, phone: u.phone, meta: u.meta, created_at: u.created_at, records: d.records }); total += d.records.length;
+      }
+      const day = new Date().toISOString().slice(0, 10);
+      download(out, 'mohaseb-backup-' + day + '.json');
+      toast('تم النسخ: ' + out.users.length + ' حساب و ' + total + ' سجل.'); setProg('خلص: ' + out.users.length + ' حساب، ' + total + ' سجل. الملف اتحمّل على جهازك.');
+    } catch (e) { setProg(''); toast(e.message); } finally { setBusy(''); }
+  };
+  const pick = async (f) => {
+    setLog([]); setFile(null); if (!f) return;
+    try { const j = JSON.parse(await f.text()); if (j.app !== 'mohaseb-backup' || !Array.isArray(j.users)) throw new Error('الملف ده مش نسخة احتياطية من محاسب.'); setFile({ name: f.name, j, recs: j.users.reduce((a, u) => a + (u.records || []).length, 0) }); } catch (e) { toast(e.message || 'ملف غلط'); }
+  };
+  const doRestore = async () => {
+    if (!file) return;
+    if (!window.confirm('هتسترجع بيانات ' + file.j.users.length + ' حساب (' + file.recs + ' سجل) من ملف ' + file.name + '.\nالسجلات الموجودة بنفس المعرّف هتتبدّل بالنسخة، ومفيش حاجة هتتمسح. نكمّل؟')) return;
+    setBusy('restore'); const lines = []; const map = {};
+    try {
+      for (let i = 0; i < file.j.users.length; i++) {
+        const u = file.j.users[i]; setProg('بسترجع ' + (i + 1) + ' من ' + file.j.users.length + ' — ' + (u.email || u.id));
+        const recs = u.records || []; let target = ''; let n = 0; let created = false;
+        const parts = recs.length ? Math.ceil(recs.length / 300) : 1;
+        for (let k = 0; k < parts; k++) {
+          const r = await adminCall('restore_records', { target, old_id: u.id, email: u.email, meta: u.meta, create_missing: mkUsers, records: recs.slice(k * 300, k * 300 + 300) });
+          target = r.target; n += r.n || 0; if (r.created) created = true; if (!target) break;
+        }
+        map[u.id] = target;
+        lines.push((target ? (created ? '＋ اتعمل الحساب ورجعت ' : '✓ رجعت ') + n + ' سجل — ' : '✗ اتخطى (الحساب مش موجود) — ') + (u.email || u.id));
+        setLog([...lines]);
+      }
+      const team = (file.j.team || []).filter((t) => map[t.user_id] && map[t.owner_id]).map((t) => ({ ...t, user_id: map[t.user_id], owner_id: map[t.owner_id] }));
+      if (team.length) { const r = await adminCall('restore_team', { rows: team }); lines.push('✓ رجّعت ' + r.n + ' موظف'); setLog([...lines]); }
+      setProg('خلص الاسترجاع.'); toast('خلص الاسترجاع.');
+    } catch (e) { toast(e.message); lines.push('✗ وقف بخطأ: ' + e.message); setLog([...lines]); } finally { setBusy(''); }
+  };
+  return (
+    <div className="flex flex-col gap-4" style={{ maxWidth: 720 }}>
+      <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold mt-0 mb-0">1) خد نسخة احتياطية</h3>
+        <p className="muted text-sm m-0">بتنزّل ملف واحد فيه كل حساب في المنصة مقسّم لوحده: منتجاته وأوردراته وعملاؤه وإعداداته وموظفينه وكل حاجة. اعمله قبل أي تحديث كبير.</p>
+        <div><button className="btn btn-primary" disabled={!!busy} onClick={doBackup}>{busy === 'backup' ? 'بنسخ…' : 'نزّل نسخة احتياطية'}</button></div></section>
+      <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold mt-0 mb-0">2) رجّع من نسخة</h3>
+        <p className="muted text-sm m-0">ارفع ملف النسخة وكل حساب بيرجعله اللي ليه. بيدوّر على الحساب بالمعرّف أو بالإيميل. مفيش حاجة بتتمسح، السجلات بتتبدّل أو بتتضاف بس.</p>
+        <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={mkUsers} onChange={(e) => setMkUsers(e.target.checked)} /> اعمل الحسابات الناقصة (العميل يدخل بـ "نسيت كلمة السر")</label>
+        <input type="file" accept="application/json,.json" onChange={(e) => { pick(e.target.files && e.target.files[0]); e.target.value = ''; }} />
+        {file && <p className="text-sm m-0">الملف: <b>{file.name}</b> — <span className="num">{file.j.users.length}</span> حساب، <span className="num">{file.recs}</span> سجل، تاريخ النسخة <span className="num">{(file.j.created_at || '').slice(0, 10)}</span></p>}
+        <div><button className="btn btn-danger-solid" disabled={!file || !!busy} onClick={doRestore}>{busy === 'restore' ? 'بسترجع…' : 'ابدأ الاسترجاع'}</button></div></section>
+      {prog && <p className="muted text-sm m-0" role="status">{prog}</p>}
+      {log.length > 0 && <div className="card p-3 text-sm flex flex-col gap-1" style={{ maxHeight: 260, overflow: 'auto' }}>{log.map((l, i) => <div key={i}>{l}</div>)}</div>}
     </div>
   );
 }
@@ -6373,12 +6517,15 @@ function AdminApp({ userId, email, profile, onLogout, onStore }) {
   const load = useCallback(async () => { setErr(''); try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, []);
   useEffect(() => { load(); }, [load]);
   const title = AD_NAV.find((n) => n[0] === page)[1];
+  const [sideOpen, toggleSide, sidePick] = useSide();
   return (
     <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
-      <aside className="md:w-56 md:shrink-0 md:sticky md:top-4 md:self-start mb-4 md:mb-0">
+      {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
+      <aside className={'side ' + (sideOpen ? 'open' : 'closed')} style={{ top: 16 }}>
+        <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
         <div className="px-2 mb-3 flex items-center gap-2"><LogoMark size={34} /><div><div className="display font-extrabold text-lg">لوحة الأدمن</div><div className="lp-word muted text-xs" dir="ltr">mohaseb</div></div></div>
-        <nav className="flex md:flex-col gap-1 overflow-x-auto" aria-label="أقسام الأدمن">
-          {AD_NAV.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => setPage(k)} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}</button>)}
+        <nav className="flex flex-col gap-1" aria-label="أقسام الأدمن">
+          {AD_NAV.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}</button>)}
         </nav>
         <div className="px-2 mt-3 text-xs flex flex-col gap-1">
           {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
@@ -6391,13 +6538,14 @@ function AdminApp({ userId, email, profile, onLogout, onStore }) {
         </div>
       </aside>
       <main className="flex-1 min-w-0">
-        <h1 className="text-2xl font-extrabold m-0 mb-4">{title}</h1>
+        <div className="flex items-center gap-2 mb-4"><button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button><h1 className="text-2xl font-extrabold m-0">{title}</h1></div>
         {err ? <div className="card p-4"><p className="k-bad font-bold mt-0">تعذر تحميل بيانات الأدمن</p><p className="muted text-sm num" dir="ltr">{err}</p><button className="btn btn-sm" onClick={load}>إعادة المحاولة</button></div>
           : !users ? <p className="muted">جاري التحميل…</p>
           : page === 'over' ? <AdminOverview users={users} setPage={setPage} setQ={setQ} />
-          : page === 'acts' ? <AdminActs users={users} />
+          : page === 'acts' ? <AdminActs users={users} toast={toast} />
           : page === 'feedback' ? <AdminFeedback toast={toast} users={users} />
-          : page === 'deletions' ? <AdminDeletions />
+          : page === 'deletions' ? <AdminDeletions toast={toast} />
+          : page === 'backup' ? <AdminBackup toast={toast} />
           : page === 'users' ? <AdminUsers users={users} reload={load} myId={userId} toast={toast} q={q} setQ={setQ} />
           : <AdminSuppliers users={users} toast={toast} />}
       </main>
