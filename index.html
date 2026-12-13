@@ -152,16 +152,36 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
   .side.open { transform: none; visibility: visible; }
   .side-back { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.5); }
 }
-@media (max-width: 520px) {
-  .sync-txt { display: none; }
-  .hd-logo .lp-word { display: none; } .topbar { gap: .4rem; }
+.hd-logo { display: flex; align-items: center; gap: 12px; }
+.hd-welcome { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.side-me { display: none; }
+@media (max-width: 767px) {
+  .hd-welcome { display: none; }
+  .side-me { display: flex; align-items: center; gap: 10px; padding: 8px 6px 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  .hd-logo { flex-direction: column; align-items: flex-start; gap: 0; }
+  .hd-logo .sync-line { font-size: 10.5px; line-height: 1.2; }
+  .topbar { gap: .4rem; flex-wrap: nowrap; }
+  .topbar .side-btn { padding: .4rem .55rem; }
+  .topbar > .btn, .topbar > button.btn { padding: .35rem .5rem; min-width: 0; }
+  .topbar .hd-logo { flex: 1 1 auto; overflow: visible; }
+  .topbar .hd-logo svg { width: 28px !important; height: 28px !important; }
+  .topbar .hd-logo .lp-word { font-size: 16px !important; }
+  .topbar .hd-logo .lp-brand { gap: 5px; }
+  .topbar .btn { padding: .32rem .45rem; min-width: 0; }
+  .topbar [aria-label="قائمة الحساب"] { padding: .15rem .35rem !important; }
 }
+.spin { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-inline-end: .35em; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 1rem; padding: 0 0 0 .6rem; opacity: .75; line-height: 1; }
+.toast-save { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: .3rem; border-color: var(--good, #2fa36b); }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } }
 /* ===== Landing page (3D) ===== */
 .lp { min-height: 100vh; background: var(--bg); color: var(--fg); overflow-x: hidden; position: relative; }
 .lp * { box-sizing: border-box; }
 .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 .lp-bar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--line); }
 .lp-bar .lp-wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 62px; }
+.lp-act { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
 .lp-links { display: flex; gap: 18px; font-size: .92rem; }
 .lp-links a { color: var(--muted); text-decoration: none; } .lp-links a:hover { color: var(--fg); }
 @media (max-width: 760px) { .lp-links { display: none; } }
@@ -210,12 +230,18 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .lp-word { font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; letter-spacing: .02em; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .lp-scene, .lp-bars i { animation: none; } .lp-card, .lp-chip, .lp-btn-3d { transition: none; } }
 @media (max-width: 520px) {
-  .lp-bar .lp-wrap { height: auto; padding-block: 8px; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; }
-  .lp-bar .lp-word { font-size: 20px !important; }
-  .lp-stage { height: 300px; } .lp-scene { width: 250px; height: 250px; }
-  .lp-l2 { top: -26px; right: 0; width: 112px; } .lp-l3 { left: 0; width: 132px; } .lp-l4 { right: 14px; }
-  .lp-hero { padding-top: 24px; } .lp-cta .btn { width: 100%; }
-  .lp-h1 { font-size: 1.85rem; }
+  .lp-bar .lp-wrap { height: 54px; padding-inline: 6px; gap: 4px; flex-wrap: nowrap; }
+  .lp-bar .lp-word { font-size: 15px !important; letter-spacing: 0; }
+  .lp-bar .lp-brand { gap: 5px; min-width: 0; }
+  .lp-bar .lp-brand svg { width: 28px !important; height: 28px !important; }
+  .lp-act { gap: .25rem; }
+  .lp-bar .btn { padding: .32rem .5rem; font-size: .74rem; white-space: nowrap; min-width: 0; min-height: 0; }
+  .lp-bar .theme-btn, .lp-bar .btn-icon { padding: .32rem .42rem; }
+  .lp-stage { height: 330px; overflow: hidden; margin-inline: -4px; }
+  .lp-scene { width: 232px; height: 250px; }
+  .lp-l1 { inset: 28px 0 0 0; } .lp-l2 { top: 0; right: -4px; width: 104px; padding: 10px; } .lp-l3 { left: -6px; bottom: 22px; width: 128px; padding: 10px; } .lp-l4 { right: 14px; bottom: -6px; width: 92px; }
+  .lp-hero { padding-top: 22px; } .lp-cta .btn { width: 100%; }
+  .lp-h1 { font-size: 1.9rem; }
 }
 
 /* ===== شات الدعم ===== */
@@ -1114,9 +1140,17 @@ function PeriodBar({ per, setPer }) {
   );
 }
 
+const IN_APP_BROWSER = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|Messenger|Snapchat|TikTok/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '');
 async function saveFile(filename, data, toast) {
   try {
     const blob = data instanceof Blob ? data : new Blob([data], { type: filename.endsWith('.json') ? 'application/json' : 'application/octet-stream' });
+    // على الموبايل التنزيل العادي بيضيع (خصوصًا من جوه واتساب أو متصفح تطبيق)، فبنفتح قايمة المشاركة عشان تحفظ الملف في الملفات أو درايف
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare && typeof File !== 'undefined') {
+      try {
+        const file = new File([blob], filename, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); toast('اختار مكان حفظ الملف'); return; }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
@@ -1877,7 +1911,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act }) {
       {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
       <div className="flex gap-2 mt-4 justify-end">
         <button className="btn" onClick={onClose}>إلغاء</button>
-        <button className="btn btn-primary" onClick={save}>حفظ المنتج</button>
+        <SaveBtn onClick={save}>حفظ المنتج</SaveBtn>
       </div>
     </Modal>
   );
@@ -2124,7 +2158,7 @@ function BatchForm({ state, initial, onSave, onClose, onAddSupplier }) {
       {err && <div className="k-bad text-sm mt-3" role="alert">{err}</div>}
       <div className="flex gap-2 mt-4 justify-end">
         <button className="btn" onClick={onClose}>إلغاء</button>
-        <button className="btn btn-primary" onClick={save}>حفظ المخزون</button>
+        <SaveBtn onClick={save}>حفظ المخزون</SaveBtn>
       </div>
     </Modal>
   );
@@ -3402,7 +3436,7 @@ function WaTemplates({ state, setState, toast, onClose }) {
             {t[k] !== DEFAULT_WA[k] && <button className="btn btn-sm mt-1" onClick={() => setT({ ...t, [k]: DEFAULT_WA[k] })}>رجّع الافتراضي</button>}
           </Field>))}
       </div>
-      <div className="flex gap-2 mt-4"><button className="btn btn-primary" onClick={save}>حفظ</button><button className="btn" onClick={onClose}>إلغاء</button></div>
+      <div className="flex gap-2 mt-4"><SaveBtn onClick={save}>حفظ</SaveBtn><button className="btn" onClick={onClose}>إلغاء</button></div>
     </Modal>
   );
 }
@@ -3610,7 +3644,7 @@ function DebtModal({ party, suppliers, customers, onClose, onSave }) {
         {Number(f.n) > 1 && <Field id="d-every" label="كل كام يوم قسط"><input id="d-every" type="number" min="1" className="input" value={f.every} onChange={(e) => set('every', e.target.value)} /></Field>}
         <Field id="d-note" label="ملاحظة (اختياري)"><input id="d-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></Field>
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
-        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" onClick={save}>حفظ</button></div>
+        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><SaveBtn onClick={save}>حفظ</SaveBtn></div>
       </div>
     </Modal>
   );
@@ -3921,7 +3955,7 @@ function TicketModal({ t, state, onClose, onSave }) {
         </div>
         <Field id="t-note" label="ملاحظة"><input id="t-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></Field>
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
-        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" onClick={save}>حفظ</button></div>
+        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><SaveBtn onClick={save}>حفظ</SaveBtn></div>
       </div>
     </Modal>
   );
@@ -4038,7 +4072,7 @@ function ProfilePage({ profile, email, toast, onLogout, isMember }) {
           <Field id="ac-name" label="الاسم"><input id="ac-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field id="ac-phone" label="رقم الموبايل"><input id="ac-phone" className="input num" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         </div>
-        <div><button className="btn btn-primary" disabled={busy === 'p'} onClick={saveProfile}>حفظ البيانات</button></div>
+        <div><SaveBtn disabled={busy === 'p'} onClick={saveProfile}>حفظ البيانات</SaveBtn></div>
       </section>
       {!isMember && <section className="card p-4 flex flex-col gap-3">
         <div><h3 className="font-bold">البريد الإلكتروني</h3><p className="muted text-sm m-0">إيميلك الحالي: <span className="num" dir="ltr">{email}</span>. عند التغيير هتوصلك رسالة تأكيد.</p></div>
@@ -4920,6 +4954,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <section className="card p-4 flex flex-col gap-3">
             <h3 className="font-bold">نسخة احتياطية كاملة</h3>
             <p className="muted text-sm m-0">تشمل المنتجات والمخزون والموردين والأوردرات والعملاء والإعلانات والإعدادات. {st.lastBackupAt ? <>آخر نسخة: <span className="num">{fmtDate(st.lastBackupAt)}</span></> : 'لسه معملتش نسخة.'}</p>
+            {IN_APP_BROWSER && <p className="text-sm m-0" role="alert" style={{ color: 'var(--warn, #d9a441)' }}>⚠ إنت فاتح الموقع من جوه تطبيق (زي واتساب)، وده بيمنع تنزيل الملفات. افتح اللينك من متصفح كروم أو سفاري وبعدين اعمل النسخة الاحتياطية.</p>}
             <div className="flex gap-2 flex-wrap">
               <button className="btn btn-primary" onClick={exportJson}>⬇ تصدير نسخة احتياطية (JSON)</button>
               <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استعادة نسخة احتياطية</button>
@@ -5473,7 +5508,7 @@ function AttendanceAdmin({ state, setState, toast }) {
               {(e.absRule || c.cfg.absRule) === 'fixed' && <Field id={'amt-' + m.user_id} label="مبلغ الخصم عن اليوم (ج)"><input id={'amt-' + m.user_id} type="number" min="0" className="input num" value={e.absAmt !== undefined ? e.absAmt : c.cfg.absAmt} onChange={(x) => ed({ absAmt: x.target.value })} /></Field>}
             </div>
             <div><div className="text-sm font-semibold mb-1">أيام الشغل</div><div className="flex gap-1 flex-wrap">{DAYS_ORDER.map((d) => <button key={d} type="button" className={'btn btn-sm ' + (days.includes(d) ? 'btn-primary' : '')} aria-pressed={days.includes(d)} onClick={() => ed({ days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] })}>{DAYN[d]}</button>)}</div></div>
-            <div><button className="btn btn-primary btn-sm" onClick={() => saveCfg(m)}>حفظ</button></div>
+            <div><SaveBtn className="btn btn-primary btn-sm" onClick={() => saveCfg(m)}>حفظ</SaveBtn></div>
           </section>); })}
       </>)}
       {tx && <PayTxModal type={tx.type} who={tx.m.name} onClose={() => setTx(null)} onSave={(a, n) => { addTx(tx.m.user_id, tx.type, a, n); setTx(null); toast('تم الحفظ'); }} />}
@@ -5700,7 +5735,13 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const [msg, setMsg] = useState('');
   const [cf, setCf] = useState(null);
   const t = useRef(null);
-  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
+  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
+  const [savedMsg, setSavedMsg] = useState(false); const savedT = useRef(null); const prevSync = useRef(sync); const wantSaved = useRef(false);
+  useEffect(() => {
+    if (prevSync.current === 'saving' && sync === 'saved' && phase === 'ready') { setSavedMsg(true); clearTimeout(savedT.current); savedT.current = setTimeout(() => setSavedMsg(false), 4000); }
+    prevSync.current = sync;
+  }, [sync, phase]);
+  const saveCtx = useMemo(() => ({ sync }), [sync]);
   const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
   useEffect(() => { if (phase === 'ready' && !member && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
@@ -5761,25 +5802,30 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const syncLabel = !online ? ['أوفلاين: الشغل بيتحفظ على الجهاز', 'k-bad'] : sync === 'saved' ? ['تم الحفظ', 'k-good'] : sync === 'saving' ? ['جاري الحفظ…', 'muted'] : ['فشل الحفظ، تتم إعادة المحاولة', 'k-bad'];
 
   return (
-    <ConfirmCtx.Provider value={ask}>
+    <ConfirmCtx.Provider value={ask}><SaveCtx.Provider value={saveCtx}>
       <div className="max-w-[1280px] mx-auto" style={{ paddingBottom: 24 }}>
         <header className="topbar">
           <button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button>
-          <span className="hd-logo" style={{ flex: 1, minWidth: 0 }}><Logo size={34} /></span>
-          <span className={'text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>
+          <span className="hd-logo" style={{ flex: 1, minWidth: 0 }}>
+            <Logo size={32} />
+            <span className={'sync-line text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>
+          </span>
           <ThemeToggle compact />
           <NotifBell state={state} setState={setState} owner={!member} />
-          <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, minWidth: 0, maxWidth: 150 }}>
-            <span className="muted" style={{ fontSize: 11 }}>مرحبا</span>
-            <span className="truncate" style={{ fontWeight: 800, fontSize: 15 }}>{state.settings.storeName || (((profile && profile.name) || (member && member.name) || '') + '').trim().split(/\s+/)[0]}</span>
+          <span className="hd-welcome">
+            <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, minWidth: 0, maxWidth: 150 }}>
+              <span className="muted" style={{ fontSize: 11 }}>مرحبا</span>
+              <span className="truncate" style={{ fontWeight: 800, fontSize: 15 }}>{state.settings.storeName || (((profile && profile.name) || (member && member.name) || '') + '').trim().split(/\s+/)[0]}</span>
+            </span>
+            <StoreAvatar st={state.settings} size={38} />
           </span>
-          <StoreAvatar st={state.settings} size={38} />
           <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
         <aside className={'side ' + (sideOpen ? 'open' : 'closed')}>
           <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
+          <div className="side-me"><StoreAvatar st={state.settings} size={40} /><span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25, minWidth: 0 }}><span className="muted" style={{ fontSize: 11 }}>مرحبا</span><span className="truncate" style={{ fontWeight: 800 }}>{state.settings.storeName || (((profile && profile.name) || (member && member.name) || '') + '').trim().split(/\s+/)[0]}</span></span></div>
           <nav className="flex flex-col gap-1" aria-label="الأقسام">
             {navFor(state.settings, (k) => tabOk(k) && (k !== 'att' || !!member || !!state.settings.staff)).map(([gt, items]) => (
               <React.Fragment key={gt}>
@@ -5828,10 +5874,11 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         {!member && !state.settings.onboarded && <Onboarding initial={{ ...state.settings, activity: state.settings.activity || (profile && profile.activity) || '', activityName: state.settings.activityName || (profile && profile.activityName) || '' }} onDone={finishOnb} />}
         {member && !skipAbs && <AbsencePrompt state={state} setState={setState} userId={userId} name={(profile && profile.name) || member.name || ''} onSkip={() => setSkipAbs(true)} />}
         {!member && tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
-        {msg && <div className="toast" role="status">{msg}</div>}
+        {msg && <div className="toast" role="status" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
+        {savedMsg && <div className="toast toast-save" role="status"><span className="k-good">●</span><span>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
-    </ConfirmCtx.Provider>
+    </SaveCtx.Provider></ConfirmCtx.Provider>
   );
 }
 
@@ -5967,7 +6014,7 @@ function Landing({ onLogin, onSignup }) {
       <header className="lp-bar"><div className="lp-wrap">
         <Logo size={36} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
         <nav className="lp-links"><a href="#lp-help" onClick={(e) => { e.preventDefault(); go('lp-help'); }}>إزاي نفيدك</a><a href="#lp-acts" onClick={(e) => { e.preventDefault(); go('lp-acts'); }}>الأنشطة</a><a href="#lp-how" onClick={(e) => { e.preventDefault(); go('lp-how'); }}>تبدأ إزاي</a><a href="#lp-faq" onClick={(e) => { e.preventDefault(); go('lp-faq'); }}>أسئلة</a></nav>
-        <div className="flex items-center gap-2"><ThemeToggle compact /><button id="lp-login" className="btn btn-sm" onClick={onLogin}>تسجيل دخول</button><button id="lp-signup" className="btn btn-sm btn-primary" onClick={onSignup}>إنشاء حساب</button></div>
+        <div className="lp-act"><ThemeToggle compact /><button id="lp-login" className="btn btn-sm" onClick={onLogin}>تسجيل دخول</button><button id="lp-signup" className="btn btn-sm btn-primary" onClick={onSignup}>إنشاء حساب</button></div>
       </div></header>
       <main>
         <div className="lp-wrap lp-hero">
@@ -6551,7 +6598,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
   const [page, setPage] = useState(isSup ? (nav[0] ? nav[0][0] : 'none') : 'over'); const [q, setQ] = useState('');
   const [chatN, setChatN] = useState(0);
   const [msg, setMsg] = useState(''); const t = useRef(null);
-  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
+  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
   const load = useCallback(async () => { setErr(''); if (isSup) { setUsers([]); return; } try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, [isSup]);
   useEffect(() => { load(); }, [load]);
   // عدّاد الرسائل الجديدة على القايمة (حتى وإنت في صفحة تانية)
@@ -6592,7 +6639,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
           : page === 'users' ? <AdminUsers users={users} reload={load} myId={userId} toast={toast} q={q} setQ={setQ} />
           : <AdminSuppliers users={users} toast={toast} />}
       </main>
-      {msg && <div className="toast" role="status">{msg}</div>}
+      {msg && <div className="toast" role="status" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
     </div>
   );
 }
@@ -6787,6 +6834,23 @@ function AdminStaff({ toast }) {
       ))}
     </div>
   );
+}
+
+const SaveCtx = React.createContext({ sync: 'saved' });
+/* زرار حفظ: بيتحول لـ "جاري الحفظ…" مع دايرة تحميل لحد ما الحفظ يخلص، وبعدها بيطلع إشعار "تم الحفظ" */
+function SaveBtn({ onClick, children, className, disabled, ...rest }) {
+  const { sync } = useContext(SaveCtx);
+  const [busy, setBusy] = useState(false); const alive = useRef(true); const cap = useRef(null);
+  useEffect(() => () => { alive.current = false; clearTimeout(cap.current); }, []);
+  useEffect(() => { if (busy && sync === 'saved') { const t = setTimeout(() => { if (alive.current) setBusy(false); }, 350); return () => clearTimeout(t); } return undefined; }, [sync, busy]);
+  const run = async (e) => {
+    if (busy) return;
+    let r;
+    try { r = onClick && onClick(e); if (r && typeof r.then === 'function') { setBusy(true); r = await r; } } catch (er) { if (alive.current) setBusy(false); throw er; }
+    if (r === false) { if (alive.current) setBusy(false); return; }
+    if (alive.current) { setBusy(true); clearTimeout(cap.current); cap.current = setTimeout(() => { if (alive.current) setBusy(false); }, 9000); }
+  };
+  return <button type="button" {...rest} className={className || 'btn btn-primary'} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? <><span className="spin" aria-hidden="true" />جاري الحفظ…</> : children}</button>;
 }
 
 function SetupNeeded() {
