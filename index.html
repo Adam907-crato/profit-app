@@ -217,6 +217,36 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
   .lp-hero { padding-top: 24px; } .lp-cta .btn { width: 100%; }
   .lp-h1 { font-size: 1.85rem; }
 }
+
+/* ===== شات الدعم ===== */
+.sc-fab { position: fixed; z-index: 45; width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff; touch-action: none; user-select: none;
+  background: linear-gradient(150deg, #5b9bff, #1f4fc4); box-shadow: 0 5px 0 #14378f, 0 12px 22px rgba(0,0,0,.4); transition: transform .12s, box-shadow .12s; }
+.sc-fab:hover { transform: translateY(2px); box-shadow: 0 3px 0 #14378f, 0 8px 16px rgba(0,0,0,.35); }
+.sc-fab:active { transform: translateY(5px); box-shadow: 0 0 0 #14378f; }
+.sc-fab.drag { transition: none; transform: scale(1.08); }
+.sc-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; border-radius: 8px; background: #e5484d; border: 2px solid var(--bg); }
+.sc-panel { position: fixed; z-index: 46; width: min(380px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,.45); }
+.sc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: linear-gradient(160deg, var(--raised), var(--surface)); }
+.sc-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.sc-b { max-width: 86%; padding: .55rem .8rem; border-radius: 14px; font-size: .93rem; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.sc-b.u { align-self: flex-start; background: var(--accent); color: var(--accent-ink); border-end-start-radius: 4px; }
+.sc-b.a { align-self: flex-end; background: var(--surface); border: 1px solid var(--line); border-end-end-radius: 4px; }
+.sc-b.s { align-self: flex-end; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid var(--accent); border-end-end-radius: 4px; }
+.sc-sys { align-self: center; text-align: center; font-size: .82rem; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: .45rem .7rem; max-width: 92%; line-height: 1.7; }
+.sc-who { font-size: .72rem; color: var(--muted); margin-bottom: 2px; }
+.sc-foot { border-top: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.sc-foot textarea { flex: 1; min-width: 0; width: auto; resize: none; min-height: 42px; max-height: 110px; }
+@media (max-width: 640px) { .sc-panel { left: 8px !important; right: 8px !important; width: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; height: min(78vh, 560px) !important; } }
+body.has-modal .sc-fab, body.has-modal .sc-panel { display: none; }
+@media print { .sc-fab, .sc-panel { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sc-fab { transition: none; } }
+/* لوحة شات الأدمن */
+.ac-wrap { display: grid; grid-template-columns: 320px 1fr; gap: 12px; align-items: start; }
+.ac-list { max-height: 72vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.ac-item { text-align: start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: inherit; font: inherit; }
+.ac-item.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.ac-conv { display: flex; flex-direction: column; min-height: 420px; max-height: 72vh; }
+@media (max-width: 800px) { .ac-wrap { grid-template-columns: 1fr; } .ac-wrap.sel .ac-list { display: none; } .ac-wrap:not(.sel) .ac-conv { display: none; } }
 </style>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -981,6 +1011,10 @@ function Field({ id, label, children, className = '' }) {
   return <div className={className}><label className="lbl" htmlFor={id}>{label}</label>{children}</div>;
 }
 function Modal({ title, onClose, children, narrow, top }) {
+  useEffect(() => {
+    try { document.body.classList.add('has-modal'); window.__mn = (window.__mn || 0) + 1; } catch (e) {}
+    return () => { try { window.__mn = Math.max(0, (window.__mn || 1) - 1); if (!window.__mn) document.body.classList.remove('has-modal'); } catch (e) {} };
+  }, []);
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
@@ -6228,7 +6262,7 @@ function AdminUser({ u, myId, onClose, onChanged, toast, staff, onOpen }) {
     </Modal>
   );
 }
-const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦']];
+const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦'], ['chat', 'الدعم والشات', '🎧'], ['staff', 'موظفو الدعم', '👥']];
 function AdminActs({ users, toast }) {
   const [f, setF] = useState('open'); const [mk, setMk] = useMarks('act'); const [hideDup, setHideDup] = useState(false);
   const owners = users.filter((u) => !u.staff_of);
@@ -6509,14 +6543,20 @@ function AdminSuppliers({ users, toast }) {
     </div>
   );
 }
-function AdminApp({ userId, email, profile, onLogout, onStore }) {
+const AD_STAFF_PAGE = { chat: 'chat', feedback: 'feedback', deletions: 'deletions' };
+function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
+  const isSup = role === 'support'; const okPerm = (k) => !isSup || (perms || []).includes(k);
+  const nav = AD_NAV.filter(([k]) => (isSup ? (AD_STAFF_PAGE[k] && okPerm(k)) : true));
   const [users, setUsers] = useState(null); const [err, setErr] = useState('');
-  const [page, setPage] = useState('over'); const [q, setQ] = useState('');
+  const [page, setPage] = useState(isSup ? (nav[0] ? nav[0][0] : 'none') : 'over'); const [q, setQ] = useState('');
+  const [chatN, setChatN] = useState(0);
   const [msg, setMsg] = useState(''); const t = useRef(null);
   const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 3500); }, []);
-  const load = useCallback(async () => { setErr(''); try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, []);
+  const load = useCallback(async () => { setErr(''); if (isSup) { setUsers([]); return; } try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, [isSup]);
   useEffect(() => { load(); }, [load]);
-  const title = AD_NAV.find((n) => n[0] === page)[1];
+  // عدّاد الرسائل الجديدة على القايمة (حتى وإنت في صفحة تانية)
+  useEffect(() => { if (!okPerm('chat')) return undefined; let off = false; const f = () => adminCall('chat_list').then((d) => { if (!off) setChatN(d.threads.filter((t) => t.unread_admin).length); }).catch(() => {}); f(); const t = setInterval(f, 30000); return () => { off = true; clearInterval(t); }; }, []);
+  const title = (AD_NAV.find((n) => n[0] === page) || ['', 'لوحة الدعم'])[1];
   const [sideOpen, toggleSide, sidePick] = useSide();
   return (
     <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
@@ -6525,7 +6565,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore }) {
         <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
         <div className="px-2 mb-3 flex items-center gap-2"><LogoMark size={34} /><div><div className="display font-extrabold text-lg">لوحة الأدمن</div><div className="lp-word muted text-xs" dir="ltr">mohaseb</div></div></div>
         <nav className="flex flex-col gap-1" aria-label="أقسام الأدمن">
-          {AD_NAV.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}</button>)}
+          {nav.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}{k === 'chat' && chatN > 0 && <span className="pill k-bad" style={{ marginInlineStart: 'auto' }}><span className="num">{chatN}</span></span>}</button>)}
         </nav>
         <div className="px-2 mt-3 text-xs flex flex-col gap-1">
           {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
@@ -6541,6 +6581,9 @@ function AdminApp({ userId, email, profile, onLogout, onStore }) {
         <div className="flex items-center gap-2 mb-4"><button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button><h1 className="text-2xl font-extrabold m-0">{title}</h1></div>
         {err ? <div className="card p-4"><p className="k-bad font-bold mt-0">تعذر تحميل بيانات الأدمن</p><p className="muted text-sm num" dir="ltr">{err}</p><button className="btn btn-sm" onClick={load}>إعادة المحاولة</button></div>
           : !users ? <p className="muted">جاري التحميل…</p>
+          : page === 'none' ? <p className="muted">لسه معندكش صلاحيات. اطلب من الأدمن يضيفلك.</p>
+          : page === 'chat' ? <AdminChat toast={toast} onCount={setChatN} />
+          : page === 'staff' && !isSup ? <AdminStaff toast={toast} />
           : page === 'over' ? <AdminOverview users={users} setPage={setPage} setQ={setQ} />
           : page === 'acts' ? <AdminActs users={users} toast={toast} />
           : page === 'feedback' ? <AdminFeedback toast={toast} users={users} />
@@ -6550,6 +6593,198 @@ function AdminApp({ userId, email, profile, onLogout, onStore }) {
           : <AdminSuppliers users={users} toast={toast} />}
       </main>
       {msg && <div className="toast" role="status">{msg}</div>}
+    </div>
+  );
+}
+
+
+/* ===== شات الدعم (للعميل/الزائر) ===== */
+const SC_GREET = 'أهلاً 👋 أنا مساعد محاسب الذكي. اسألني عن أي حاجة في المنصة وهساعدك. ولو محتاج حد من الدعم اضغط "كلّم الدعم".';
+function scVisitor() {
+  try { let v = localStorage.getItem('mh-visitor'); if (!v || v.length < 16) { v = Array.from(crypto.getRandomValues(new Uint8Array(18))).map((x) => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); localStorage.setItem('mh-visitor', v); } return v; } catch (e) { return 'v' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+}
+function SupportChat() {
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState([]); const [status, setStatus] = useState(null);
+  const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [unread, setUnread] = useState(false);
+  const [pos, setPos] = useState(() => { try { const p = JSON.parse(localStorage.getItem('mh-chat-pos')); if (p && (p.side === 'left' || p.side === 'right') && typeof p.bottom === 'number') return p; } catch (e) {} return { side: 'left', bottom: 16 }; });
+  const [drag, setDrag] = useState(null);
+  const endRef = useRef(null); const vis = useRef(scVisitor()); const dr = useRef(null);
+  const call = (action, extra) => sb.functions.invoke('support-api', { body: { action, visitor: vis.current, ...(extra || {}) } }).then(({ data, error }) => { if (error) throw error; if (data && data.error) { const e = new Error(data.message || data.error); e.code = data.error; throw e; } return data; });
+  const used = () => { try { return localStorage.getItem('mh-chat-used') === '1'; } catch (e) { return false; } };
+  const loadHist = useCallback(() => call('history').then((d) => { setMsgs(d.messages || []); setStatus(d.status || null); setUnread(false); }).catch(() => {}), []);
+  // تنبيه برسالة جديدة من الدعم (بنفحص بس لو الشخص استخدم الشات قبل كده)
+  useEffect(() => {
+    if (open || !sb) return undefined;
+    let off = false;
+    const chk = () => { if (used()) call('unread').then((d) => { if (!off) setUnread(!!d.unread); }).catch(() => {}); };
+    chk(); const t = setInterval(chk, 60000);
+    return () => { off = true; clearInterval(t); };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    loadHist(); const t = setInterval(loadHist, 6000);
+    return () => clearInterval(t);
+  }, [open, loadHist]);
+  useEffect(() => { if (open && endRef.current) endRef.current.scrollIntoView({ block: 'end' }); }, [msgs, open, busy]);
+  const send = async (action) => {
+    const t = txt.trim(); if (busy || (action === 'send' && !t)) return;
+    setBusy(true); setErr('');
+    if (action === 'send') { setMsgs((m) => [...m, { id: 'tmp' + Date.now(), role: 'user', text: t }]); setTxt(''); }
+    try { try { localStorage.setItem('mh-chat-used', '1'); } catch (e) {} const d = await call(action, action === 'send' ? { text: t } : {}); await loadHist(); if (d && d.status) setStatus(d.status); }
+    catch (e) { setErr(e.message || 'حصلت مشكلة. جرّب تاني.'); await loadHist(); }
+    setBusy(false);
+  };
+  // سحب الزر لأي مكان (بيلزق في الشمال أو اليمين)
+  const down = (e) => { dr.current = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {} };
+  const move = (e) => { const d = dr.current; if (!d) return; if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; d.moved = true; setDrag({ x: e.clientX - 27, y: e.clientY - 27 }); };
+  const up = (e) => {
+    const d = dr.current; dr.current = null; if (!d) return;
+    if (!d.moved) { setOpen((o) => !o); return; }
+    const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
+    const bottom = Math.max(12, Math.min(window.innerHeight - 70, window.innerHeight - e.clientY - 27));
+    const np = { side, bottom }; setPos(np); setDrag(null); try { localStorage.setItem('mh-chat-pos', JSON.stringify(np)); } catch (er) {}
+  };
+  const sideStyle = pos.side === 'left' ? { left: 'max(14px, env(safe-area-inset-left, 0px))' } : { right: 'max(14px, env(safe-area-inset-right, 0px))' };
+  const fabStyle = drag ? { left: drag.x, top: drag.y } : { ...sideStyle, bottom: `calc(${pos.bottom}px + env(safe-area-inset-bottom, 0px))` };
+  const ph = Math.min(540, Math.max(300, (typeof window !== 'undefined' ? window.innerHeight : 700) - pos.bottom - 90));
+  const panelStyle = { ...sideStyle, bottom: `calc(${pos.bottom + 62}px + env(safe-area-inset-bottom, 0px))`, height: ph };
+  if (!sb) return null;
+  const human = status === 'human';
+  return (
+    <>
+      {open && (
+        <section className="sc-panel" style={panelStyle} role="dialog" aria-label="الدعم" aria-live="polite">
+          <div className="sc-head">
+            <LogoMark size={30} />
+            <div className="flex-1 min-w-0"><div className="font-bold">دعم mohaseb</div><div className="muted text-xs">{human ? 'فريق الدعم هيرد عليك هنا' : 'مساعد ذكي — بيرد في ثواني'}</div></div>
+            <button type="button" className="btn btn-sm" onClick={() => setOpen(false)} aria-label="إغلاق الشات">✕</button>
+          </div>
+          <div className="sc-msgs">
+            {msgs.length === 0 && <div className="sc-b a"><div className="sc-who">المساعد الذكي</div>{SC_GREET}</div>}
+            {msgs.map((m) => m.role === 'system'
+              ? <div key={m.id} className="sc-sys">{m.text}</div>
+              : <div key={m.id} className={'sc-b ' + (m.role === 'user' ? 'u' : m.role === 'staff' ? 's' : 'a')}>{m.role !== 'user' && <div className="sc-who">{m.role === 'staff' ? (m.staff_name || 'الدعم') : 'المساعد الذكي'}</div>}{m.text}</div>)}
+            {busy && <div className="sc-sys">بيكتب…</div>}
+            {err && <div className="sc-sys k-bad">{err}</div>}
+            <div ref={endRef} />
+          </div>
+          <div className="sc-foot">
+            {!human && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => send('handoff')}>👤 كلّم الدعم</button>}
+            {human && <div className="muted text-xs">اكتب كل استفساراتك هنا، وفريق الدعم هيتواصل معاك خلال 24 ساعة.</div>}
+            <div className="flex gap-2 items-end">
+              <textarea className="input" rows={1} maxLength={1000} placeholder="اكتب رسالتك…" aria-label="رسالتك" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('send'); } }} />
+              <button type="button" className="btn btn-primary" disabled={busy || !txt.trim()} onClick={() => send('send')}>إرسال</button>
+            </div>
+          </div>
+        </section>
+      )}
+      <button type="button" className={'sc-fab' + (drag ? ' drag' : '') + (open ? ' sc-fab-open' : '')} style={fabStyle} aria-label={open ? 'إغلاق الدعم' : 'الدعم والمساعدة'} title="الدعم (اسحبه لأي مكان)"
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { dr.current = null; setDrag(null); }}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><circle cx="9" cy="12" r=".6" fill="currentColor" /><circle cx="13" cy="12" r=".6" fill="currentColor" /><circle cx="17" cy="12" r=".6" fill="currentColor" /></svg>
+        {unread && !open && <span className="sc-dot" aria-label="رسالة جديدة" />}
+      </button>
+    </>
+  );
+}
+
+/* ===== شات الدعم (لوحة الأدمن/الموظف) ===== */
+const CHAT_ST = { ai: ['بيرد الذكاء الاصطناعي', 'pill'], human: ['محتاج دعم', 'pill k-warn'], closed: ['مقفولة', 'pill'] };
+const chatTime = (t) => { try { return new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+function AdminChat({ toast, onCount }) {
+  const [threads, setThreads] = useState(null); const [err, setErr] = useState('');
+  const [sel, setSel] = useState(null); const [msgs, setMsgs] = useState([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const [flt, setFlt] = useState('human');
+  const endRef = useRef(null);
+  const loadList = useCallback(async () => { try { const d = await adminCall('chat_list'); setThreads(d.threads); if (onCount) onCount(d.threads.filter((t) => t.unread_admin).length); } catch (e) { setErr(e.message); } }, [onCount]);
+  const loadMsgs = useCallback(async (id) => { try { const d = await adminCall('chat_get', { tid: id }); setMsgs(d.messages); } catch (e) { toast(e.message); } }, [toast]);
+  useEffect(() => { loadList(); const t = setInterval(loadList, 15000); return () => clearInterval(t); }, [loadList]);
+  useEffect(() => { if (!sel) return undefined; loadMsgs(sel); const t = setInterval(() => loadMsgs(sel), 8000); return () => clearInterval(t); }, [sel, loadMsgs]);
+  useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ block: 'end' }); }, [msgs]);
+  if (err) return <div className="card p-4 k-bad">{err}</div>;
+  if (!threads) return <p className="muted">جاري التحميل…</p>;
+  const cur = threads.find((t) => t.id === sel);
+  const list = threads.filter((t) => flt === 'all' || (flt === 'human' ? (t.status === 'human') : t.status === flt));
+  const reply = async () => { const t = txt.trim(); if (!t || busy) return; setBusy(true); try { await adminCall('chat_reply', { tid: sel, text: t }); setTxt(''); await loadMsgs(sel); loadList(); } catch (e) { toast(e.message); } setBusy(false); };
+  const setSt = async (st) => { try { await adminCall('chat_status', { tid: sel, status: st }); loadList(); toast('تم.'); } catch (e) { toast(e.message); } };
+  const del = async () => { if (!window.confirm('تحذف المحادثة دي نهائي؟')) return; try { await adminCall('chat_delete', { tid: sel }); setSel(null); setMsgs([]); loadList(); toast('اتحذفت.'); } catch (e) { toast(e.message); } };
+  const who = (t) => t.name || t.email || 'زائر (من غير حساب)';
+  const cnt = (k) => threads.filter((t) => (k === 'all' ? true : t.status === k)).length;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2 flex-wrap">{[['human', 'محتاجة دعم'], ['ai', 'مع الذكاء الاصطناعي'], ['closed', 'مقفولة'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={'btn btn-sm' + (flt === k ? ' btn-primary' : '')} onClick={() => setFlt(k)}>{l} <span className="num">({cnt(k)})</span></button>)}</div>
+      <div className={'ac-wrap' + (sel ? ' sel' : '')}>
+        <div className="ac-list">
+          {list.length === 0 && <p className="muted">مفيش محادثات هنا.</p>}
+          {list.map((t) => <button key={t.id} className={'ac-item' + (sel === t.id ? ' on' : '')} onClick={() => { setSel(t.id); setMsgs([]); }}>
+            <div className="flex items-center justify-between gap-2"><b className="truncate">{who(t)}</b>{t.unread_admin && <span className="pill k-bad">جديد</span>}</div>
+            <div className="muted text-xs truncate">{t.last ? (t.last.role === 'user' ? '' : '↩ ') + t.last.text : '—'}</div>
+            <div className="muted text-xs flex gap-2 items-center"><span className={(CHAT_ST[t.status] || CHAT_ST.ai)[1]}>{(CHAT_ST[t.status] || CHAT_ST.ai)[0]}</span><span className="num">{chatTime(t.last_at)}</span></div>
+          </button>)}
+        </div>
+        <div className="card p-3 ac-conv">
+          {!cur ? <p className="muted m-auto">اختار محادثة من القايمة.</p> : (
+            <>
+              <div className="flex items-center gap-2 flex-wrap mb-2">
+                <button className="btn btn-sm md:hidden" onClick={() => setSel(null)}>→ القايمة</button>
+                <div className="flex-1 min-w-0"><b>{who(cur)}</b><div className="muted text-xs truncate">{cur.email && cur.name ? cur.email + ' · ' : ''}{cur.activity ? actLabel(cur.activity) || cur.activity : ''}</div></div>
+                {cur.status !== 'closed' ? <button className="btn btn-sm" onClick={() => setSt('closed')}>قفل المحادثة</button> : <button className="btn btn-sm" onClick={() => setSt('ai')}>فتح تاني</button>}
+                {cur.status === 'human' && <button className="btn btn-sm" onClick={() => setSt('ai')} title="يرجّع الرد للذكاء الاصطناعي">رجّعها للمساعد</button>}
+                <button className="btn btn-sm btn-danger" onClick={del}>حذف</button>
+              </div>
+              <div className="sc-msgs" style={{ borderRadius: 12, minHeight: 240 }}>
+                {msgs.map((m) => m.role === 'system' ? <div key={m.id} className="sc-sys">{m.text}</div>
+                  : <div key={m.id} className={'sc-b ' + (m.role === 'user' ? 'a' : m.role === 'staff' ? 'u' : 's')}><div className="sc-who" style={m.role === 'staff' ? { color: 'inherit', opacity: .8 } : undefined}>{m.role === 'user' ? 'العميل' : m.role === 'staff' ? (m.staff_name || 'الدعم') : 'المساعد الذكي'} · <span className="num">{chatTime(m.created_at)}</span></div>{m.text}</div>)}
+                <div ref={endRef} />
+              </div>
+              <div className="flex gap-2 items-end mt-2">
+                <textarea className="input" rows={2} maxLength={2000} placeholder="اكتب ردك…" aria-label="الرد" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reply(); } }} style={{ flex: 1 }} />
+                <button className="btn btn-primary" disabled={busy || !txt.trim()} onClick={reply}>إرسال</button>
+              </div>
+              <div className="muted text-xs mt-1">الرد بيوصل للعميل جوه الشات بتاعه. اضغط Ctrl+Enter للإرسال.</div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===== موظفو الدعم (للأدمن بس) ===== */
+const SP_PERMS = [['chat', 'شات الدعم'], ['feedback', 'ملاحظات العملاء'], ['deletions', 'حذف الحسابات']];
+function AdminStaff({ toast }) {
+  const [rows, setRows] = useState(null); const [err, setErr] = useState('');
+  const [f, setF] = useState({ email: '', name: '', perms: ['chat'] }); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setRows((await adminCall('staff_list')).staff); } catch (e) { setErr(e.message); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const togg = (arr, k) => (arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k]);
+  const add = async () => {
+    if (busy) return; if (!f.email.trim()) return toast('اكتب إيميل الموظف.'); if (!f.perms.length) return toast('اختار صلاحية واحدة على الأقل.');
+    setBusy(true); try { await adminCall('staff_add', { email: f.email.trim(), name: f.name.trim(), perms: f.perms }); setF({ email: '', name: '', perms: ['chat'] }); toast('اتضاف موظف الدعم.'); load(); } catch (e) { toast(e.message); } setBusy(false);
+  };
+  const upd = async (r, patch) => { try { await adminCall('staff_set', { uid: r.user_id, ...patch }); setRows((x) => x.map((y) => (y.user_id === r.user_id ? { ...y, ...patch } : y))); } catch (e) { toast(e.message); } };
+  const rm = async (r) => { if (!window.confirm('تشيل ' + (r.name || r.email) + ' من الدعم؟ (حسابه نفسه مش هيتمسح)')) return; try { await adminCall('staff_remove', { uid: r.user_id }); setRows((x) => x.filter((y) => y.user_id !== r.user_id)); toast('اتشال.'); } catch (e) { toast(e.message); } };
+  if (err) return <div className="card p-4 k-bad">{err}</div>;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold m-0">إضافة موظف دعم</h3>
+        <p className="muted text-sm m-0">الموظف لازم يكون عامل حساب على المنصة بنفس الإيميل. بعد ما تضيفه بيدخل بحسابه العادي وتظهرله لوحة فيها الأقسام اللي تختارها بس.</p>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <Field id="sp-email" label="إيميل الموظف"><input id="sp-email" className="input" dir="ltr" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+          <Field id="sp-name" label="الاسم اللي هيظهر للعميل في الرد"><input id="sp-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        </div>
+        <div className="flex gap-4 flex-wrap">{SP_PERMS.map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={f.perms.includes(k)} onChange={() => setF({ ...f, perms: togg(f.perms, k) })} />{l}</label>)}</div>
+        <div><button className="btn btn-primary" disabled={busy} onClick={add}>إضافة</button></div>
+      </div>
+      {!rows ? <p className="muted">جاري التحميل…</p> : rows.length === 0 ? <p className="muted">لسه مفيش موظفين دعم.</p> : rows.map((r) => (
+        <div key={r.user_id} className="card p-3 flex flex-col gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-between"><div><b>{r.name || '—'}</b> <span className="muted text-xs num" dir="ltr">{r.email}</span></div>{!r.active && <span className="pill k-bad">موقوف</span>}</div>
+          <div className="flex gap-4 flex-wrap">{SP_PERMS.map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(r.perms || []).includes(k)} onChange={() => upd(r, { perms: togg(r.perms || [], k) })} />{l}</label>)}</div>
+          <div className="flex gap-2 flex-wrap"><button className="btn btn-sm" onClick={() => upd(r, { active: !r.active })}>{r.active ? 'إيقاف' : 'تفعيل'}</button><button className="btn btn-sm btn-danger" onClick={() => rm(r)}>شيل من الدعم</button></div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -6571,6 +6806,7 @@ function Root() {
   const isStaffUrl = /[?&]staff=1/.test(location.search);
   const [authView, setAuthView] = useState(isStaffUrl ? 'login' : null);
   const [adm, setAdm] = useState(undefined); // undefined: بيتفحص | true | false
+  const [admInfo, setAdmInfo] = useState({ role: 'admin', perms: ['all'] });
   const [team, setTeam] = useState(undefined); // undefined: بيتفحص | null: مالك | {owner_id, role_id, active, name}
   const [view, setView] = useState(() => { try { return sessionStorage.getItem('view') === 'store' ? 'store' : 'admin'; } catch (e) { return 'admin'; } });
   const go = (v) => { setView(v); try { sessionStorage.setItem('view', v); } catch (e) {} };
@@ -6590,13 +6826,13 @@ function Root() {
       .then(({ data, error }) => { if (off) return; if (error) { const c = lsg('team:'); setTeam(c !== null ? c : (navigator.onLine === false ? 'offline' : null)); return; } lss('team:', data || false); setTeam(data || null); })
       .catch(() => { if (!off) { const c = lsg('team:'); setTeam(c !== null ? c : (navigator.onLine === false ? 'offline' : null)); } });
     sb.functions.invoke('admin-api', { body: { action: 'whoami' } })
-      .then(({ data, error }) => { if (off) return; if (error) { setAdm(!!lsg('adm:')); return; } const a = !!(data && data.admin); lss('adm:', a); setAdm(a); })
+      .then(({ data, error }) => { if (off) return; if (error) { setAdm(!!lsg('adm:')); const c = lsg('admi:'); if (c) setAdmInfo(c); return; } const a = !!(data && data.admin); const inf = { role: (data && data.role) || 'admin', perms: (data && data.perms) || ['all'] }; lss('adm:', a); lss('admi:', inf); setAdmInfo(inf); setAdm(a); })
       .catch(() => { if (!off) setAdm(!!lsg('adm:')); });
     return () => { off = true; };
   }, [uid]);
   if (!sb) return <SetupNeeded />;
   if (session === undefined) return <div className="min-h-screen flex items-center justify-center muted" style={{ flexDirection: "column", gap: 12 }}><LogoMark size={56} />جاري التحميل…</div>;
-  if (!session) return authView ? <AuthScreen key={authView} initialMode={authView} onBack={isStaffUrl ? null : () => setAuthView(null)} /> : <Landing onLogin={() => setAuthView('login')} onSignup={() => setAuthView('signup')} />;
+  if (!session) return authView ? <AuthScreen key={authView} initialMode={authView} onBack={isStaffUrl ? null : () => setAuthView(null)} /> : <><Landing onLogin={() => setAuthView('login')} onSignup={() => setAuthView('signup')} /><SupportChat /></>;
   if (recovering) return <ResetPassword onDone={() => { setRecovering(false); try { history.replaceState(null, '', location.pathname); } catch (e) {} }} />;
   if (team === 'offline') return <div className="min-h-screen flex items-center justify-center p-6"><div className="card p-6 text-center max-w-md"><p className="font-bold mt-0">مفيش نت والجهاز ده لسه ما فتحش الأداة أونلاين</p><p className="muted text-sm">افتحها مرة واحدة والنت شغال، وبعدها هتشتغل أوفلاين.</p><button className="btn btn-primary" onClick={() => location.reload()}>إعادة المحاولة</button></div></div>;
   if (adm === undefined || team === undefined) return <div className="min-h-screen flex items-center justify-center muted" style={{ flexDirection: "column", gap: 12 }}><LogoMark size={56} />جاري التحميل…</div>;
@@ -6604,8 +6840,8 @@ function Root() {
   const profile = { name: md.full_name || '', phone: md.phone || '', activity: md.activity || '', activityName: md.activity_name || '' };
   const logout = () => sb.auth.signOut();
   if (team && !team.active) return <div className="min-h-screen flex items-center justify-center p-6"><div className="card p-6 text-center max-w-md"><p className="font-bold mt-0">حسابك موقوف</p><p className="muted text-sm">تواصل مع صاحب المشروع عشان يفعّله تاني.</p><button className="btn" onClick={logout}>تسجيل الخروج</button></div></div>;
-  if (adm && view === 'admin') return <AdminApp key={'a' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onStore={() => go('store')} />;
-  return <App key={'s' + uid} userId={uid} ownerId={team ? team.owner_id : uid} member={team} email={session.user.email} profile={profile} onLogout={logout} onAdmin={adm && !team ? () => go('admin') : null} />;
+  if (adm && view === 'admin') return <AdminApp key={'a' + uid} userId={uid} email={session.user.email} profile={profile} onLogout={logout} onStore={() => go('store')} role={admInfo.role} perms={admInfo.perms} />;
+  return <><App key={'s' + uid} userId={uid} ownerId={team ? team.owner_id : uid} member={team} email={session.user.email} profile={profile} onLogout={logout} onAdmin={adm && !team ? () => go('admin') : null} /><SupportChat /></>;
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
