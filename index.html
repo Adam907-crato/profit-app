@@ -173,7 +173,11 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .spin { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-inline-end: .35em; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .toast-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 1rem; padding: 0 0 0 .6rem; opacity: .75; line-height: 1; }
-.toast-save { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: .3rem; border-color: var(--good, #2fa36b); }
+.toast { display: flex; align-items: center; gap: .5rem; border-color: var(--good, #2fa36b); }
+.toast-dot { color: var(--good, #2fa36b); }
+.toast-bad { border-color: var(--bad, #d64545); } .toast-bad .toast-dot { color: var(--bad, #d64545); }
+.toast-save { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } }
 /* ===== Landing page (3D) ===== */
 .lp { min-height: 100vh; background: var(--bg); color: var(--fg); overflow-x: hidden; position: relative; }
@@ -5735,10 +5739,10 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const [msg, setMsg] = useState('');
   const [cf, setCf] = useState(null);
   const t = useRef(null);
-  const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
+  const toast = useCallback((m) => { if (/^تم (ال)?حفظ/.test(m || '')) return; setSavedMsg(false); setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
   const [savedMsg, setSavedMsg] = useState(false); const savedT = useRef(null); const prevSync = useRef(sync); const wantSaved = useRef(false);
   useEffect(() => {
-    if (prevSync.current === 'saving' && sync === 'saved' && phase === 'ready') { setSavedMsg(true); clearTimeout(savedT.current); savedT.current = setTimeout(() => setSavedMsg(false), 4000); }
+    if (prevSync.current === 'saving' && sync === 'saved' && phase === 'ready') { setSavedMsg(true); setMsg(''); clearTimeout(savedT.current); savedT.current = setTimeout(() => setSavedMsg(false), 4000); }
     prevSync.current = sync;
   }, [sync, phase]);
   const saveCtx = useMemo(() => ({ sync }), [sync]);
@@ -5808,7 +5812,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           <button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button>
           <span className="hd-logo" style={{ flex: 1, minWidth: 0 }}>
             <Logo size={32} />
-            <span className={'sync-line text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>
+            {(!online || sync === 'error') && <span className={'sync-line text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>}
           </span>
           <ThemeToggle compact />
           <NotifBell state={state} setState={setState} owner={!member} />
@@ -5824,7 +5828,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
         <aside className={'side ' + (sideOpen ? 'open' : 'closed')}>
-          <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
+          <div className="side-top md:hidden"><Logo size={28} /><button type="button" className="btn btn-sm" onClick={toggleSide}>✕ إغلاق القائمة</button></div>
           <div className="side-me"><StoreAvatar st={state.settings} size={40} /><span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25, minWidth: 0 }}><span className="muted" style={{ fontSize: 11 }}>مرحبا</span><span className="truncate" style={{ fontWeight: 800 }}>{state.settings.storeName || (((profile && profile.name) || (member && member.name) || '') + '').trim().split(/\s+/)[0]}</span></span></div>
           <nav className="flex flex-col gap-1" aria-label="الأقسام">
             {navFor(state.settings, (k) => tabOk(k) && (k !== 'att' || !!member || !!state.settings.staff)).map(([gt, items]) => (
@@ -5874,8 +5878,8 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         {!member && !state.settings.onboarded && <Onboarding initial={{ ...state.settings, activity: state.settings.activity || (profile && profile.activity) || '', activityName: state.settings.activityName || (profile && profile.activityName) || '' }} onDone={finishOnb} />}
         {member && !skipAbs && <AbsencePrompt state={state} setState={setState} userId={userId} name={(profile && profile.name) || member.name || ''} onSkip={() => setSkipAbs(true)} />}
         {!member && tour && state.settings.onboarded && <TourModal onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
-        {msg && <div className="toast" role="status" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
-        {savedMsg && <div className="toast toast-save" role="status"><span className="k-good">●</span><span>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
+        {msg && <div className={'toast' + (/فشل|تعذر|خطأ|غلط/.test(msg) ? ' toast-bad' : '')} role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
+        {savedMsg && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
     </SaveCtx.Provider></ConfirmCtx.Provider>
@@ -6609,7 +6613,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
     <div className="md:flex md:gap-6 max-w-[1280px] mx-auto" style={{ paddingBlock: 16 }}>
       {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
       <aside className={'side ' + (sideOpen ? 'open' : 'closed')} style={{ top: 16 }}>
-        <button type="button" className="btn btn-sm md:hidden mb-2" onClick={toggleSide}>✕ إغلاق القائمة</button>
+        <div className="side-top md:hidden"><Logo size={28} /><button type="button" className="btn btn-sm" onClick={toggleSide}>✕ إغلاق القائمة</button></div>
         <div className="px-2 mb-3 flex items-center gap-2"><LogoMark size={34} /><div><div className="display font-extrabold text-lg">لوحة الأدمن</div><div className="lp-word muted text-xs" dir="ltr">mohaseb</div></div></div>
         <nav className="flex flex-col gap-1" aria-label="أقسام الأدمن">
           {nav.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}{k === 'chat' && chatN > 0 && <span className="pill k-bad" style={{ marginInlineStart: 'auto' }}><span className="num">{chatN}</span></span>}</button>)}
@@ -6639,7 +6643,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
           : page === 'users' ? <AdminUsers users={users} reload={load} myId={userId} toast={toast} q={q} setQ={setQ} />
           : <AdminSuppliers users={users} toast={toast} />}
       </main>
-      {msg && <div className="toast" role="status" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
+      {msg && <div className={'toast' + (/فشل|تعذر|خطأ|غلط/.test(msg) ? ' toast-bad' : '')} role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
     </div>
   );
 }
@@ -6842,13 +6846,20 @@ function SaveBtn({ onClick, children, className, disabled, ...rest }) {
   const { sync } = useContext(SaveCtx);
   const [busy, setBusy] = useState(false); const alive = useRef(true); const cap = useRef(null);
   useEffect(() => () => { alive.current = false; clearTimeout(cap.current); }, []);
-  useEffect(() => { if (busy && sync === 'saved') { const t = setTimeout(() => { if (alive.current) setBusy(false); }, 350); return () => clearTimeout(t); } return undefined; }, [sync, busy]);
+  const sawSave = useRef(false);
+  useEffect(() => { if (busy && sync === 'saving') sawSave.current = true; }, [sync, busy]);
+  useEffect(() => { if (busy && sync === 'saved' && sawSave.current) { const t = setTimeout(() => { if (alive.current) setBusy(false); }, 350); return () => clearTimeout(t); } return undefined; }, [sync, busy]);
   const run = async (e) => {
     if (busy) return;
+    if (e && e.persist) e.persist();
+    setBusy(true);
+    await new Promise((r) => setTimeout(r, 160)); // نسيب "جاري الحفظ…" تبان قبل ما النافذة تتقفل
+    if (!alive.current) return;
     let r;
-    try { r = onClick && onClick(e); if (r && typeof r.then === 'function') { setBusy(true); r = await r; } } catch (er) { if (alive.current) setBusy(false); throw er; }
+    try { r = onClick && onClick(e); if (r && typeof r.then === 'function') r = await r; } catch (er) { if (alive.current) setBusy(false); throw er; }
     if (r === false) { if (alive.current) setBusy(false); return; }
-    if (alive.current) { setBusy(true); clearTimeout(cap.current); cap.current = setTimeout(() => { if (alive.current) setBusy(false); }, 9000); }
+    sawSave.current = sync === 'saving';
+    if (alive.current) { clearTimeout(cap.current); cap.current = setTimeout(() => { if (alive.current) setBusy(false); }, 9000); setTimeout(() => { if (alive.current && !sawSave.current) setBusy(false); }, 1000); }
   };
   return <button type="button" {...rest} className={className || 'btn btn-primary'} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? <><span className="spin" aria-hidden="true" />جاري الحفظ…</> : children}</button>;
 }
