@@ -6328,7 +6328,7 @@ function AdminActs({ users, toast }) {
         {names.length === 0 ? <p className="muted m-0">مفيش أنشطة جديدة لسه.</p> : <div className="flex flex-wrap gap-2">{names.map(([k, n]) => <span key={k} className="pill">{k} • <span className="num">{n}</span></span>)}</div>}</section>
       {othersAll.length > 0 && <div className="flex gap-2 flex-wrap items-center"><DoneFilter f={f} setF={setF} openN={othersAll.filter((u) => !mk[u.id]).length} doneN={othersAll.filter((u) => mk[u.id]).length} /><DupBar info={di} hide={hideDup} setHide={setHideDup} /></div>}
       {others.length > 0 && <div className="card p-2 overflow-x-auto"><table className="tbl" style={{ minWidth: 640 }}><thead><tr><th>النشاط</th><th>العميل</th><th>المتجر</th><th>الموبايل</th><th>سجّل</th><th>الحالة</th></tr></thead><tbody>
-        {others.map((u) => <tr key={u.id}><td><b>{u.activity_name || '—'}</b> <DupBadge i={di.get(u)} /></td><td>{u.name || u.email}</td><td>{u.store || '—'}</td><td className="num" dir="ltr">{u.phone || '—'} {u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، شفنا إن نشاطك "' + (u.activity_name || '') + '". إيه اللي محتاجه في المنصة لنشاطك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</td><td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td><td>{mk[u.id] ? <span className="flex items-center gap-1 flex-wrap"><DoneBadge /><button className="btn btn-sm" onClick={() => setMk(u.id, false, toast)}>رجّع</button></span> : <button className="btn btn-sm btn-primary" onClick={() => setMk(u.id, true, toast)}>متحررة ✓</button>}</td></tr>)}
+        {others.map((u) => <tr key={u.id}><td><b>{u.activity_name || '—'}</b> <DupBadge i={di.get(u)} /></td><td>{u.name || u.email}</td><td>{u.store || '—'}</td><td className="num" dir="ltr">{u.phone || '—'} {u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، شفنا إن نشاطك "' + (u.activity_name || '') + '". إيه اللي محتاجه في المنصة لنشاطك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</td><td className="num">{u.created_at ? fmtDate(u.created_at) : '—'}</td><td>{mk[u.id] ? <span className="flex items-center gap-1 flex-wrap"><DoneBadge /><button className="btn btn-sm" onClick={() => setMk(u.id, false, toast)}>رجّع</button></span> : <button className="btn btn-sm btn-primary" onClick={() => setMk(u.id, true, toast)}>اتنفذت ✓</button>}</td></tr>)}
       </tbody></table></div>}
       <section className="card p-4"><h3 className="font-bold mt-0">عملاء لسه ما حددوش نشاطهم ({none.length})</h3>
         {none.length === 0 ? <p className="muted m-0">الكل حدد نشاطه.</p> : <div className="flex flex-col gap-1 text-sm">{none.slice(0, 50).map((u) => <div key={u.id} className="flex gap-2 items-center flex-wrap"><span>{u.name || u.email}</span>{u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، ممكن تحدد نشاطك من الإعدادات ← نشاطي عشان نظهرلك اللي يناسبك؟')} target="_blank" rel="noopener noreferrer">واتساب</a> : null}</div>)}</div>}</section>
@@ -6342,7 +6342,7 @@ function useMarks(kind) {
   return [m, set];
 }
 function DoneFilter({ f, setF, openN, doneN }) {
-  return <div className="seg" role="group" aria-label="تصفية">{[['open', 'غير متحررة (' + openN + ')'], ['done', 'متحررة (' + doneN + ')'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>;
+  return <div className="seg" role="group" aria-label="تصفية">{[['open', 'لسه ماتنفذتش (' + openN + ')'], ['done', 'اتنفذت (' + doneN + ')'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>;
 }
 const normK = (t) => String(t || '').toLowerCase().replace(/[\s\u064B-\u0652\u0640.,،؛:!؟?"'()\-_/\\]+/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 // بيعلّم المتكرر: أول ظهور في القايمة هو الأصلي، والباقي "متكرر"
@@ -6358,7 +6358,7 @@ function DupBar({ info, hide, setHide }) {
   return <button type="button" className={'btn btn-sm' + (hide ? ' btn-primary' : '')} aria-pressed={hide} onClick={() => setHide(!hide)}>{hide ? 'إظهار المتكرر' : 'إخفاء المتكرر (' + n + ')'}</button>;
 }
 const DupBadge = ({ i }) => (i && i.dup ? <span className="pill k-warn" style={{ fontWeight: 700 }}>متكرر <span className="num">×{i.n}</span></span> : null);
-const DoneBadge = () => <span className="pill k-good" style={{ fontWeight: 700 }}>✓ متحررة</span>;
+const DoneBadge = () => <span className="pill k-good" style={{ fontWeight: 700 }}>✓ اتنفذت</span>;
 function AdminFeedback({ toast, users }) {
   const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [f, setF] = useState('open'); const [hideDup, setHideDup] = useState(false);
   const load = async () => { try { setRows((await adminCall('feedback_list')).feedback); } catch (e) { setErr(e.message); } };
@@ -6380,7 +6380,7 @@ function AdminFeedback({ toast, users }) {
         <div style={{ whiteSpace: 'pre-wrap' }}>{r.text}</div>
         <div className="flex gap-2 flex-wrap">{(() => { const u = (users || []).find((x) => x.id === r.user_id); return u && u.phone ? <a className="btn btn-sm" href={waLink(u.phone, 'أهلاً ' + (u.name || '') + '، وصلتنا ملاحظتك: "' + r.text.slice(0, 80) + '". شكراً ليك.')} target="_blank" rel="noopener noreferrer">واتساب العميل</a> : null; })()}
           {r.status === 'new' && <button className="btn btn-sm" onClick={() => mark(r.id, 'seen')}>اتشافت</button>}
-          {!isDone(r) && <button className="btn btn-sm btn-primary" onClick={() => mark(r.id, 'done')}>متحررة ✓</button>}
+          {!isDone(r) && <button className="btn btn-sm btn-primary" onClick={() => mark(r.id, 'done')}>اتنفذت ✓</button>}
           {r.status !== 'new' && <button className="btn btn-sm" onClick={() => mark(r.id, 'new')}>رجّعها جديدة</button>}
           <button className="btn btn-sm btn-danger" onClick={() => del(r.id)}>حذف</button></div>
       </div>)}
@@ -6399,7 +6399,7 @@ function AdminDeletions({ toast }) {
       <div className="flex gap-2 flex-wrap items-center"><DoneFilter f={f} setF={setF} openN={rows.filter((r) => !mk[r.id]).length} doneN={rows.filter((r) => mk[r.id]).length} /><DupBar info={di} hide={hideDup} setHide={setHideDup} /></div>
       {list.length === 0 && <p className="muted">{rows.length === 0 ? 'محدش حذف حسابه لحد دلوقتي.' : 'مفيش حاجة هنا.'}</p>}
       {list.map((r) => <div key={r.id} className="card p-3 flex flex-col gap-1"><div className="muted text-xs flex items-center gap-2 flex-wrap">{mk[r.id] && <DoneBadge />}<DupBadge i={di.get(r)} /><span>{r.name || '—'} · {actLabel(r.activity) || 'نشاط غير محدد'} · <span dir="ltr">{r.email}</span> · {r.created_at ? fmtDate(r.created_at) : ''}</span></div><div style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</div>
-        <div className="flex gap-2">{mk[r.id] ? <button className="btn btn-sm" onClick={() => setMk(r.id, false, toast)}>رجّعها غير متحررة</button> : <button className="btn btn-sm btn-primary" onClick={() => setMk(r.id, true, toast)}>متحررة ✓</button>}</div></div>)}
+        <div className="flex gap-2">{mk[r.id] ? <button className="btn btn-sm" onClick={() => setMk(r.id, false, toast)}>رجّعها لسه ماتنفذتش</button> : <button className="btn btn-sm btn-primary" onClick={() => setMk(r.id, true, toast)}>اتنفذت ✓</button>}</div></div>)}
     </div>
   );
 }
