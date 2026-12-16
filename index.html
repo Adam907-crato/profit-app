@@ -4830,7 +4830,8 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           () => { setState(() => next); toast('تمت استعادة النسخة الاحتياطية'); }, 'استعادة');
       } catch (err) { toast('تعذر قراءة الملف. تأكد أنه JSON صحيح.'); }
     };
-    rd.readAsText(f); e.target.value = '';
+    rd.onerror = () => toast('تعذر قراءة الملف. جرّب تختاره من تاني.');
+    const inp = e.target; rd.readAsText(f); setTimeout(() => { try { inp.value = ''; } catch (x) {} }, 2000);
   };
   const clearAll = () => ask('سيتم مسح كل المنتجات والأوردرات والعملاء والإعلانات نهائياً. نزّل نسخة احتياطية قبل المتابعة. هل تريد المسح؟',
     () => { setState((x) => { const k = x.settings; return migrate({ settings: { storeName: k.storeName, logo: k.logo, activity: k.activity, activityName: k.activityName, biz: k.biz, branches: k.branches, staff: k.staff, suppliers: k.suppliers, eo: k.eo, onboarded: true, tourDone: true } }); }); toast('تم مسح كل البيانات'); }, 'مسح كل البيانات');
@@ -4962,7 +4963,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
             <div className="flex gap-2 flex-wrap">
               <button className="btn btn-primary" onClick={exportJson}>⬇ تصدير نسخة احتياطية (JSON)</button>
               <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استعادة نسخة احتياطية</button>
-              <input ref={fileRef} id="restore-file" type="file" accept=".json,application/json" className="hidden" onChange={restore} />
+              <input ref={fileRef} id="restore-file" type="file" className="hidden" onChange={restore} />
             </div>
           </section>
           <section className="card p-4 flex flex-col gap-3">
@@ -6459,7 +6460,7 @@ function AdminBackup({ toast }) {
       <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold mt-0 mb-0">2) رجّع من نسخة</h3>
         <p className="muted text-sm m-0">ارفع ملف النسخة وكل حساب بيرجعله اللي ليه. بيدوّر على الحساب بالمعرّف أو بالإيميل. مفيش حاجة بتتمسح، السجلات بتتبدّل أو بتتضاف بس.</p>
         <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={mkUsers} onChange={(e) => setMkUsers(e.target.checked)} /> اعمل الحسابات الناقصة (العميل يدخل بـ "نسيت كلمة السر")</label>
-        <input type="file" accept="application/json,.json" onChange={(e) => { pick(e.target.files && e.target.files[0]); e.target.value = ''; }} />
+        <input type="file" onChange={(e) => { const inp = e.target; pick(inp.files && inp.files[0]); setTimeout(() => { try { inp.value = ''; } catch (x) {} }, 2000); }} />
         {file && <p className="text-sm m-0">الملف: <b>{file.name}</b> — <span className="num">{file.j.users.length}</span> حساب، <span className="num">{file.recs}</span> سجل، تاريخ النسخة <span className="num">{(file.j.created_at || '').slice(0, 10)}</span></p>}
         <div><button className="btn btn-danger-solid" disabled={!file || !!busy} onClick={doRestore}>{busy === 'restore' ? 'بسترجع…' : 'ابدأ الاسترجاع'}</button></div></section>
       {prog && <p className="muted text-sm m-0" role="status">{prog}</p>}
