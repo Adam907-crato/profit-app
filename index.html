@@ -5846,6 +5846,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   }, []);
   useEffect(() => {
     if (phase !== 'ready' || !state.inbox.length) return;
+    if (planBlock('orders_month', monthOrderCount(state.orders))) return; // وصلت لحد الأوردرات: الأوردرات الجاية من المتجر بتستنى لحد الترقية
     const r = processInbox(state);
     if (r.changed) { setState(() => r.st); if (r.added) toast(`وصل ${r.added} أوردر جديد من إيزي أوردرز`); }
   }, [phase, state.inbox]);
