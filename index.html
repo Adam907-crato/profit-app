@@ -1999,6 +1999,7 @@ function Products({ state, setState, toast }) {
     ask(`حذف ${ids.size} منتج؟ الأوردرات السابقة تحتفظ ببياناتها.`, () => { setState((s) => ({ ...s, products: s.products.filter((x) => !ids.has(x.id)) })); sel.stop(); toast('تم حذف المنتجات المحددة'); });
   };
   const save = (p) => {
+    if (!state.products.some((x) => x.id === p.id)) { const m = planBlock('products', state.products.length); if (m) return toast(m); }
     setState((s) => {
       const exists = s.products.some((x) => x.id === p.id);
       return { ...s, products: exists ? s.products.map((x) => (x.id === p.id ? p : x)) : [...s.products, p] };
@@ -2898,6 +2899,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     const no = f.no.trim();
     if (!no) return setErr('اكتب رقم الأوردر.');
     if (state.orders.some((x) => x.no === no && (!initial || x.id !== initial.id))) return setErr('رقم الأوردر مسجل من قبل.');
+    if (!initial) { const m = planBlock('orders_month', monthOrderCount(state.orders)); if (m) return setErr(m); }
     if (!f.name.trim()) return setErr('اكتب اسم العميل.');
     if (!validPhone(phoneN)) return setErr('اكتب رقم هاتف صحيح (10 أرقام على الأقل).');
     if (!f.governorate.trim()) return setErr('اكتب المحافظة.');
@@ -4343,6 +4345,7 @@ function TeamSection({ state, setSt, toast }) {
   const add = async () => {
     const role_id = f.role_id || (roles[0] && roles[0].id);
     if (!role_id) return toast('أضف دور الأول.');
+    { const m = planBlock('team', members.length); if (m) return toast(m); }
     setBusy(true);
     try { await teamCall('create', { name: f.name, phone: f.phone, password: f.password, role_id }); setMade({ name: f.name, phone: normPhone(f.phone), password: f.password }); setF({ name: '', phone: '', password: genPw(), role_id: f.role_id }); await load(); }
     catch (e) { toast(e.message || 'تعذر الإضافة'); }
@@ -4644,6 +4647,7 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
     if (!items.length) return toast('السلة فاضية.');
     if (needShift) return toast('افتح الوردية الأول.');
     if (!payId) return toast('مفيش طريقة دفع شغالة. فعّل واحدة من الإعدادات.');
+    { const m = planBlock('orders_month', monthOrderCount(state.orders)); if (m) return toast(m); }
     if (payId === 'credit' && (cust.name.trim().length < 2 || !/^01[0125]\d{8}$/.test(normPhone(cust.phone)))) return toast('البيع الآجل محتاج اسم العميل وموبايله.');
     const dep = payId === 'credit' ? Math.max(0, Number(cr.deposit) || 0) : 0;
     if (dep > total) return toast('المقدم أكبر من إجمالي الفاتورة.');
@@ -4820,7 +4824,7 @@ function BranchesEditor({ state, setSt, toast }) {
   const [name, setName] = useState('');
   const used = (id) => state.batches.filter((b) => branchOf(b) === id).length + state.orders.filter((o) => (o.branchId || 'main') === id && o.channel === 'pos').length;
   const upd = (id, p) => setSt({ branchList: list.map((b) => (b.id === id ? { ...b, ...p } : b)) });
-  const add = () => { const n = name.trim(); if (!n) return; if (list.some((b) => b.name === n)) return toast('فيه فرع بنفس الاسم.'); setSt({ branchList: [...list, { id: 'b_' + uid(), name: n, on: true }] }); setName(''); };
+  const add = () => { const n = name.trim(); if (!n) return; if (list.some((b) => b.name === n)) return toast('فيه فرع بنفس الاسم.'); { const m = planBlock('branches', list.length + 1); if (m) return toast(m); } setSt({ branchList: [...list, { id: 'b_' + uid(), name: n, on: true }] }); setName(''); };
   return (
     <section className="card p-4 flex flex-col gap-3">
       <div><h3 className="font-bold">الفروع</h3><p className="muted text-sm m-0">كل فرع ليه مخزونه ومبيعاته. لما تسجّل مخزون جديد بتختار هو في أنهي فرع. والكاشير بيبيع من مخزون فرعه بس.</p></div>
@@ -4896,6 +4900,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const newTok = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); };
   useEffect(() => {
     if (sec !== 'connect' || tok) return;
+    if (planBlock('webhook', 0)) { setTokErr(planBlock('webhook', 0)); return; }
     let off = false;
     (async () => {
       try {
@@ -4910,7 +4915,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
     })();
     return () => { off = true; };
   }, [userId, sec]);
-  const regenTok = () => ask('تغيير الرابط هيوقف الرابط القديم، وهتحتاج تحط الرابط الجديد في إعدادات المتجر. متابعة؟', async () => {
+  const regenTok = () => planBlock('webhook', 0) ? toast(planBlock('webhook', 0)) : ask('تغيير الرابط هيوقف الرابط القديم، وهتحتاج تحط الرابط الجديد في إعدادات المتجر. متابعة؟', async () => {
     const t = newTok();
     const w = await sb.from('webhook_tokens').upsert({ user_id: userId, token: t }, { onConflict: 'user_id' });
     if (w.error) return toast('تعذر التغيير: ' + w.error.message);
@@ -4940,7 +4945,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="الصيانة والضمان (تذاكر صيانة وفحص سيريال)"><input type="checkbox" className="selbox" aria-label="الصيانة والضمان" checked={repairsOn(st)} onChange={(e) => setSt({ repairs: e.target.checked })} /></SetRow>
           {isRest(st) && <SetRow title="طباعة تذكرة المطبخ" hint="بتفتح تذكرة جاهزة للطباعة بعد ما تبعت الأصناف للمطبخ."><input type="checkbox" className="selbox" aria-label="طباعة تذكرة المطبخ" checked={st.kitchenPrint !== false} onChange={(e) => setSt({ kitchenPrint: e.target.checked })} /></SetRow>}
           {isRest(st) && <SetRow title="عدد الطاولات" hint="بتظهر في صفحة الطاولات."><input type="number" min="0" max="60" className="input" style={{ width: 100 }} value={st.tables} onChange={(e) => setSt({ tables: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })} /></SetRow>}
-          {st.biz !== 'online' && <SetRow title="عندي أكتر من فرع"><input type="checkbox" className="selbox" aria-label="عندي أكتر من فرع" checked={st.branches} onChange={(e) => setSt({ branches: e.target.checked })} /></SetRow>}
+          {st.biz !== 'online' && <SetRow title="عندي أكتر من فرع"><input type="checkbox" className="selbox" aria-label="عندي أكتر من فرع" checked={st.branches} onChange={(e) => { if (e.target.checked) { const m = planBlock('branches', 1); if (m) return toast(m); } setSt({ branches: e.target.checked }); }} /></SetRow>}
           {st.biz !== 'shop' && <SetRow title="بستقبل أوردرات من متجر إلكتروني" hint="بيظهر قسم الربط والشحن."><input type="checkbox" className="selbox" aria-label="بستقبل أوردرات من متجر إلكتروني" checked={st.eo} onChange={(e) => setSt({ eo: e.target.checked })} /></SetRow>}
           <SetRow title="فيه ناس بتشتغل معايا"><input type="checkbox" className="selbox" aria-label="فيه ناس بتشتغل معايا" checked={st.staff} onChange={(e) => setSt({ staff: e.target.checked })} /></SetRow>
           <SetRow title="بشتري من موردين / مصانع" hint="بيظهر قسم الموردين."><input type="checkbox" className="selbox" aria-label="بشتري من موردين" checked={st.suppliers} onChange={(e) => setSt({ suppliers: e.target.checked })} /></SetRow>
@@ -5737,7 +5742,7 @@ const NAV_GROUPS = [
   ['المطعم', [['rest', 'الطاولات والطلبات', '🍽'], ['kitchen', 'شاشة المطبخ', '👨‍🍳']]],
   ['الصيانة', [['repairs', 'الصيانة والضمان', '🔧']]],
   ['الحسابات', [['expenses', 'المصروفات اليومية', '💸'], ['debts', 'الديون والأقساط', '🧾'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔']]],
-  ['النظام', [['feedback', 'ملاحظاتك', '💬'], ['settings', 'الإعدادات', '⚙']]],
+  ['النظام', [['sub', 'اشتراكي', '💳'], ['feedback', 'ملاحظاتك', '💬'], ['settings', 'الإعدادات', '⚙']]],
 ];
 const NAV = [...NAV_GROUPS.flatMap((g) => g[1]), ['profile', 'الملف الشخصي', '👤']];
 // أقسام بتظهر حسب نوع نشاط العميل (من أسئلة البداية، وبتتعدل من الإعدادات)
@@ -5755,7 +5760,7 @@ const modOn = (st, k) => {
   if (k === 'suppliers') return !!st.suppliers;
   return true;
 };
-const navFor = (st, ok) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]) && (!ok || ok(n[0]))).map((n) => (n[0] === 'products' && PROD_LABEL[st.activity] ? [n[0], PROD_LABEL[st.activity], n[2]] : n))]).filter((g) => g[1].length);
+const navFor = (st, ok) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]) && planOn(n[0]) && (!ok || ok(n[0]))).map((n) => (n[0] === 'products' && PROD_LABEL[st.activity] ? [n[0], PROD_LABEL[st.activity], n[2]] : n))]).filter((g) => g[1].length);
 const HINTS = {
   dash: 'ملخص سريع لأرباحك. اختار الفترة من فوق.',
   orders: 'سجّل أوردراتك هنا أو استوردها، وغيّر حالتها لما تتحرك.',
@@ -5776,6 +5781,7 @@ const HINTS = {
   debts: 'اللي على العملاء ليك، واللي عليك للموردين. سجّل الدين والدفعات والأقساط.',
   settings: 'كل ضبط الأداة في مكان واحد: المحاسبة، المخزون، الشحن، الربط، والنسخ الاحتياطي.',
   profile: 'بياناتك الشخصية، الإيميل، وكلمة المرور.',
+  sub: 'باقتك الحالية، وتجديد الاشتراك أو الترقية.',
   att: 'الحضور والانصراف، المرتبات والسلف، ومكان الموظفين.',
 };
 
@@ -5783,7 +5789,8 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const { state, setState, phase, sync, syncErr, refresh, online } = useCloudStore(ownerId || userId, member ? member.role_id : null);
   const role = member ? (state.settings.roles || []).find((r) => r.id === member.role_id) : null;
   const perms = member ? (role ? role.perms : {}) : null;
-  const tabOk = (k) => !member || k === 'profile' || k === 'att' || k === 'feedback' || (k !== 'settings' && !!perms['tab_' + k]);
+  const tabOk0 = (k) => !member || k === 'profile' || k === 'att' || k === 'feedback' || (k !== 'settings' && !!perms['tab_' + k]);
+  const tabOk = (k) => (k === 'sub' ? (!member || locked) : (locked ? k === 'profile' : tabOk0(k)));
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   FREE_SHIPPING_THRESHOLD = state.settings.condThreshold;
@@ -5804,6 +5811,11 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     prevSync.current = sync;
   }, [sync, phase]);
   const saveCtx = useMemo(() => ({ sync }), [sync]);
+  const [bill, setBill] = useState(null);
+  const loadBill = useCallback(() => (sb ? billingCall('status').then(setBill).catch(() => setBill({ enabled: false, failed: true })) : Promise.resolve()), []);
+  useEffect(() => { loadBill(); }, [loadBill]);
+  const locked = !!(bill && bill.enabled && !bill.exempt && !bill.active);
+  PLAN = bill && bill.enabled && !bill.exempt && bill.active && bill.features ? { limits: bill.limits || {}, features: bill.features } : null;
   const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
   useEffect(() => { if (phase === 'ready' && !member && state.settings.onboarded && !state.settings.tourDone && !state.products.length && !state.orders.length) setTour(true); }, [phase, state.settings.onboarded]);
@@ -5843,6 +5855,11 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     return () => clearInterval(h);
   }, [phase, sync, refresh, tab]);
   const clearDemo = () => ask('مسح بيانات المثال (المنتجات والأوردرات والإعلانات التجريبية)؟', () => { setState(() => migrate({})); toast('تم مسح بيانات المثال'); }, 'مسح بيانات المثال');
+  useEffect(() => {
+    if (!bill) return;
+    if (locked && tab !== 'sub' && tab !== 'profile') setTab('sub');
+    else if (!locked && PLAN && !planOn(tab) && PLAN_FEAT[tab]) { setTab('dash'); toast('القسم ده مش موجود في باقتك. رقّي باقتك من "اشتراكي".'); }
+  }, [bill, tab]);
   const title = (NAV.find((n) => n[0] === tab) || NAV[0])[1];
 
   if (phase !== 'ready') {
@@ -5906,6 +5923,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
             <h1 className="text-2xl font-extrabold m-0 mb-1">{title}</h1>
             {HINTS[tab] && <p className="muted text-sm m-0">{HINTS[tab]}</p>}
           </div>
+          {bill && bill.enabled && bill.active && !bill.exempt && tab !== 'sub' && !bill.member && daysLeft(bill.active.ends_at) <= 3 && <div className="alert-risk mb-4 flex items-center justify-between gap-3 flex-wrap text-sm"><span>⏰ اشتراكك {daysLeft(bill.active.ends_at) <= 0 ? 'بيخلص النهارده' : 'فاضل عليه ' + daysLeft(bill.active.ends_at) + ' يوم'}. جدّد علشان الأداة ما تقفلش.</span><button className="btn btn-sm btn-primary" onClick={() => setTab('sub')}>جدّد دلوقتي</button></div>}
           {state.demo && (
             <div className="card p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-sm" style={{ borderColor: 'var(--accent)' }}>
               <span>هذه بيانات مثال لتجربة الأداة. امسحها لتبدأ ببياناتك.</span>
@@ -5931,6 +5949,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           {tab === 'kitchen' && <KitchenPage state={state} setState={setState} />}
           {tab === 'debts' && <DebtsPage state={state} setState={setState} toast={toast} />}
           {tab === 'expenses' && <ExpensesPage state={state} setState={setState} toast={toast} who={(profile && profile.name) || (member && member.name) || ''} />}
+          {tab === 'sub' && <SubscriptionPage bill={bill} reload={loadBill} toast={toast} locked={locked} />}
           {tab === 'feedback' && <FeedbackPage userId={userId} email={email} activity={state.settings.activity} toast={toast} />}
           {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} isMember={!!member} />}
         </main>
@@ -6373,7 +6392,7 @@ function AdminUser({ u, myId, onClose, onChanged, toast, staff, onOpen }) {
     </Modal>
   );
 }
-const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦'], ['chat', 'الدعم والشات', '🎧'], ['staff', 'موظفو الدعم', '👥']];
+const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦'], ['chat', 'الدعم والشات', '🎧'], ['staff', 'موظفو الدعم', '👥'], ['plans', 'الباقات', '💳']];
 function AdminActs({ users, toast }) {
   const [f, setF] = useState('open'); const [mk, setMk] = useMarks('act'); const [hideDup, setHideDup] = useState(false);
   const owners = users.filter((u) => !u.staff_of);
@@ -6660,7 +6679,8 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
   const nav = AD_NAV.filter(([k]) => (isSup ? (AD_STAFF_PAGE[k] && okPerm(k)) : true));
   const [users, setUsers] = useState(null); const [err, setErr] = useState('');
   const [page, setPage] = useState(isSup ? (nav[0] ? nav[0][0] : 'none') : 'over'); const [q, setQ] = useState('');
-  const [chatN, setChatN] = useState(0);
+  const [chatN, setChatN] = useState(0); const [plansN, setPlansN] = useState(0);
+  useEffect(() => { if (isSup) return undefined; let off = false; const f = () => billingCall('subs_pending_count').then((d) => { if (!off) setPlansN(d.pending || 0); }).catch(() => {}); f(); const t = setInterval(f, 60000); return () => { off = true; clearInterval(t); }; }, [isSup]);
   const [msg, setMsg] = useState(''); const t = useRef(null);
   const toast = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
   const load = useCallback(async () => { setErr(''); if (isSup) { setUsers([]); return; } try { const d = await adminCall('list_users'); setUsers(d.users); } catch (e) { setErr(e.message); } }, [isSup]);
@@ -6676,7 +6696,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
         <div className="side-top md:hidden"><Logo size={28} /><button type="button" className="btn btn-sm" onClick={toggleSide}>✕ إغلاق القائمة</button></div>
         <div className="px-2 mb-3 flex items-center gap-2"><LogoMark size={34} /><div><div className="display font-extrabold text-lg">لوحة الأدمن</div><div className="lp-word muted text-xs" dir="ltr">mohaseb</div></div></div>
         <nav className="flex flex-col gap-1" aria-label="أقسام الأدمن">
-          {nav.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}{k === 'chat' && chatN > 0 && <span className="pill k-bad" style={{ marginInlineStart: 'auto' }}><span className="num">{chatN}</span></span>}</button>)}
+          {nav.map(([k, l, ic]) => <button key={k} className={'nav-btn ' + (page === k ? 'on' : '')} onClick={() => { setPage(k); sidePick(); }} aria-current={page === k ? 'page' : undefined}><span aria-hidden="true">{ic}</span>{l}{k === 'chat' && chatN > 0 && <span className="pill k-bad" style={{ marginInlineStart: 'auto' }}><span className="num">{chatN}</span></span>}{k === 'plans' && plansN > 0 && <span className="pill k-bad" style={{ marginInlineStart: 'auto' }}><span className="num">{plansN}</span></span>}</button>)}
         </nav>
         <div className="px-2 mt-3 text-xs flex flex-col gap-1">
           {profile && profile.name && <div className="font-semibold truncate">{profile.name}</div>}
@@ -6695,6 +6715,7 @@ function AdminApp({ userId, email, profile, onLogout, onStore, role, perms }) {
           : page === 'none' ? <p className="muted">لسه معندكش صلاحيات. اطلب من الأدمن يضيفلك.</p>
           : page === 'chat' ? <AdminChat toast={toast} onCount={setChatN} />
           : page === 'staff' && !isSup ? <AdminStaff toast={toast} />
+          : page === 'plans' && !isSup ? <AdminPlans toast={toast} onPending={setPlansN} />
           : page === 'over' ? <AdminOverview users={users} setPage={setPage} setQ={setQ} />
           : page === 'acts' ? <AdminActs users={users} toast={toast} />
           : page === 'feedback' ? <AdminFeedback toast={toast} users={users} />
@@ -7011,6 +7032,326 @@ function SaveBtn({ onClick, children, className, disabled, ...rest }) {
     if (alive.current) { clearTimeout(cap.current); cap.current = setTimeout(() => { if (alive.current) setBusy(false); }, 9000); setTimeout(() => { if (alive.current && !sawSave.current) setBusy(false); }, 1000); }
   };
   return <button type="button" {...rest} className={className || 'btn btn-primary'} disabled={disabled || busy} aria-busy={busy} onClick={run}>{busy ? <><span className="spin" aria-hidden="true" />جاري الحفظ…</> : children}</button>;
+}
+
+/* ===== الباقات والاشتراكات ===== */
+async function billingCall(action, params = {}) {
+  const { data, error } = await sb.functions.invoke('billing-api', { body: { action, ...params } });
+  if (error) {
+    let m = error.message || 'خطأ';
+    try { if (error.context && error.context.json) { const j = await error.context.json(); if (j && j.error) m = j.error; } } catch (e) {}
+    throw new Error(m);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+let PLAN = null; // {limits, features} بس لما الباقات شغالة وعند العميل اشتراك
+const PLAN_FEAT = { pos: 'pos', inventory: 'inventory', suppliers: 'suppliers', debts: 'debts', repairs: 'repairs', rest: 'rest', kitchen: 'rest', att: 'att', reports: 'reports', winners: 'winners', profit: 'profit', ship: 'ship', customers: 'customers', expenses: 'expenses' };
+const planOn = (k) => !PLAN || !PLAN_FEAT[k] || PLAN.features[PLAN_FEAT[k]] === true;
+const PLAN_LBL = { orders_month: 'أوردر في الشهر', products: 'منتج', team: 'موظف', branches: 'فرع' };
+const PLAN_FEAT_ONLY = { webhook: 'الربط مع المتجر', branches: 'تعدد الفروع', team: 'فريق العمل' };
+// بيرجّع رسالة لو العميل وصل للحد (أو الميزة مش في باقته)، وإلا فاضي
+const planBlock = (kind, current) => {
+  if (!PLAN) return '';
+  if (PLAN_FEAT_ONLY[kind] && PLAN.features[kind] !== true) return PLAN_FEAT_ONLY[kind] + ' مش موجودة في باقتك. رقّي باقتك من "اشتراكي".';
+  const lim = PLAN.limits[kind];
+  if (lim === undefined || lim === null) return '';
+  return current >= lim ? `وصلت للحد الأقصى في باقتك (${lim} ${PLAN_LBL[kind] || ''}). رقّي باقتك من "اشتراكي".` : '';
+};
+const monthOrderCount = (orders) => { const d = new Date(); const s = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); return (orders || []).filter((o) => o.createdAt >= s).length; };
+const PLAN_LIMITS = [['orders_month', 'الأوردرات في الشهر'], ['products', 'عدد المنتجات'], ['team', 'عدد الموظفين'], ['branches', 'عدد الفروع (شامل الرئيسي)']];
+const PLAN_FEATS = [['pos', 'الكاشير'], ['inventory', 'المخزون'], ['suppliers', 'الموردين'], ['debts', 'الديون والأقساط'], ['repairs', 'الصيانة والضمان'], ['rest', 'المطعم والمطبخ'], ['att', 'الحضور والمرتبات'], ['reports', 'التقارير'], ['winners', 'المنتجات الرابحة'], ['profit', 'الأرباح الشهرية'], ['ship', 'الشحن والمرتجعات'], ['customers', 'العملاء'], ['expenses', 'المصروفات اليومية'], ['webhook', 'الربط مع المتجر'], ['branches', 'تعدد الفروع'], ['team', 'فريق العمل والصلاحيات']];
+const SUB_ST = { pending: ['تحت المراجعة', 'pill k-warn'], active: ['شغّال', 'pill pill-delivered'], rejected: ['فشل الدفع', 'pill pill-returned'], blocked: ['محظور', 'pill pill-returned'], expired: ['منتهي', 'pill'] };
+const PAY_KINDS = [['wallet', 'محفظة إلكترونية'], ['instapay', 'إنستاباي'], ['bank', 'تحويل بنكي'], ['link', 'لينك دفع'], ['other', 'أخرى']];
+const fmtD = (t) => { try { return new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { return ''; } };
+const daysLeft = (t) => Math.ceil((Date.parse(t) - Date.now()) / 86400000);
+function imgToData(file, max = 1100) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader(); fr.onerror = () => rej(new Error('تعذر قراءة الصورة'));
+    fr.onload = () => {
+      const im = new Image(); im.onerror = () => rej(new Error('الملف ده مش صورة صالحة'));
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.width, im.height)); const w = Math.round(im.width * k), h = Math.round(im.height * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+        let q = 0.72; let d = c.toDataURL('image/jpeg', q); while (d.length > 800000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+const safeUrl = (u) => (/^https:\/\//i.test(u || '') ? u : '');
+
+/* ---- صفحة اشتراكي (العميل) ---- */
+function planLines(p) {
+  const L = p.limits || {}; const F = p.features || {};
+  const lim = PLAN_LIMITS.map(([k, l]) => [l, L[k] === undefined || L[k] === null ? 'بدون حد' : String(L[k])]);
+  const on = PLAN_FEATS.filter(([k]) => F[k]).map((x) => x[1]);
+  return { lim, on };
+}
+function PlanCard({ p, onPick, busy, current }) {
+  const { lim, on } = planLines(p);
+  return (
+    <div className="card p-4 flex flex-col gap-2 min-w-0" style={p.is_trial ? { borderColor: 'var(--good)' } : undefined}>
+      <div className="flex items-center justify-between gap-2"><h3 className="m-0 font-extrabold" style={{ fontSize: '1.15rem' }}>{p.name}</h3>{p.is_trial && <span className="pill pill-delivered">تجربة</span>}</div>
+      <div className="display" style={{ fontSize: '1.7rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <><span className="num">{money(p.price)}</span> <span className="muted text-sm" style={{ fontWeight: 500 }}>ج / {p.period_days === 30 ? 'شهر' : p.period_days + ' يوم'}</span></>}</div>
+      {p.is_trial && <div className="muted text-sm">مدتها {p.period_days} يوم</div>}
+      {p.description && <p className="muted text-sm m-0">{p.description}</p>}
+      <ul className="text-sm m-0" style={{ paddingInlineStart: '1.1rem', lineHeight: 1.9 }}>
+        {lim.map(([l, v]) => <li key={l}>{l}: <b>{v}</b></li>)}
+        {on.length > 0 && <li>الأقسام: {on.join('، ')}</li>}
+      </ul>
+      <button className="btn btn-primary" disabled={busy} onClick={() => onPick(p)} style={{ marginTop: 'auto' }}>{p.is_trial ? 'ابدأ التجربة' : (current ? 'جدّد / ترقية' : 'اشترك')}</button>
+    </div>
+  );
+}
+function SubscribeModal({ plan, methods, onClose, onDone, toast }) {
+  const [mid, setMid] = useState(methods[0] ? methods[0].id : ''); const m = methods.find((x) => x.id === mid);
+  const [sn, setSn] = useState(''); const [sp, setSp] = useState(''); const [proof, setProof] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const pick = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; try { setProof(await imgToData(f)); setErr(''); } catch (x) { setErr(x.message); } };
+  const askN = m && (m.ask_sender === 'name' || m.ask_sender === 'both'); const askP = m && (m.ask_sender === 'phone' || m.ask_sender === 'both');
+  const send = async () => {
+    if (!m) return setErr('اختار طريقة الدفع.');
+    if (askN && !sn.trim()) return setErr('اكتب اسم الحساب اللي حوّلت منه.');
+    if (askP && !sp.trim()) return setErr('اكتب رقم التليفون اللي حوّلت منه.');
+    if (!proof) return setErr('ارفع صورة التحويل.');
+    setBusy(true); setErr('');
+    try { await billingCall('subscribe', { plan_id: plan.id, method_id: m.id, sender_name: sn, sender_phone: sp, proof }); toast('وصلنا طلبك. التفعيل خلال 24 ساعة.'); onDone(); }
+    catch (x) { setErr(x.message); } setBusy(false);
+  };
+  return (
+    <Modal title={'الاشتراك في باقة ' + plan.name} onClose={onClose} narrow>
+      <div className="flex flex-col gap-3">
+        <div className="alert-info text-sm">المطلوب: <b className="num">{money(plan.price)} ج</b> — {plan.period_days === 30 ? 'شهر' : plan.period_days + ' يوم'}</div>
+        {!methods.length && <p className="muted">مفيش طرق دفع متاحة دلوقتي. كلّم الدعم.</p>}
+        {methods.length > 0 && <>
+          <div><div className="lbl">1) اختار طريقة الدفع وحوّل المبلغ</div>
+            <div className="flex gap-2 flex-wrap">{methods.map((x) => <button key={x.id} type="button" className={'btn btn-sm' + (x.id === mid ? ' btn-primary' : '')} onClick={() => setMid(x.id)}>{x.name}</button>)}</div></div>
+          {m && <div className="card p-3 flex flex-col gap-2 text-sm" style={{ background: 'var(--bg)' }}>
+            {m.account && <div>الحساب / الرقم: <b className="num" dir="ltr" style={{ userSelect: 'all' }}>{m.account}</b></div>}
+            {safeUrl(m.link) && <a className="btn btn-sm" href={safeUrl(m.link)} target="_blank" rel="noopener noreferrer">فتح لينك الدفع ↗</a>}
+            {m.qr && <img src={m.qr} alt="QR للدفع" style={{ width: 200, maxWidth: '100%', borderRadius: 8, background: '#fff', alignSelf: 'center' }} />}
+            {m.note && <div className="muted">{m.note}</div>}
+          </div>}
+          <div className="lbl" style={{ marginBottom: 0 }}>2) بعد التحويل، املا البيانات وارفع صورة التحويل</div>
+          {askN && <Field id="sb-sn" label="اسم الحساب اللي حوّلت منه"><input id="sb-sn" className="input" value={sn} onChange={(e) => setSn(e.target.value)} maxLength={120} /></Field>}
+          {askP && <Field id="sb-sp" label="رقم التليفون اللي حوّلت منه"><input id="sb-sp" className="input" dir="ltr" inputMode="tel" value={sp} onChange={(e) => setSp(e.target.value)} maxLength={40} /></Field>}
+          <Field id="sb-img" label="صورة التحويل"><input id="sb-img" type="file" accept="image/*" className="input" onChange={pick} /></Field>
+          {proof && <img src={proof} alt="صورة التحويل" style={{ maxHeight: 160, borderRadius: 8, alignSelf: 'flex-start' }} />}
+        </>}
+        {err && <div className="k-bad text-sm" role="alert">{err}</div>}
+        <p className="muted text-xs m-0">بعد الإرسال التفعيل بيتم خلال 24 ساعة بعد مراجعة التحويل.</p>
+        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" disabled={busy || !methods.length} onClick={send}>{busy ? <><span className="spin" aria-hidden="true" />جاري الإرسال…</> : 'إرسال الطلب'}</button></div>
+      </div>
+    </Modal>
+  );
+}
+function SubscriptionPage({ bill, reload, toast, locked }) {
+  const [pick, setPick] = useState(null); const [busy, setBusy] = useState(false);
+  if (!bill) return <p className="muted">جاري التحميل…</p>;
+  if (bill.member) return <div className="card p-4"><h3 className="m-0">{locked ? 'اشتراك صاحب المحل منتهي' : 'الاشتراك'}</h3><p className="muted">الاشتراك بيتم من حساب صاحب المحل. كلّمه عشان يجدّد.</p></div>;
+  const a = bill.active; const left = a ? daysLeft(a.ends_at) : 0;
+  const trial = async (p) => { setBusy(true); try { await billingCall('start_trial', { plan_id: p.id }); toast('اتفعّلت الفترة التجريبية'); await reload(); } catch (e) { toast(e.message); } setBusy(false); };
+  const expired = !a && (bill.history || []).some((h) => h.status === 'expired');
+  return (
+    <div className="flex flex-col gap-4">
+      {a ? <div className="card stat stat-hero" style={{ '--stat-c': 'var(--good)' }}>
+        <div className="stat-top"><span className="stat-ico" aria-hidden="true">✅</span><div className="stat-label">اشتراكك الحالي</div></div>
+        <div className="display stat-val">{a.plan_name}</div>
+        <div className="stat-note">ينتهي {fmtD(a.ends_at)} — فاضل <b className="num">{Math.max(0, left)}</b> يوم{left <= 3 ? ' ⚠ جدّد قبل ما يخلص' : ''}</div>
+      </div> : <div className={bill.blocked ? 'alert-risk' : 'alert-info'}>
+        {bill.blocked ? <><b>الحساب موقوف.</b> كلّم الدعم من أيقونة الشات.{(bill.history[0] || {}).admin_note ? <div className="text-sm">السبب: {bill.history[0].admin_note}</div> : null}</>
+          : bill.pending ? <><b>طلب اشتراكك تحت المراجعة.</b> التفعيل بيتم خلال 24 ساعة. هتلاقي الأداة اشتغلت أول ما يتفعّل.</>
+          : expired ? <><b>اشتراكك انتهى.</b> جدّد اشتراكك علشان الأداة ترجع تشتغل. بياناتك محفوظة ومش هتضيع.</>
+          : <><b>محتاج تشترك علشان تستخدم الأداة.</b> اختار الباقة المناسبة. بياناتك محفوظة.</>}
+        {bill.note && <div className="text-sm muted" style={{ marginTop: 4 }}>{bill.note}</div>}
+      </div>}
+      {!bill.blocked && !bill.pending && <>
+        <div className="sec-h">الباقات المتاحة</div>
+        {bill.plans.length === 0 ? <p className="muted">مفيش باقات متاحة دلوقتي.</p>
+          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>{bill.plans.map((p) => <PlanCard key={p.id} p={p} busy={busy} current={!!a} onPick={(x) => (x.is_trial ? trial(x) : setPick(x))} />)}</div>}
+      </>}
+      {(bill.history || []).length > 0 && <>
+        <div className="sec-h">سجل اشتراكاتي</div>
+        <div className="card scroll-x"><table className="tbl"><thead><tr><th>الباقة</th><th>السعر</th><th>الحالة</th><th>التاريخ</th><th>ينتهي</th></tr></thead><tbody>
+          {bill.history.map((h) => <tr key={h.id}><td>{h.plan_name}{h.admin_note ? <div className="muted text-xs">{h.admin_note}</div> : null}</td><td className="num">{money(h.price)}</td><td><span className={(SUB_ST[h.status] || ['', 'pill'])[1]}>{(SUB_ST[h.status] || [h.status])[0]}</span></td><td className="num">{fmtD(h.created_at)}</td><td className="num">{h.ends_at ? fmtD(h.ends_at) : '—'}</td></tr>)}
+        </tbody></table></div>
+      </>}
+      {pick && <SubscribeModal plan={pick} methods={bill.methods || []} toast={toast} onClose={() => setPick(null)} onDone={() => { setPick(null); reload(); }} />}
+    </div>
+  );
+}
+
+/* ---- لوحة الأدمن: الباقات ---- */
+const blankPlan = () => ({ name: '', description: '', price: 0, period_days: 30, is_trial: false, active: true, sort: 0, visibility: 'all', allowed_emails: '', limits: {}, features: {} });
+function PlanEditor({ plan, onClose, onSaved, toast }) {
+  const [f, setF] = useState(() => ({ ...plan, allowed_emails: Array.isArray(plan.allowed_emails) ? plan.allowed_emails.join('\n') : (plan.allowed_emails || ''), limits: { ...(plan.limits || {}) }, features: { ...(plan.features || {}) } }));
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const save = async () => { setBusy(true); setErr(''); try { await billingCall('plan_save', { plan: f }); toast('تم حفظ الباقة'); onSaved(); } catch (e) { setErr(e.message); } setBusy(false); };
+  const allOn = PLAN_FEATS.every(([k]) => f.features[k]);
+  return (
+    <Modal title={f.id ? 'تعديل باقة' : 'باقة جديدة'} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          <Field id="pl-n" label="اسم الباقة"><input id="pl-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={80} /></Field>
+          <Field id="pl-p" label="السعر (ج)"><input id="pl-p" className="input" type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} disabled={f.is_trial} /></Field>
+          <Field id="pl-d" label="مدة الاشتراك (أيام)"><input id="pl-d" className="input" type="number" min="1" value={f.period_days} onChange={(e) => set('period_days', e.target.value)} /></Field>
+          <Field id="pl-s" label="الترتيب"><input id="pl-s" className="input" type="number" value={f.sort} onChange={(e) => set('sort', e.target.value)} /></Field>
+        </div>
+        <Field id="pl-ds" label="وصف قصير (اختياري)"><input id="pl-ds" className="input" value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={600} /></Field>
+        <div className="flex gap-4 flex-wrap text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" className="selbox" checked={f.is_trial} onChange={(e) => set('is_trial', e.target.checked)} />باقة تجربة مجانية (مرة واحدة لكل عميل)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" className="selbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} />شغّالة (تظهر للعملاء)</label>
+        </div>
+        <div className="card p-3" style={{ background: 'var(--bg)' }}>
+          <div className="font-bold mb-2">تظهر لمين؟</div>
+          <select aria-label="تظهر لمين" className="input" value={f.visibility} onChange={(e) => set('visibility', e.target.value)}>
+            <option value="all">الكل</option><option value="new">العملاء الجداد (عمرهم ما اشتركوا)</option><option value="unsubscribed">اللي مالهمش اشتراك شغّال دلوقتي</option><option value="specific">عملاء محددين (بالإيميل)</option>
+          </select>
+          {f.visibility === 'specific' && <textarea aria-label="الإيميلات" className="input mt-2" rows={3} dir="ltr" placeholder="email1@x.com&#10;email2@x.com" value={f.allowed_emails} onChange={(e) => set('allowed_emails', e.target.value)} />}
+        </div>
+        <div className="card p-3" style={{ background: 'var(--bg)' }}>
+          <div className="font-bold mb-1">الحدود <span className="muted text-xs" style={{ fontWeight: 400 }}>(سيب الخانة فاضية = بدون حد)</span></div>
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+            {PLAN_LIMITS.map(([k, l]) => <Field key={k} id={'lm-' + k} label={l}><input id={'lm-' + k} className="input" type="number" min="0" placeholder="بدون حد" value={f.limits[k] === undefined || f.limits[k] === null ? '' : f.limits[k]} onChange={(e) => setF((x) => { const L = { ...x.limits }; if (e.target.value === '') delete L[k]; else L[k] = e.target.value; return { ...x, limits: L }; })} /></Field>)}
+          </div>
+        </div>
+        <div className="card p-3" style={{ background: 'var(--bg)' }}>
+          <div className="flex items-center justify-between gap-2 mb-1"><div className="font-bold">الأقسام المتاحة في الباقة <span className="muted text-xs" style={{ fontWeight: 400 }}>(غير المعلّم مقفول)</span></div>
+            <button type="button" className="btn btn-sm" onClick={() => setF((x) => ({ ...x, features: Object.fromEntries(PLAN_FEATS.map(([k]) => [k, !allOn])) }))}>{allOn ? 'شيل الكل' : 'اختار الكل'}</button></div>
+          <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+            {PLAN_FEATS.map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="selbox" checked={!!f.features[k]} onChange={(e) => setF((x) => ({ ...x, features: { ...x.features, [k]: e.target.checked } }))} />{l}</label>)}
+          </div>
+          <p className="muted text-xs mb-0">الرئيسية والأوردرات والمنتجات والإعدادات والملف الشخصي متاحة في كل الباقات.</p>
+        </div>
+        {err && <div className="k-bad text-sm" role="alert">{err}</div>}
+        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <><span className="spin" aria-hidden="true" />جاري الحفظ…</> : 'حفظ الباقة'}</button></div>
+      </div>
+    </Modal>
+  );
+}
+function MethodEditor({ method, onClose, onSaved, toast }) {
+  const [f, setF] = useState({ ...method }); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const pickQr = async (e) => { const fl = e.target.files && e.target.files[0]; if (!fl) return; try { set('qr', await imgToData(fl, 700)); setErr(''); } catch (x) { setErr(x.message); } };
+  const save = async () => { setBusy(true); setErr(''); try { await billingCall('method_save', { method: f }); toast('تم حفظ وسيلة الدفع'); onSaved(); } catch (e) { setErr(e.message); } setBusy(false); };
+  return (
+    <Modal title={f.id ? 'تعديل وسيلة دفع' : 'وسيلة دفع جديدة'} onClose={onClose} narrow>
+      <div className="flex flex-col gap-3">
+        <Field id="pm-n" label="اسم وسيلة الدفع (يظهر للعميل)"><input id="pm-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="مثال: فودافون كاش" /></Field>
+        <Field id="pm-k" label="النوع"><select id="pm-k" className="input" value={f.kind} onChange={(e) => set('kind', e.target.value)}>{PAY_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <Field id="pm-a" label="رقم المحفظة / الحساب / العنوان"><input id="pm-a" className="input" dir="ltr" value={f.account} onChange={(e) => set('account', e.target.value)} maxLength={200} /></Field>
+        <Field id="pm-l" label="لينك الدفع (اختياري، لازم يبدأ بـ https://)"><input id="pm-l" className="input" dir="ltr" value={f.link} onChange={(e) => set('link', e.target.value)} maxLength={500} /></Field>
+        <Field id="pm-q" label="صورة QR كود (اختياري)"><input id="pm-q" type="file" accept="image/*" className="input" onChange={pickQr} /></Field>
+        {f.qr && <div className="flex items-center gap-2"><img src={f.qr} alt="QR" style={{ width: 110, borderRadius: 8, background: '#fff' }} /><button type="button" className="btn btn-sm btn-danger" onClick={() => set('qr', '')}>شيل الصورة</button></div>}
+        <Field id="pm-s" label="العميل يكتب إيه بعد التحويل؟"><select id="pm-s" className="input" value={f.ask_sender} onChange={(e) => set('ask_sender', e.target.value)}><option value="both">اسم الحساب + رقم التليفون</option><option value="name">اسم الحساب بس</option><option value="phone">رقم التليفون بس</option><option value="none">مفيش (صورة التحويل بس)</option></select></Field>
+        <Field id="pm-t" label="ملاحظة للعميل (اختياري)"><input id="pm-t" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} maxLength={500} /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="selbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} />شغّالة (تظهر للعملاء)</label>
+        {err && <div className="k-bad text-sm" role="alert">{err}</div>}
+        <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button></div>
+      </div>
+    </Modal>
+  );
+}
+function AdminPlans({ toast, onPending }) {
+  const [tab, setTab] = useState('subs');
+  const [plans, setPlans] = useState(null); const [methods, setMethods] = useState(null); const [cfg, setCfg] = useState(null); const [subs, setSubs] = useState(null); const [flt, setFlt] = useState('pending');
+  const [edP, setEdP] = useState(null); const [edM, setEdM] = useState(null); const [proof, setProof] = useState(null); const [del, setDel] = useState(''); const [err, setErr] = useState('');
+  const [days, setDays] = useState({}); const [note, setNote] = useState({});
+  const [gr, setGr] = useState({ email: '', plan_id: '', days: 30 }); const [ge, setGe] = useState({ plan_id: '', days: 30 }); const [busy, setBusy] = useState('');
+  const loadP = useCallback(() => billingCall('plans_list').then((d) => setPlans(d.plans)).catch((e) => setErr(e.message)), []);
+  const loadM = useCallback(() => billingCall('methods_list').then((d) => setMethods(d.methods)).catch((e) => setErr(e.message)), []);
+  const loadC = useCallback(() => billingCall('billing_get').then(setCfg).catch((e) => setErr(e.message)), []);
+  const loadS = useCallback(() => billingCall('subs_list', flt === 'all' ? {} : { status: flt }).then((d) => { setSubs(d.subs); if (onPending) onPending(d.pending); }).catch((e) => setErr(e.message)), [flt]);
+  useEffect(() => { loadP(); loadM(); loadC(); }, []);
+  useEffect(() => { loadS(); }, [loadS]);
+  const run = async (key, fn, okMsg) => { setBusy(key); try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message); } setBusy(''); };
+  const decide = (s, decision) => run('d' + s.id, async () => { await billingCall('sub_decide', { id: s.id, decision, days: days[s.id] || s.period_days, note: note[s.id] || '' }); await loadS(); }, decision === 'approve' ? 'تم التفعيل' : decision === 'reject' ? 'تم تسجيل فشل الدفع' : decision === 'block' ? 'تم الحظر' : 'تم إنهاء الاشتراك');
+  const showProof = async (s) => { try { const d = await billingCall('sub_proof', { id: s.id }); setProof(d.proof || ' '); } catch (e) { toast(e.message); } };
+  const tabs = [['subs', 'الاشتراكات'], ['plans', 'الباقات'], ['methods', 'طرق الدفع'], ['cfg', 'الإعدادات']];
+  const visL = { all: 'الكل', new: 'الجداد', unsubscribed: 'غير المشتركين', specific: 'عملاء محددين' };
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="seg" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {err && <div className="k-bad text-sm" role="alert">{err} <br />لو ده أول مرة: تأكد إن دالة billing-api اتنشرت وإن schema-v8 اتطبّقت.</div>}
+
+      {tab === 'subs' && <>
+        <div className="seg">{[['pending', 'تحت المراجعة'], ['active', 'شغّالة'], ['expired', 'منتهية'], ['rejected', 'فشل الدفع'], ['blocked', 'محظورة'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l}</button>)}</div>
+        {!subs ? <p className="muted">جاري التحميل…</p> : subs.length === 0 ? <div className="tip">مفيش طلبات في القسم ده.</div>
+          : subs.map((s) => <div key={s.id} className="card p-4 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap"><div className="min-w-0"><b>{s.email || s.user_id}</b>{s.name ? <span className="muted"> — {s.name}</span> : null}</div><span className={(SUB_ST[s.status] || ['', 'pill'])[1]}>{(SUB_ST[s.status] || [s.status])[0]}</span></div>
+            <div className="text-sm muted">الباقة: <b className="k-accent">{s.plan_name}</b> • <span className="num">{money(s.price)} ج</span> • {s.is_trial ? 'تجربة' : s.method_name} • {fmtD(s.created_at)}{s.ends_at ? ' • ينتهي ' + fmtD(s.ends_at) : ''}</div>
+            {(s.sender_name || s.sender_phone) && <div className="text-sm">محوّل من: <b>{s.sender_name || '—'}</b> <span className="num" dir="ltr">{s.sender_phone}</span></div>}
+            {s.admin_note && <div className="text-sm muted">ملاحظتك: {s.admin_note}</div>}
+            <div className="flex gap-2 flex-wrap items-center">
+              {!s.is_trial && s.method_name !== 'منحة من الإدارة' && s.method_name !== 'منحة للعملاء الحاليين' && <button className="btn btn-sm" onClick={() => showProof(s)}>🖼 صورة التحويل</button>}
+              {(s.status === 'pending' || s.status === 'rejected' || s.status === 'expired' || s.status === 'blocked') && <>
+                <input aria-label="أيام" className="input input-sm" style={{ width: 80 }} type="number" min="1" placeholder={s.period_days + ' يوم'} value={days[s.id] || ''} onChange={(e) => setDays({ ...days, [s.id]: e.target.value })} />
+                <input aria-label="ملاحظة" className="input input-sm" style={{ width: 180 }} placeholder="ملاحظة (اختياري)" value={note[s.id] || ''} onChange={(e) => setNote({ ...note, [s.id]: e.target.value })} />
+                <button className="btn btn-sm btn-primary" disabled={busy === 'd' + s.id} onClick={() => decide(s, 'approve')}>✓ تفعيل</button></>}
+              {s.status === 'pending' && <><button className="btn btn-sm btn-danger" disabled={busy === 'd' + s.id} onClick={() => decide(s, 'reject')}>فشل الدفع</button><button className="btn btn-sm btn-danger" disabled={busy === 'd' + s.id} onClick={() => decide(s, 'block')}>حظر</button></>}
+              {s.status === 'active' && <button className="btn btn-sm btn-danger" disabled={busy === 'd' + s.id} onClick={() => decide(s, 'end')}>إنهاء الاشتراك</button>}
+            </div>
+          </div>)}
+      </>}
+
+      {tab === 'plans' && <>
+        <div className="flex justify-between items-center gap-2 flex-wrap"><p className="muted text-sm m-0">كل باقة ليها سعر ومدة وحدود وأقسام. العميل مش هيقدر يستخدم غير اللي في باقته.</p><button className="btn btn-primary" onClick={() => setEdP(blankPlan())}>+ باقة جديدة</button></div>
+        {!plans ? <p className="muted">جاري التحميل…</p> : plans.length === 0 ? <div className="tip">لسه مفيش باقات. اعمل أول باقة (وممكن باقة تجربة مجانية).</div>
+          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>{plans.map((p) => { const { lim, on } = planLines(p); return (
+            <div key={p.id} className="card p-4 flex flex-col gap-2 min-w-0" style={p.active ? undefined : { opacity: .6 }}>
+              <div className="flex items-center justify-between gap-2"><b style={{ fontSize: '1.1rem' }}>{p.name}</b><span className="flex gap-1">{p.is_trial && <span className="pill pill-delivered">تجربة</span>}{!p.active && <span className="pill">مخفية</span>}</span></div>
+              <div className="display" style={{ fontSize: '1.4rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <span className="num">{money(p.price)} ج</span>} <span className="muted text-sm" style={{ fontWeight: 500 }}>/ {p.period_days} يوم</span></div>
+              <div className="text-xs muted">تظهر لـ: {visL[p.visibility]}{p.visibility === 'specific' ? ' (' + (p.allowed_emails || []).length + ')' : ''}</div>
+              <div className="text-sm">{lim.map(([l, v]) => l + ': ' + v).join(' • ')}</div>
+              <div className="text-xs muted">{on.length} قسم: {on.join('، ') || 'لا شيء'}</div>
+              <div className="flex gap-2 mt-auto"><button className="btn btn-sm" onClick={() => setEdP(p)}>تعديل</button>
+                {del === p.id ? <button className="btn btn-sm btn-danger-solid" onClick={() => run('x', async () => { await billingCall('plan_delete', { id: p.id }); setDel(''); await loadP(); }, 'اتحذفت')}>تأكيد الحذف</button> : <button className="btn btn-sm btn-danger" onClick={() => setDel(p.id)}>حذف</button>}</div>
+            </div>); })}</div>}
+      </>}
+
+      {tab === 'methods' && <>
+        <div className="flex justify-between items-center gap-2 flex-wrap"><p className="muted text-sm m-0">الطرق اللي العميل بيحوّل بيها (محفظة، إنستاباي، لينك، QR…).</p><button className="btn btn-primary" onClick={() => setEdM({ name: '', kind: 'wallet', account: '', link: '', qr: '', ask_sender: 'both', note: '', active: true, sort: 0 })}>+ وسيلة دفع</button></div>
+        {!methods ? <p className="muted">جاري التحميل…</p> : methods.length === 0 ? <div className="tip">مفيش طرق دفع. من غيرها العميل مش هيقدر يشترك.</div>
+          : methods.map((m) => <div key={m.id} className="card p-3 flex items-center gap-3 flex-wrap" style={m.active ? undefined : { opacity: .6 }}>
+            {m.qr && <img src={m.qr} alt="" style={{ width: 54, height: 54, borderRadius: 6, background: '#fff' }} />}
+            <div className="flex-1 min-w-0"><b>{m.name}</b> <span className="muted text-xs">{(PAY_KINDS.find((k) => k[0] === m.kind) || [])[1]}</span><div className="text-sm num" dir="ltr" style={{ textAlign: 'start' }}>{m.account}</div></div>
+            <button className="btn btn-sm" onClick={() => setEdM(m)}>تعديل</button>
+            {del === m.id ? <button className="btn btn-sm btn-danger-solid" onClick={() => run('x', async () => { await billingCall('method_delete', { id: m.id }); setDel(''); await loadM(); }, 'اتحذفت')}>تأكيد الحذف</button> : <button className="btn btn-sm btn-danger" onClick={() => setDel(m.id)}>حذف</button>}
+          </div>)}
+      </>}
+
+      {tab === 'cfg' && cfg && <>
+        <div className="card p-4 flex flex-col gap-3">
+          <h3 className="m-0">تشغيل نظام الاشتراكات</h3>
+          <label className="flex items-center gap-2"><input type="checkbox" className="selbox" checked={cfg.enabled} onChange={(e) => run('cfg', async () => { await billingCall('billing_set', { enabled: e.target.checked }); await loadC(); }, e.target.checked ? 'نظام الاشتراكات اتشغّل' : 'نظام الاشتراكات اتقفل')} />
+            <b>نظام الاشتراكات شغّال</b></label>
+          <p className="muted text-sm m-0">وهو مقفول: كل العملاء بيشتغلوا عادي من غير حدود. لما تشغّله: أي عميل من غير اشتراك شغّال بتظهرله صفحة الاشتراك بس. <b>قبل ما تشغّله</b> امنح العملاء الحاليين باقة (تحت) علشان محدش يتقفل فجأة.</p>
+          <Field id="bl-note" label="رسالة تظهر للعملاء في صفحة الاشتراك (اختياري)"><div className="flex gap-2"><input id="bl-note" className="input" value={cfg.note || ''} onChange={(e) => setCfg({ ...cfg, note: e.target.value })} maxLength={500} /><button className="btn" onClick={() => run('note', () => billingCall('billing_set', { note: cfg.note }), 'تم الحفظ')}>حفظ</button></div></Field>
+        </div>
+        <div className="card p-4 flex flex-col gap-2">
+          <h3 className="m-0">منح كل العملاء الحاليين باقة</h3>
+          <p className="muted text-sm m-0">بيدي كل عميل مالوش أي اشتراك قبل كده باقة مجانية للمدة اللي تحددها. مش بيأثر على اللي عنده اشتراك.</p>
+          <div className="flex gap-2 flex-wrap items-end"><Field id="ge-p" label="الباقة"><select id="ge-p" className="input" value={ge.plan_id} onChange={(e) => setGe({ ...ge, plan_id: e.target.value })}><option value="">اختار…</option>{(plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+            <Field id="ge-d" label="عدد الأيام"><input id="ge-d" className="input" type="number" min="1" style={{ width: 100 }} value={ge.days} onChange={(e) => setGe({ ...ge, days: e.target.value })} /></Field>
+            <button className="btn btn-primary" disabled={!ge.plan_id || busy === 'ge'} onClick={() => run('ge', async () => { const d = await billingCall('grant_existing', ge); toast('تم منح ' + d.granted + ' عميل'); }, '')}>منح</button></div>
+        </div>
+        <div className="card p-4 flex flex-col gap-2">
+          <h3 className="m-0">منح اشتراك لعميل واحد</h3>
+          <div className="flex gap-2 flex-wrap items-end"><Field id="gr-e" label="إيميل العميل"><input id="gr-e" className="input" dir="ltr" value={gr.email} onChange={(e) => setGr({ ...gr, email: e.target.value })} /></Field>
+            <Field id="gr-p" label="الباقة"><select id="gr-p" className="input" value={gr.plan_id} onChange={(e) => setGr({ ...gr, plan_id: e.target.value })}><option value="">اختار…</option>{(plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+            <Field id="gr-d" label="الأيام"><input id="gr-d" className="input" type="number" min="1" style={{ width: 100 }} value={gr.days} onChange={(e) => setGr({ ...gr, days: e.target.value })} /></Field>
+            <button className="btn btn-primary" disabled={!gr.plan_id || !gr.email || busy === 'gr'} onClick={() => run('gr', async () => { await billingCall('sub_grant', gr); setGr({ ...gr, email: '' }); }, 'تم المنح')}>منح</button></div>
+        </div>
+      </>}
+
+      {edP && <PlanEditor plan={edP} toast={toast} onClose={() => setEdP(null)} onSaved={() => { setEdP(null); loadP(); }} />}
+      {edM && <MethodEditor method={edM} toast={toast} onClose={() => setEdM(null)} onSaved={() => { setEdM(null); loadM(); }} />}
+      {proof && <Modal title="صورة التحويل" onClose={() => setProof(null)}>{proof.trim() ? <img src={proof} alt="صورة التحويل" style={{ maxWidth: '100%', borderRadius: 8 }} /> : <p className="muted">مفيش صورة.</p>}</Modal>}
+    </div>
+  );
 }
 
 function SetupNeeded() {
