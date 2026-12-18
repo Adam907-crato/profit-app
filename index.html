@@ -206,6 +206,11 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .btn:active { transform: translateY(1px); }
 .input { border-radius: 10px; }
 .modal { border-radius: 16px; }
+.plan-list { display: flex; flex-direction: column; gap: .15rem; margin: .3rem 0 .6rem; }
+.plan-h { font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: .5rem; }
+.plan-row { display: flex; gap: .5rem; align-items: baseline; font-size: .9rem; padding: .22rem 0; border-bottom: 1px dashed var(--line); }
+.plan-row > span { flex: none; width: 1.1rem; font-weight: 800; }
+.plan-row.on > span { color: var(--good); } .plan-row.off { opacity: .45; text-decoration: line-through; } .plan-row.off > span { color: var(--bad); }
 .toast-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 1rem; padding: 0 0 0 .6rem; opacity: .75; line-height: 1; }
 .toast { display: flex; align-items: center; gap: .5rem; border-color: var(--good, #2fa36b); }
 .toast-dot { color: var(--good, #2fa36b); }
@@ -7047,7 +7052,8 @@ async function billingCall(action, params = {}) {
   return data;
 }
 let PLAN = null; // {limits, features} بس لما الباقات شغالة وعند العميل اشتراك
-const PLAN_FEAT = { pos: 'pos', inventory: 'inventory', suppliers: 'suppliers', debts: 'debts', repairs: 'repairs', rest: 'rest', kitchen: 'rest', att: 'att', reports: 'reports', winners: 'winners', profit: 'profit', ship: 'ship', customers: 'customers', expenses: 'expenses' };
+// الأساسيات (الكاشير للمحلات، المطعم، الصيانة، المخزون، العملاء، المصروفات، الشحن، الديون) متاحة في كل الباقات. الباقات بتفرق في الإضافات والحدود بس.
+const PLAN_FEAT = { suppliers: 'suppliers', att: 'att', reports: 'reports', winners: 'winners', profit: 'profit' };
 const planOn = (k) => !PLAN || !PLAN_FEAT[k] || PLAN.features[PLAN_FEAT[k]] === true;
 const PLAN_LBL = { orders_month: 'أوردر في الشهر', products: 'منتج', team: 'موظف', branches: 'فرع' };
 const PLAN_FEAT_ONLY = { webhook: 'الربط مع المتجر', branches: 'تعدد الفروع', team: 'فريق العمل' };
@@ -7061,7 +7067,7 @@ const planBlock = (kind, current) => {
 };
 const monthOrderCount = (orders) => { const d = new Date(); const s = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); return (orders || []).filter((o) => o.createdAt >= s).length; };
 const PLAN_LIMITS = [['orders_month', 'الأوردرات في الشهر'], ['products', 'عدد المنتجات'], ['team', 'عدد الموظفين'], ['branches', 'عدد الفروع (شامل الرئيسي)']];
-const PLAN_FEATS = [['pos', 'الكاشير'], ['inventory', 'المخزون'], ['suppliers', 'الموردين'], ['debts', 'الديون والأقساط'], ['repairs', 'الصيانة والضمان'], ['rest', 'المطعم والمطبخ'], ['att', 'الحضور والمرتبات'], ['reports', 'التقارير'], ['winners', 'المنتجات الرابحة'], ['profit', 'الأرباح الشهرية'], ['ship', 'الشحن والمرتجعات'], ['customers', 'العملاء'], ['expenses', 'المصروفات اليومية'], ['webhook', 'الربط مع المتجر'], ['branches', 'تعدد الفروع'], ['team', 'فريق العمل والصلاحيات']];
+const PLAN_FEATS = [['suppliers', 'الموردين'], ['att', 'الحضور والمرتبات'], ['reports', 'التقارير'], ['winners', 'المنتجات الرابحة'], ['profit', 'الأرباح الشهرية'], ['webhook', 'الربط مع المتجر'], ['branches', 'تعدد الفروع'], ['team', 'فريق العمل والصلاحيات']];
 const SUB_ST = { pending: ['تحت المراجعة', 'pill k-warn'], active: ['شغّال', 'pill pill-delivered'], rejected: ['فشل الدفع', 'pill pill-returned'], blocked: ['محظور', 'pill pill-returned'], expired: ['منتهي', 'pill'] };
 const PAY_KINDS = [['wallet', 'محفظة إلكترونية'], ['instapay', 'إنستاباي'], ['bank', 'تحويل بنكي'], ['link', 'لينك دفع'], ['other', 'أخرى']];
 const fmtD = (t) => { try { return new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { return ''; } };
@@ -7099,10 +7105,14 @@ function PlanCard({ p, onPick, busy, current }) {
       <div className="display" style={{ fontSize: '1.7rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <><span className="num">{money(p.price)}</span> <span className="muted text-sm" style={{ fontWeight: 500 }}>ج / {p.period_days === 30 ? 'شهر' : p.period_days + ' يوم'}</span></>}</div>
       {p.is_trial && <div className="muted text-sm">مدتها {p.period_days} يوم</div>}
       {p.description && <p className="muted text-sm m-0">{p.description}</p>}
-      <ul className="text-sm m-0" style={{ paddingInlineStart: '1.1rem', lineHeight: 1.9 }}>
-        {lim.map(([l, v]) => <li key={l}>{l}: <b>{v}</b></li>)}
-        {on.length > 0 && <li>الأقسام: {on.join('، ')}</li>}
-      </ul>
+      <div className="plan-list">
+        <div className="plan-h">الأساسيات</div>
+        <div className="plan-row on"><span>✓</span>كل أساسيات نشاطك (أوردرات، منتجات، مخزون، عملاء، مصروفات…)</div>
+        <div className="plan-h">الحدود</div>
+        {lim.map(([l, v]) => <div key={l} className="plan-row on"><span>✓</span>{l}: <b>{v}</b></div>)}
+        <div className="plan-h">المميزات الإضافية</div>
+        {PLAN_FEATS.map(([k, l]) => { const yes = !!(p.features || {})[k]; return <div key={k} className={'plan-row ' + (yes ? 'on' : 'off')}><span>{yes ? '✓' : '✕'}</span>{l}</div>; })}
+      </div>
       <button className="btn btn-primary" disabled={busy} onClick={() => onPick(p)} style={{ marginTop: 'auto' }}>{p.is_trial ? 'ابدأ التجربة' : (current ? 'جدّد / ترقية' : 'اشترك')}</button>
     </div>
   );
@@ -7171,7 +7181,7 @@ function SubscriptionPage({ bill, reload, toast, locked }) {
       {!bill.blocked && !bill.pending && <>
         <div className="sec-h">الباقات المتاحة</div>
         {bill.plans.length === 0 ? <p className="muted">مفيش باقات متاحة دلوقتي.</p>
-          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>{bill.plans.map((p) => <PlanCard key={p.id} p={p} busy={busy} current={!!a} onPick={(x) => (x.is_trial ? trial(x) : setPick(x))} />)}</div>}
+          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'stretch' }}>{bill.plans.map((p) => <PlanCard key={p.id} p={p} busy={busy} current={!!a} onPick={(x) => (x.is_trial ? trial(x) : setPick(x))} />)}</div>}
       </>}
       {(bill.history || []).length > 0 && <>
         <div className="sec-h">سجل اشتراكاتي</div>
@@ -7220,12 +7230,12 @@ function PlanEditor({ plan, onClose, onSaved, toast }) {
           </div>
         </div>
         <div className="card p-3" style={{ background: 'var(--bg)' }}>
-          <div className="flex items-center justify-between gap-2 mb-1"><div className="font-bold">الأقسام المتاحة في الباقة <span className="muted text-xs" style={{ fontWeight: 400 }}>(غير المعلّم مقفول)</span></div>
+          <div className="flex items-center justify-between gap-2 mb-1"><div className="font-bold">المميزات الإضافية في الباقة <span className="muted text-xs" style={{ fontWeight: 400 }}>(غير المعلّم مقفول)</span></div>
             <button type="button" className="btn btn-sm" onClick={() => setF((x) => ({ ...x, features: Object.fromEntries(PLAN_FEATS.map(([k]) => [k, !allOn])) }))}>{allOn ? 'شيل الكل' : 'اختار الكل'}</button></div>
           <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
             {PLAN_FEATS.map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="selbox" checked={!!f.features[k]} onChange={(e) => setF((x) => ({ ...x, features: { ...x.features, [k]: e.target.checked } }))} />{l}</label>)}
           </div>
-          <p className="muted text-xs mb-0">الرئيسية والأوردرات والمنتجات والإعدادات والملف الشخصي متاحة في كل الباقات.</p>
+          <p className="muted text-xs mb-0">الأساسيات متاحة في كل الباقات حسب نشاط العميل: الرئيسية والأوردرات والمنتجات والمخزون والعملاء والمصروفات والشحن والديون، والكاشير للمحلات، والمطعم والمطبخ للمطاعم، والصيانة لأنشطة الصيانة. الباقات بتفرق في الإضافات (اللي فوق) والحدود.</p>
         </div>
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
         <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <><span className="spin" aria-hidden="true" />جاري الحفظ…</> : 'حفظ الباقة'}</button></div>
@@ -7306,8 +7316,10 @@ function AdminPlans({ toast, onPending }) {
               <div className="flex items-center justify-between gap-2"><b style={{ fontSize: '1.1rem' }}>{p.name}</b><span className="flex gap-1">{p.is_trial && <span className="pill pill-delivered">تجربة</span>}{!p.active && <span className="pill">مخفية</span>}</span></div>
               <div className="display" style={{ fontSize: '1.4rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <span className="num">{money(p.price)} ج</span>} <span className="muted text-sm" style={{ fontWeight: 500 }}>/ {p.period_days} يوم</span></div>
               <div className="text-xs muted">تظهر لـ: {visL[p.visibility]}{p.visibility === 'specific' ? ' (' + (p.allowed_emails || []).length + ')' : ''}</div>
-              <div className="text-sm">{lim.map(([l, v]) => l + ': ' + v).join(' • ')}</div>
-              <div className="text-xs muted">{on.length} قسم: {on.join('، ') || 'لا شيء'}</div>
+              <div className="plan-list">
+                {lim.map(([l, v]) => <div key={l} className="plan-row on"><span>✓</span>{l}: <b>{v}</b></div>)}
+                {PLAN_FEATS.map(([k, l]) => { const yes = !!(p.features || {})[k]; return <div key={k} className={'plan-row ' + (yes ? 'on' : 'off')}><span>{yes ? '✓' : '✕'}</span>{l}</div>; })}
+              </div>
               <div className="flex gap-2 mt-auto"><button className="btn btn-sm" onClick={() => setEdP(p)}>تعديل</button>
                 {del === p.id ? <button className="btn btn-sm btn-danger-solid" onClick={() => run('x', async () => { await billingCall('plan_delete', { id: p.id }); setDel(''); await loadP(); }, 'اتحذفت')}>تأكيد الحذف</button> : <button className="btn btn-sm btn-danger" onClick={() => setDel(p.id)}>حذف</button>}</div>
             </div>); })}</div>}
