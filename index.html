@@ -206,11 +206,16 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .btn:active { transform: translateY(1px); }
 .input { border-radius: 10px; }
 .modal { border-radius: 16px; }
-.plan-list { display: flex; flex-direction: column; gap: .15rem; margin: .3rem 0 .6rem; }
+.nav-lock { margin-inline-start: auto; font-size: .8rem; opacity: .8; }
+.plan-pop { border: 2px solid var(--accent, #2563eb); position: relative; }
+.plan-badge { align-self: flex-start; background: var(--accent, #2563eb); color: #fff; font-size: .75rem; font-weight: 800; padding: .15rem .6rem; border-radius: 999px; }
+.plan-new { background: var(--good); color: #fff; font-size: .65rem; font-weight: 800; padding: 0 .4rem; border-radius: 999px; margin-inline-start: .4rem; }
+.plan-where { color: var(--muted); font-size: .8rem; }
+.plan-list {  display: flex; flex-direction: column; gap: .15rem; margin: .3rem 0 .6rem; }
 .plan-h { font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: .5rem; }
 .plan-row { display: flex; gap: .5rem; align-items: baseline; font-size: .9rem; padding: .22rem 0; border-bottom: 1px dashed var(--line); }
 .plan-row > span { flex: none; width: 1.1rem; font-weight: 800; }
-.plan-row.on > span { color: var(--good); } .plan-row.off { opacity: .45; text-decoration: line-through; } .plan-row.off > span { color: var(--bad); }
+.plan-row.on > span { color: var(--good); } .plan-row.off { opacity: .7; } .plan-row.off > span { color: var(--muted); }
 .toast-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 1rem; padding: 0 0 0 .6rem; opacity: .75; line-height: 1; }
 .toast { display: flex; align-items: center; gap: .5rem; border-color: var(--good, #2fa36b); }
 .toast-dot { color: var(--good, #2fa36b); }
@@ -5765,7 +5770,7 @@ const modOn = (st, k) => {
   if (k === 'suppliers') return !!st.suppliers;
   return true;
 };
-const navFor = (st, ok) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]) && planOn(n[0]) && (!ok || ok(n[0]))).map((n) => (n[0] === 'products' && PROD_LABEL[st.activity] ? [n[0], PROD_LABEL[st.activity], n[2]] : n))]).filter((g) => g[1].length);
+const navFor = (st, ok) => NAV_GROUPS.map(([g, items]) => [g, items.filter((n) => modOn(st, n[0]) && (!ok || ok(n[0]))).map((n) => (n[0] === 'products' && PROD_LABEL[st.activity] ? [n[0], PROD_LABEL[st.activity], n[2]] : n))]).filter((g) => g[1].length);
 const HINTS = {
   dash: 'ملخص سريع لأرباحك. اختار الفترة من فوق.',
   orders: 'سجّل أوردراتك هنا أو استوردها، وغيّر حالتها لما تتحرك.',
@@ -5795,7 +5800,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const role = member ? (state.settings.roles || []).find((r) => r.id === member.role_id) : null;
   const perms = member ? (role ? role.perms : {}) : null;
   const tabOk0 = (k) => !member || k === 'profile' || k === 'att' || k === 'feedback' || (k !== 'settings' && !!perms['tab_' + k]);
-  const tabOk = (k) => (k === 'sub' ? (!member || locked) : (locked ? k === 'profile' : tabOk0(k)));
+  const tabOk = (k) => (k === 'sub' ? (!member || locked) : (locked ? (member ? k === 'profile' : true) : tabOk0(k)));
   const where = 'cloud';
   RETURN_PENALTY = state.settings.returnFee;
   FREE_SHIPPING_THRESHOLD = state.settings.condThreshold;
@@ -5861,11 +5866,14 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     return () => clearInterval(h);
   }, [phase, sync, refresh, tab]);
   const clearDemo = () => ask('مسح بيانات المثال (المنتجات والأوردرات والإعلانات التجريبية)؟', () => { setState(() => migrate({})); toast('تم مسح بيانات المثال'); }, 'مسح بيانات المثال');
+  const lockSeen = useRef(false);
   useEffect(() => {
-    if (!bill) return;
-    if (locked && tab !== 'sub' && tab !== 'profile') setTab('sub');
-    else if (!locked && PLAN && !planOn(tab) && PLAN_FEAT[tab]) { setTab('dash'); toast('القسم ده مش موجود في باقتك. رقّي باقتك من "اشتراكي".'); }
-  }, [bill, tab]);
+    if (!bill || !locked) return;
+    if (member) { if (tab !== 'sub' && tab !== 'profile') setTab('sub'); }
+    else if (!lockSeen.current) { lockSeen.current = true; setTab('sub'); }
+  }, [bill, tab, locked]);
+  const lockedTab = (k) => !member && !!bill && !!bill.enabled && !bill.exempt && !['sub', 'profile', 'feedback', 'settings'].includes(k) && (locked || (!!PLAN && !!PLAN_FEAT[k] && !planOn(k)));
+  const rtab = lockedTab(tab) ? '__lock' : tab;
   const title = (NAV.find((n) => n[0] === tab) || NAV[0])[1];
 
   if (phase !== 'ready') {
@@ -5917,7 +5925,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
                 <div className="nav-group">{gt}</div>
                 {items.map(([k, l, ic]) => (
                   <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => { setTab(k); sidePick(); }} aria-current={tab === k ? 'page' : undefined}>
-                    <span aria-hidden="true">{ic}</span>{l}
+                    <span aria-hidden="true">{ic}</span>{l}{lockedTab(k) && <span className="nav-lock" aria-label="مقفول" title="مقفول">🔒</span>}
                   </button>
                 ))}
               </React.Fragment>
@@ -5929,6 +5937,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
             <h1 className="text-2xl font-extrabold m-0 mb-1">{title}</h1>
             {HINTS[tab] && <p className="muted text-sm m-0">{HINTS[tab]}</p>}
           </div>
+          {(() => { if (!PLAN || member || tab === 'sub') return null; const chk = [['orders_month', monthOrderCount(state.orders), 'أوردرات الشهر'], ['products', (state.products || []).length, 'المنتجات']]; const hit = chk.find(([k, n]) => PLAN.limits[k] > 0 && n >= PLAN.limits[k] * 0.8); return hit ? <div className="alert-info mb-4 flex items-center justify-between gap-3 flex-wrap text-sm"><span>📈 شغلك بيكبر! استخدمت <b className="num">{hit[1]}</b> من <b className="num">{PLAN.limits[hit[0]]}</b> ({hit[2]}). رقّي باقتك قبل ما توصل للحد.</span><button className="btn btn-sm btn-primary" onClick={() => setTab('sub')}>شوف الباقات</button></div> : null; })()}
           {bill && bill.enabled && bill.active && !bill.exempt && tab !== 'sub' && !bill.member && daysLeft(bill.active.ends_at) <= 3 && <div className="alert-risk mb-4 flex items-center justify-between gap-3 flex-wrap text-sm"><span>⏰ اشتراكك {daysLeft(bill.active.ends_at) <= 0 ? 'بيخلص النهارده' : 'فاضل عليه ' + daysLeft(bill.active.ends_at) + ' يوم'}. جدّد علشان الأداة ما تقفلش.</span><button className="btn btn-sm btn-primary" onClick={() => setTab('sub')}>جدّد دلوقتي</button></div>}
           {state.demo && (
             <div className="card p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-sm" style={{ borderColor: 'var(--accent)' }}>
@@ -5936,25 +5945,26 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
               <button className="btn btn-sm" onClick={clearDemo}>مسح بيانات المثال</button>
             </div>
           )}
-          {tab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} />}
-          {tab === 'products' && <Products state={state} setState={setState} toast={toast} />}
-          {tab === 'att' && (member ? <AttendanceMe state={state} setState={setState} toast={toast} userId={userId} name={(profile && profile.name) || member.name || ''} branchId={(state.settings.memberBranch || {})[userId] || 'main'} /> : <AttendanceAdmin state={state} setState={setState} toast={toast} />)}
-          {tab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} canTransfer={!member || !!perms.transfer_w} />}
-          {tab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
-          {tab === 'reports' && <Reports state={state} />}
-          {tab === 'winners' && <Winners state={state} />}
-          {tab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
-          {tab === 'suppliers' && <Suppliers state={state} setState={setState} toast={toast} />}
-          {tab === 'pos' && <POS state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} fixedBranch={member ? (state.settings.memberBranch || {})[userId] || '' : ''} canTotals={!member || !!perms.tab_dash} online={online} />}
-          {tab === 'ship' && <ShippingTab state={state} setState={setState} toast={toast} />}
-          {tab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
+          {rtab === '__lock' && <FeaturePreview k={tab} bill={bill} go={setTab} />}
+          {rtab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} />}
+          {rtab === 'products' && <Products state={state} setState={setState} toast={toast} />}
+          {rtab === 'att' && (member ? <AttendanceMe state={state} setState={setState} toast={toast} userId={userId} name={(profile && profile.name) || member.name || ''} branchId={(state.settings.memberBranch || {})[userId] || 'main'} /> : <AttendanceAdmin state={state} setState={setState} toast={toast} />)}
+          {rtab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} canTransfer={!member || !!perms.transfer_w} />}
+          {rtab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
+          {rtab === 'reports' && <Reports state={state} />}
+          {rtab === 'winners' && <Winners state={state} />}
+          {rtab === 'orders' && <Orders state={state} setState={setState} toast={toast} per={per} setPer={setPer} />}
+          {rtab === 'suppliers' && <Suppliers state={state} setState={setState} toast={toast} />}
+          {rtab === 'pos' && <POS state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} fixedBranch={member ? (state.settings.memberBranch || {})[userId] || '' : ''} canTotals={!member || !!perms.tab_dash} online={online} />}
+          {rtab === 'ship' && <ShippingTab state={state} setState={setState} toast={toast} />}
+          {rtab === 'customers' && <Customers state={state} setState={setState} toast={toast} />}
           {member && !NAV.some((n) => tabOk(n[0]) && n[0] !== 'profile') && tab === 'profile' && <div className="tip mb-3">لسه مفيش أقسام متاحة لدورك. اطلب من صاحب المشروع يفعّل لك صلاحيات.</div>}
-          {tab === 'settings' && !member && <SettingsPage state={state} setState={setState} toast={toast} userId={userId} go={setTab} onTour={() => setTour(true)} />}
-          {tab === 'rest' && <RestPage state={state} setState={setState} toast={toast} canTotals={!member || !!perms.tab_dash} who={(profile && profile.name) || (member && member.name) || ''} />}
-          {tab === 'repairs' && <RepairsPage state={state} setState={setState} toast={toast} who={(profile && profile.name) || (member && member.name) || ''} />}
-          {tab === 'kitchen' && <KitchenPage state={state} setState={setState} />}
-          {tab === 'debts' && <DebtsPage state={state} setState={setState} toast={toast} />}
-          {tab === 'expenses' && <ExpensesPage state={state} setState={setState} toast={toast} who={(profile && profile.name) || (member && member.name) || ''} />}
+          {rtab === 'settings' && !member && <SettingsPage state={state} setState={setState} toast={toast} userId={userId} go={setTab} onTour={() => setTour(true)} />}
+          {rtab === 'rest' && <RestPage state={state} setState={setState} toast={toast} canTotals={!member || !!perms.tab_dash} who={(profile && profile.name) || (member && member.name) || ''} />}
+          {rtab === 'repairs' && <RepairsPage state={state} setState={setState} toast={toast} who={(profile && profile.name) || (member && member.name) || ''} />}
+          {rtab === 'kitchen' && <KitchenPage state={state} setState={setState} />}
+          {rtab === 'debts' && <DebtsPage state={state} setState={setState} toast={toast} />}
+          {rtab === 'expenses' && <ExpensesPage state={state} setState={setState} toast={toast} who={(profile && profile.name) || (member && member.name) || ''} />}
           {tab === 'sub' && <SubscriptionPage bill={bill} reload={loadBill} toast={toast} locked={locked} />}
           {tab === 'feedback' && <FeedbackPage userId={userId} email={email} activity={state.settings.activity} toast={toast} />}
           {tab === 'profile' && <ProfilePage profile={profile} email={email} toast={toast} onLogout={onLogout} isMember={!!member} />}
@@ -7091,29 +7101,87 @@ function imgToData(file, max = 1100) {
 const safeUrl = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 
 /* ---- صفحة اشتراكي (العميل) ---- */
+// الفايدة بلغة العميل (سطر لكل ميزة)
+const FEAT_BEN = {
+  suppliers: ['الموردين', 'سجّل موردينك وقارن أسعار الشراء، واعرف مين أرخص وأسرع'],
+  att: ['الحضور والمرتبات', 'حضور وانصراف موظفينك بالموقع، ومرتباتهم وسلفهم بتتحسب لوحدها'],
+  reports: ['التقارير', 'تقارير مفصلة لكل مبيعاتك: أنهي منتج ولون ومحافظة بيكسبوا أكتر'],
+  winners: ['المنتجات الرابحة', 'اعرف منتجاتك الأكتر ربحاً عشان تركّز عليها وتوقف الخاسر'],
+  profit: ['الأرباح الشهرية', 'ربحك الحقيقي كل شهر بعد الإعلانات والمصاريف، وهل وصلت لهدفك'],
+  webhook: ['الربط مع المتجر', 'اربط متجرك والأوردرات تنزل عندك لوحدها من غير تسجيل يدوي'],
+  branches: ['تعدد الفروع', 'أدر أكتر من فرع من مكان واحد، ومخزون وتحويلات كل فرع'],
+  team: ['فريق العمل', 'ضيف موظفينك بصلاحيات، كل واحد يشوف شغله بس'],
+};
+const BASIC_BEN = ['سجّل أوردراتك وتابع كل واحد لحد ما يتسلّم', 'منتجاتك بتكلفتها وسعرها، وربح كل منتج يتحسب لوحده', 'مخزونك بيتخصم تلقائياً مع كل بيعة', 'عملاءك ومين بيرجّع كتير ومين بيشتري كتير', 'مصاريفك وإعلاناتك بتتخصم من الربح', 'صافي ربحك بعد كل حاجة، في شاشة واحدة'];
+const limLine = (k, v) => {
+  const n = Number(v); const none = v === undefined || v === null || v === '';
+  if (k === 'orders_month') return none ? 'أوردرات بلا حدود كل شهر' : `حتى ${n} أوردر كل شهر`;
+  if (k === 'products') return none ? 'منتجات بلا حدود' : `حتى ${n} منتج`;
+  if (k === 'branches') return none ? 'فروع بلا حدود' : (n > 1 ? `حتى ${n} فروع` : '');
+  return '';
+};
 function planLines(p) {
   const L = p.limits || {}; const F = p.features || {};
   const lim = PLAN_LIMITS.map(([k, l]) => [l, L[k] === undefined || L[k] === null ? 'بدون حد' : String(L[k])]);
   const on = PLAN_FEATS.filter(([k]) => F[k]).map((x) => x[1]);
   return { lim, on };
 }
-function PlanCard({ p, onPick, busy, current }) {
-  const { lim, on } = planLines(p);
+const dailyPrice = (p) => { const d = Number(p.price) / Math.max(1, Number(p.period_days) || 30); return d >= 10 ? Math.round(d) : Math.round(d * 10) / 10; };
+function PlanCard({ p, onPick, busy, current, prev, popular, all }) {
+  const F = p.features || {}; const L = p.limits || {}; const PF = (prev && prev.features) || {};
+  const limRows = ['orders_month', 'products', 'branches'].map((k) => limLine(k, L[k])).filter(Boolean);
+  const extras = PLAN_FEATS.filter(([k]) => F[k]);
+  const locked = PLAN_FEATS.filter(([k]) => !F[k]);
+  const whereIs = (k) => { const q = (all || []).filter((x) => !x.is_trial && (x.features || {})[k]).sort((a, b) => Number(a.price) - Number(b.price))[0]; return q && q.id !== p.id ? q.name : ''; };
   return (
-    <div className="card p-4 flex flex-col gap-2 min-w-0" style={p.is_trial ? { borderColor: 'var(--good)' } : undefined}>
+    <div className={'card p-4 flex flex-col gap-2 min-w-0' + (popular ? ' plan-pop' : '')} style={p.is_trial ? { borderColor: 'var(--good)' } : undefined}>
+      {popular && <div className="plan-badge">⭐ الأكثر طلباً</div>}
       <div className="flex items-center justify-between gap-2"><h3 className="m-0 font-extrabold" style={{ fontSize: '1.15rem' }}>{p.name}</h3>{p.is_trial && <span className="pill pill-delivered">تجربة</span>}</div>
       <div className="display" style={{ fontSize: '1.7rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <><span className="num">{money(p.price)}</span> <span className="muted text-sm" style={{ fontWeight: 500 }}>ج / {p.period_days === 30 ? 'شهر' : p.period_days + ' يوم'}</span></>}</div>
-      {p.is_trial && <div className="muted text-sm">مدتها {p.period_days} يوم</div>}
+      {p.is_trial ? <div className="muted text-sm">جرّب كل حاجة {p.period_days} يوم من غير ما تدفع</div> : <div className="text-sm" style={{ color: 'var(--good)', fontWeight: 700 }}>يعني حوالي <span className="num">{dailyPrice(p)}</span> ج في اليوم بس</div>}
       {p.description && <p className="muted text-sm m-0">{p.description}</p>}
       <div className="plan-list">
-        <div className="plan-h">الأساسيات</div>
-        <div className="plan-row on"><span>✓</span>كل أساسيات نشاطك (أوردرات، منتجات، مخزون، عملاء، مصروفات…)</div>
-        <div className="plan-h">الحدود</div>
-        {lim.map(([l, v]) => <div key={l} className="plan-row on"><span>✓</span>{l}: <b>{v}</b></div>)}
-        <div className="plan-h">المميزات الإضافية</div>
-        {PLAN_FEATS.map(([k, l]) => { const yes = !!(p.features || {})[k]; return <div key={k} className={'plan-row ' + (yes ? 'on' : 'off')}><span>{yes ? '✓' : '✕'}</span>{l}</div>; })}
+        {prev ? <div className="plan-row on"><span>✓</span><b>كل مميزات «{prev.name}» ومعاها:</b></div> : BASIC_BEN.map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}
+        {limRows.map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}
+        {extras.map(([k]) => <div key={k} className="plan-row on"><span>✓</span><div>{FEAT_BEN[k][1]}{prev && !PF[k] ? <span className="plan-new">جديد</span> : null}</div></div>)}
+        {locked.map(([k]) => { const w = whereIs(k); return <div key={k} className="plan-row off"><span>🔒</span><div>{FEAT_BEN[k][1]}{w ? <div className="plan-where">متاحة في باقة «{w}»</div> : null}</div></div>; })}
       </div>
-      <button className="btn btn-primary" disabled={busy} onClick={() => onPick(p)} style={{ marginTop: 'auto' }}>{p.is_trial ? 'ابدأ التجربة' : (current ? 'جدّد / ترقية' : 'اشترك')}</button>
+      <button className={'btn ' + (popular ? 'btn-primary' : 'btn-primary')} disabled={busy} onClick={() => onPick(p)} style={{ marginTop: 'auto' }}>{p.is_trial ? 'ابدأ التجربة' : (current ? 'جدّد / ترقية' : 'اشترك')}</button>
+    </div>
+  );
+}
+// صفحة معاينة للقسم المقفول
+const PREVIEW = {
+  dash: ['الرئيسية', 'شوف ربحك وأوردراتك ومصاريفك في شاشة واحدة', ['ربح اليوم والشهر قدامك من غير حسابات', 'تعرف أوردراتك المتأخرة والمرتجعة فوراً', 'مقارنة بين الفترات عشان تعرف بتكبر ولا لأ']],
+  orders: ['الأوردرات', 'سجّل كل أوردر وتابعه لحد ما يتسلّم', ['تغيير حالة الأوردر بضغطة', 'استيراد أوردراتك من إكسيل', 'مخزونك بيتخصم لوحده مع كل أوردر']],
+  products: ['المنتجات', 'اعرف ربح كل منتج بالجنيه', ['سعر البيع والتكلفة وربح القطعة', 'ألوان ومقاسات لكل منتج', 'تنبيه لما المنتج يقل']],
+  inventory: ['المخزون', 'كل قطعة في مكانها ومحسوبة', ['كميات كل شحنة وتكلفتها', 'الأوردر بيسحب من المخزون لوحده', 'تنبيه قبل ما البضاعة تخلص']],
+  customers: ['العملاء', 'اعرف مين بيرجعلك ومين بيشتري كتير', ['سجل كل عميل وتاريخ مشترياته', 'العملاء المميزين والمتأخرين', 'رقم العميل جاهز للتواصل']],
+  expenses: ['المصروفات اليومية', 'كل مصروف بيتسجّل وبيتخصم من ربحك', ['كهرباء، مواصلات، بوفيه… في ثواني', 'تعرف فين فلوسك بتروح', 'ربحك الصافي دايماً دقيق']],
+  ship: ['الشحن والمرتجعات', 'قارن شركات الشحن وتابع مستحقاتك', ['اعرف أنهي شركة أرخص وأسرع', 'مستحقاتك عند الشحن', 'الأوردرات المتأخرة والمرتجعة']],
+  debts: ['الديون والأقساط', 'متنساش فلوسك عند حد', ['اللي على العملاء ليك واللي عليك', 'تسجيل الدفعات والأقساط', 'تذكير بالمتأخر']],
+  pos: ['الكاشير', 'بيع سريع للعميل اللي قدامك', ['اختار المنتج، ادفع، واطبع الفاتورة', 'شغال على الموبايل والتابلت', 'الوردية والإجمالي في آخر اليوم']],
+  rest: ['الطاولات والطلبات', 'افتح طاولة وابعت الطلب للمطبخ وحاسب', ['كل طاولة وطلباتها واضحة', 'الطلب يوصل المطبخ فوراً', 'حساب وفاتورة بضغطة']],
+  kitchen: ['شاشة المطبخ', 'المطبخ يشوف الطلبات أول بأول', ['الأصناف اللي لازم تتحضّر', 'غيّر الحالة بضغطة', 'مفيش ورق ولا صوت عالي']],
+  repairs: ['الصيانة والضمان', 'استلم الجهاز وتابعه خطوة خطوة', ['إيصال استلام للعميل', 'ابحث بالسيريال واعرف الضمان', 'حالة كل جهاز في مكان واحد']],
+  suppliers: ['الموردين', FEAT_BEN.suppliers[1], ['آخر سعر عند كل مورد', 'مقارنة بين الموردين', 'ديونك لكل مورد']],
+  att: ['الحضور والمرتبات', FEAT_BEN.att[1], ['حضور بالموقع على الموبايل', 'سلف وخصومات تتحسب لوحدها', 'كشف مرتبات جاهز آخر الشهر']],
+  reports: ['التقارير', FEAT_BEN.reports[1], ['المرتجعات حسب السبب والمحافظة', 'الألوان والمقاسات الأكتر طلباً', 'تقرير المخزون']],
+  winners: ['المنتجات الرابحة', FEAT_BEN.winners[1], ['منتجاتك مرتبة من الأعلى ربحاً', 'تعرف أنهي منتج يستحق إعلان', 'توقف الخاسر بدري']],
+  profit: ['الأرباح الشهرية', FEAT_BEN.profit[1], ['ربحك بعد الإعلانات والمصاريف', 'هدف شهري وتتابع وصلت له ولا لأ', 'مقارنة الشهور ببعض']],
+};
+function FeaturePreview({ k, bill, go }) {
+  const pv = PREVIEW[k] || [(NAV.find((n) => n[0] === k) || [])[1] || 'القسم ده', 'ميزة من مميزات محاسب', []];
+  const paid = ((bill && bill.plans) || []).filter((x) => !x.is_trial);
+  const feat = PLAN_FEAT[k]; const q = feat ? paid.filter((x) => (x.features || {})[feat]).sort((a, b) => Number(a.price) - Number(b.price))[0] : null;
+  return (
+    <div className="card p-5 flex flex-col gap-3 prev-card" style={{ maxWidth: 560, margin: '0 auto', textAlign: 'center', alignItems: 'center' }}>
+      <div style={{ fontSize: '2.4rem' }} aria-hidden="true">🔒</div>
+      <h2 className="m-0 font-extrabold">{pv[0]}</h2>
+      <p className="m-0" style={{ fontSize: '1.05rem' }}>{pv[1]}</p>
+      <div className="plan-list" style={{ alignSelf: 'stretch', textAlign: 'start' }}>{pv[2].map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}</div>
+      <div className="alert-info text-sm">{q ? <>القسم ده متاح من باقة <b>«{q.name}»</b></> : (bill && bill.active ? 'القسم ده مش في باقتك الحالية' : 'القسم ده بيشتغل أول ما تشترك')}</div>
+      <button className="btn btn-primary" onClick={() => go('sub')}>شوف الباقات واشترك</button>
     </div>
   );
 }
@@ -7181,7 +7249,7 @@ function SubscriptionPage({ bill, reload, toast, locked }) {
       {!bill.blocked && !bill.pending && <>
         <div className="sec-h">الباقات المتاحة</div>
         {bill.plans.length === 0 ? <p className="muted">مفيش باقات متاحة دلوقتي.</p>
-          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'stretch' }}>{bill.plans.map((p) => <PlanCard key={p.id} p={p} busy={busy} current={!!a} onPick={(x) => (x.is_trial ? trial(x) : setPick(x))} />)}</div>}
+          : <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'stretch' }}>{bill.plans.map((p, i, arr) => { const paid = arr.filter((x) => !x.is_trial); const pi = paid.indexOf(p); return <PlanCard key={p.id} p={p} all={arr} prev={pi > 0 ? paid[pi - 1] : null} popular={paid.length >= 3 && pi === 1} busy={busy} current={!!a} onPick={(x) => (x.is_trial ? trial(x) : setPick(x))} />; })}</div>}
       </>}
       {(bill.history || []).length > 0 && <>
         <div className="sec-h">سجل اشتراكاتي</div>
