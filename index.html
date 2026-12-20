@@ -7118,6 +7118,7 @@ const limLine = (k, v) => {
   if (k === 'orders_month') return none ? 'أوردرات بلا حدود كل شهر' : `حتى ${n} أوردر كل شهر`;
   if (k === 'products') return none ? 'منتجات بلا حدود' : `حتى ${n} منتج`;
   if (k === 'branches') return none ? 'فروع بلا حدود' : (n > 1 ? `حتى ${n} فروع` : '');
+  if (k === 'team') return n > 0 ? `حتى ${n} موظفين بحسابات خاصة` : '';
   return '';
 };
 function planLines(p) {
@@ -7129,7 +7130,7 @@ function planLines(p) {
 const dailyPrice = (p) => { const d = Number(p.price) / Math.max(1, Number(p.period_days) || 30); return d >= 10 ? Math.round(d) : Math.round(d * 10) / 10; };
 function PlanCard({ p, onPick, busy, current, prev, popular, all }) {
   const F = p.features || {}; const L = p.limits || {}; const PF = (prev && prev.features) || {};
-  const limRows = ['orders_month', 'products', 'branches'].map((k) => limLine(k, L[k])).filter(Boolean);
+  const limRows = ['orders_month', 'products', 'team', 'branches'].map((k) => limLine(k, L[k])).filter(Boolean);
   const extras = PLAN_FEATS.filter(([k]) => F[k]);
   const locked = PLAN_FEATS.filter(([k]) => !F[k]);
   const whereIs = (k) => { const q = (all || []).filter((x) => !x.is_trial && (x.features || {})[k]).sort((a, b) => Number(a.price) - Number(b.price))[0]; return q && q.id !== p.id ? q.name : ''; };
@@ -7143,7 +7144,7 @@ function PlanCard({ p, onPick, busy, current, prev, popular, all }) {
       <div className="plan-list">
         {prev ? <div className="plan-row on"><span>✓</span><b>كل مميزات «{prev.name}» ومعاها:</b></div> : BASIC_BEN.map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}
         {limRows.map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}
-        {extras.map(([k]) => <div key={k} className="plan-row on"><span>✓</span><div>{FEAT_BEN[k][1]}{prev && !PF[k] ? <span className="plan-new">جديد</span> : null}</div></div>)}
+        {extras.map(([k]) => <div key={k} className="plan-row on"><span>✓</span><div>{FEAT_BEN[k][1]}</div></div>)}
         {locked.map(([k]) => { const w = whereIs(k); return <div key={k} className="plan-row off"><span>🔒</span><div>{FEAT_BEN[k][1]}{w ? <div className="plan-where">متاحة في باقة «{w}»</div> : null}</div></div>; })}
       </div>
       <button className={'btn ' + (popular ? 'btn-primary' : 'btn-primary')} disabled={busy} onClick={() => onPick(p)} style={{ marginTop: 'auto' }}>{p.is_trial ? 'ابدأ التجربة' : (current ? 'جدّد / ترقية' : 'اشترك')}</button>
