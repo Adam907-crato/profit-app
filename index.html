@@ -371,7 +371,7 @@ const FEATURES = [
   ['rest', 'الطاولات والطلبات (ويتر/كاشير المطعم)', ['tab_rest', 'rtab_r', 'product_r', 'order_r', 'customer_r', 'shift_r', 'ledger_r'], ['rtab_w', 'order_w', 'shift_w', 'ledger_w']],
   ['kitchen', 'شاشة المطبخ', ['tab_kitchen', 'rtab_r'], ['rtab_w']],
   ['repairs', 'الصيانة والضمان', ['tab_repairs', 'ticket_r', 'order_r', 'customer_r'], ['ticket_w', 'order_w']],
-  ['money', 'الأرباح والتقارير (الرئيسية، الأرباح، التقارير، المنتجات الرابحة)', ['tab_dash', 'tab_profit', 'tab_reports', 'tab_winners', 'order_r', 'product_r', 'batch_r', 'ad_r', 'customer_r', 'supplier_r', 'cost_r', 'shift_r', 'transfer_r'], ['ad_w']],
+  ['money', 'الأرباح والتقارير (الرئيسية، الأرباح، التقارير، الأكتر مبيعاً وربحاً)', ['tab_dash', 'tab_profit', 'tab_reports', 'tab_winners', 'order_r', 'product_r', 'batch_r', 'ad_r', 'customer_r', 'supplier_r', 'cost_r', 'shift_r', 'transfer_r'], ['ad_w']],
 ];
 const permsFrom = (features) => {
   const p = {}; const f = features || {};
@@ -557,8 +557,11 @@ const DEFAULT_TEMPLATE = () => [
 ].map((i) => ({ ...i, id: uid() }));
 
 /* ---------- profit engine ---------- */
+const retShipOf = (o) => Math.max(Number(o.shipDiff) || 0, Number(o.shipFee) || 0);
 function calcOrder(o, now = Date.now()) {
-  const total = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const gross = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const cdisc = Math.min(gross, Math.max(0, Number(o.cdisc) || 0)); const dk = gross > 0 ? (gross - cdisc) / gross : 1;
+  const total = gross - cdisc;
   const parts = o.lines.map((l) => {
     let basic = 0, pending = 0, fund = 0, cond = 0;
     l.items.forEach((it) => {
@@ -582,13 +585,13 @@ function calcOrder(o, now = Date.now()) {
         else if (it.cat === 'cond') cond += amt;
       });
     }
-    return { sku: l.sku, name: l.name, batchId: l.batchId || '', qty: l.qty, rev: l.price * l.qty, factory: baseCost * l.qty, basic, pending, fund, cond };
+    return { sku: l.sku, name: l.name, batchId: l.batchId || '', qty: l.qty, rev: l.price * l.qty * dk, factory: baseCost * l.qty, basic, pending, fund, cond };
   });
   const sum = (k) => parts.reduce((s, p) => s + p[k], 0);
   const factory = sum('factory'), basic = sum('basic'), pending = sum('pending'), fund = sum('fund'), cond = sum('cond');
   const condOn = total >= FREE_SHIPPING_THRESHOLD;
   const condApplied = condOn ? cond : 0;
-  const ship = Number(o.shipDiff) || 0;
+  const ship = o.status === 'returned' ? retShipOf(o) : (Number(o.shipDiff) || 0);
   const base = { total, factory, basic, pending, fund, cond, condApplied, condReleased: cond - condApplied, ship };
   const zeroLines = parts.map((p) => ({ sku: p.sku, name: p.name, batchId: p.batchId, qty: p.qty, rev: 0, immediate: 0, pendingOut: 0 }));
 
@@ -630,11 +633,13 @@ const waLink = (phone, text) => {
   if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '20' + d.slice(1); else if (d.length === 10 && d.startsWith('1')) d = '20' + d;
   return 'https://wa.me/' + d + '?text=' + encodeURIComponent(text);
 };
-const orderTotal = (o) => (o.lines || []).reduce((x, l) => x + l.price * l.qty, 0);
+const orderTotal = (o) => Math.max(0, (o.lines || []).reduce((x, l) => x + l.price * l.qty, 0) - (Number(o.cdisc) || 0));
+// المطلوب تحصيله من العميل: الإجمالي + الشحن لو على العميل - العربون
+const orderDue = (o) => Math.max(0, orderTotal(o) + (o.shipBy === 'customer' ? Number(o.shipFee) || 0 : 0) - (Number(o.deposit) || 0));
 const waText = (tpl, o) => tpl
   .replace(/\{الاسم\}/g, o.name || '').replace(/\{رقم_الأوردر\}/g, o.no || '')
   .replace(/\{المنتجات\}/g, (o.lines || []).map((l) => `• ${l.name}${l.color || l.size ? ' (' + [l.color, l.size].filter(Boolean).join(' - ') + ')' : ''} × ${l.qty}`).join('\n'))
-  .replace(/\{الإجمالي\}/g, money(orderTotal(o)));
+  .replace(/\{الإجمالي\}/g, money(orderDue(o)));
 function stuckOrders(state, now) {
   const days = state.settings.stuckDays || 7;
   return state.orders.filter((o) => o.status === 'shipping')
@@ -651,7 +656,7 @@ function carrierStats(state, from, to, now) {
     if (o.createdAt < from || o.createdAt >= to) return;
     r.total++;
     if (o.status === 'delivered') r.delivered++;
-    else if (o.status === 'returned') { const sh = Number(o.shipDiff) || 0; r.returned++; r.shipLoss += sh; r.loss += RETURN_PENALTY + sh; }
+    else if (o.status === 'returned') { const sh = retShipOf(o); r.returned++; r.shipLoss += sh; r.loss += RETURN_PENALTY + sh; }
     else if (o.status === 'shipping') { r.onway++; if (stuck.has(o.id)) r.stuck++; }
   });
   return Object.values(m);
@@ -780,6 +785,7 @@ function migrate(raw) {
     governorate: o.governorate || '', city: o.city || '', address: o.address || '', note: o.note || '',
     lines: (Array.isArray(o.lines) ? o.lines : []).map((l) => ({ ...l, baseCost: Number(l.baseCost) || 0, items: Array.isArray(l.items) ? l.items : [] })), status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
     returnReason: o.returnReason || '', returnCause: o.status === 'returned' ? causeOf(o) : '', shipDiff: Number(o.shipDiff) || 0,
+    ...(Number(o.cdisc) > 0 ? { cdisc: round2(Number(o.cdisc)) } : {}), ...(Number(o.deposit) > 0 ? { deposit: round2(Number(o.deposit)) } : {}), ...(Number(o.shipFee) > 0 ? { shipFee: round2(Number(o.shipFee)), shipBy: o.shipBy === 'customer' ? 'customer' : 'shop' } : {}),
     ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'easyorders' } : {}),
     ...(o.carrier ? { carrier: String(o.carrier) } : {}), ...(o.collected ? { collected: true } : {}), ...(o.statusAt ? { statusAt: Number(o.statusAt) } : {}),
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}), ...(o.costPending ? { costPending: true } : {}),
@@ -859,6 +865,7 @@ function migrate(raw) {
       : (products.length || orders.length || (s.settings && Object.keys(s.settings).length) ? DEFAULT_TEMPLATE() : DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond')).map((i) => ({ ...i, on: true })),
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
+    shipRates: (() => { const m = {}; const src = s.settings && s.settings.shipRates && typeof s.settings.shipRates === 'object' ? s.settings.shipRates : {}; Object.keys(src).forEach((k) => { const v = Number(src[k]); if (isFinite(v) && v >= 0) m[String(k).slice(0, 40)] = v; }); return m; })(), shipPayer: s.settings && s.settings.shipPayer === 'shop' ? 'shop' : 'customer',
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
     waTemplates: s.settings && s.settings.waTemplates && typeof s.settings.waTemplates === 'object' ? Object.fromEntries(Object.entries(s.settings.waTemplates).filter(([k, v]) => typeof v === 'string' && v.trim())) : {},
     expenses: (s.settings && Array.isArray(s.settings.expenses) ? s.settings.expenses : []).map((e) => ({ id: e.id || uid(), name: String(e.name || ''), amount: Number(e.amount) || 0 })) } });
@@ -1399,7 +1406,7 @@ function NotifBell({ state, setState, owner }) {
   const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, owner]);
   const cnt = (t) => items.filter((x) => x.type === t).length;
   const shown = items.filter((x) => flt === 'all' || x.type === flt);
-  const chips = [['all', 'الكل', items.length], ['staff', 'موظفين', cnt('staff')], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
+  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
   const TY = { staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
   return (
     <>
@@ -1492,27 +1499,30 @@ function ProductDetail({ state, sku, onClose }) {
 }
 
 function Winners({ state }) {
-  const [sortBy, setSortBy] = useState('units');
+  const [tab, setTab] = useState('units');
   const [detail, setDetail] = useState(null);
   const rows = useMemo(() => {
     const skus = new Set(state.products.map((x) => x.sku));
     state.orders.forEach((o) => o.lines.forEach((l) => skus.add(l.sku)));
-    return [...skus].map((k) => productStats(state, k));
+    const last = {}; state.orders.forEach((o) => { if (o.status === 'cancelled' || o.status === 'returned') return; o.lines.forEach((l) => { last[l.sku] = Math.max(last[l.sku] || 0, o.createdAt || 0); }); });
+    return [...skus].map((k) => ({ ...productStats(state, k), last: last[k] || 0 }));
   }, [state.orders, state.products, state.batches]);
-  const sorted = [...rows].sort((a, b) => (sortBy === 'net' ? b.net - a.net : sortBy === 'sales' ? b.sales - a.sales : b.units - a.units) || b.net - a.net);
+  const cut = Date.now() - 30 * DAY;
+  const live = rows.filter((r) => r.units > 0);
+  const dead = rows.filter((r) => state.products.some((x) => x.sku === r.sku) && r.last < cut).sort((a, b) => a.last - b.last);
+  const sorted = tab === 'dead' ? dead : [...live].sort((a, b) => (tab === 'net' ? b.net - a.net : b.units - a.units) || b.net - a.net);
   const maxU = Math.max(1, ...rows.map((r) => r.units));
+  const hint = { units: 'اللي بيتباع أكتر. جيب منه كتير وماتخليهوش يخلص.', net: 'اللي بيكسّبك أكتر بالجنيه. ركّز عليه في الإعلان والمخزون.', dead: 'منتجات ما اتباعتش من 30 يوم أو أكتر. فكّر في عرض أو تخفيض، وماتجيبش منها تاني.' }[tab];
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="muted text-sm m-0">كل المنتجات مرتبة من الأول للآخر. اضغط على اسم المنتج لتفاصيله من أول بيع.</p>
-        <div className="seg" role="group" aria-label="الترتيب حسب">
-          {[['units', 'الأكثر بيعاً'], ['net', 'صافي الربح'], ['sales', 'المبيعات']].map(([k, l]) => <button key={k} className={sortBy === k ? 'on' : ''} onClick={() => setSortBy(k)}>{l}</button>)}
-        </div>
+      <div className="seg" role="group" aria-label="نوع الترتيب">
+        {[['units', '🔥 الأكتر مبيعاً (بالعدد)'], ['net', '💰 الأكتر ربحاً (بالجنيه)'], ['dead', '🐌 مش بيتباع']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {sorted.length === 0 ? <div className="card p-8 text-center muted">لا توجد منتجات بعد.</div> : (
+      <p className="muted text-sm m-0">{hint} اضغط على اسم المنتج لتفاصيله.</p>
+      {sorted.length === 0 ? <div className="card p-8 text-center muted">{tab === 'dead' ? 'كل منتجاتك اتباعت في آخر 30 يوم. ممتاز!' : 'لسه مفيش مبيعات.'}</div> : (
         <div className="card scroll-x">
           <table className="tbl" style={{ minWidth: 640 }}>
-            <thead><tr><th>الترتيب</th><th>المنتج</th><th>قطع مباعة</th><th>إجمالي المبيعات</th><th>صافي الربح</th><th>أوردرات</th><th>مرتجع</th></tr></thead>
+            <thead><tr><th>الترتيب</th><th>المنتج</th><th>قطع مباعة</th><th>إجمالي المبيعات</th><th>صافي الربح</th><th>{tab === 'dead' ? 'آخر بيع' : 'مرتجع'}</th></tr></thead>
             <tbody>
               {sorted.map((r, i) => (
                 <tr key={r.sku}>
@@ -1521,8 +1531,7 @@ function Winners({ state }) {
                   <td style={{ minWidth: 110 }}><span className="num font-semibold">{r.units}</span><Bar pct={(r.units / maxU) * 100} /></td>
                   <td><Money v={r.sales} /></td>
                   <td><Money v={r.net} cls={r.net < 0 ? 'k-bad' : r.net > 0 ? 'k-good' : 'muted'} /></td>
-                  <td className="num">{r.orders}</td>
-                  <td><span className={'num ' + (pct(r.returned, r.delivered + r.returned) >= 30 ? 'k-bad' : '')}>{fmtPct(pct(r.returned, r.delivered + r.returned))}</span></td>
+                  <td>{tab === 'dead' ? <span className="muted text-sm">{r.last ? fmtDate(r.last) : 'ما اتباعش'}</span> : <span className={'num ' + (pct(r.returned, r.delivered + r.returned) >= 30 ? 'k-bad' : '')}>{fmtPct(pct(r.returned, r.delivered + r.returned))}</span>}</td>
                 </tr>))}
             </tbody>
           </table>
@@ -1697,7 +1706,7 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
         <div className="hero-grid">
           <Stat strong icon="💰" label={dailyTotal ? 'صافي الربح النهائي بعد الإعلانات والمصروفات' : 'صافي الربح النهائي بعد الإعلانات'} tone={finalNet < 0 ? 'k-bad' : 'k-accent'} note={dailyTotal ? 'الربح الفعلي ناقص الإعلانات والمصروفات اليومية' : 'الربح الفعلي ناقص الإعلانات'}><Money v={finalNet} /></Stat>
           <Stat icon="🛒" label="إجمالي المبيعات" note="الأوردرات المسلّمة فقط"><Money v={agg.sales} /></Stat>
-          <Stat icon="📈" label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم فرق الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
+          <Stat icon="📈" label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم مصاريف الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
         </div>
       </section>
       <section className="dsec">
@@ -1778,7 +1787,7 @@ function Dashboard({ state, setState, toast, per, setPer, go }) {
 
       <div className="card p-4 min-w-0">
         <h3 className="font-bold mb-1">أداء المنتجات</h3>
-        <p className="muted text-xs mt-0 mb-3">المبيعات والربح للأوردرات المسلّمة، والربح بعد فرق الشحن وقبل الإعلانات. نسبة المرتجع من كل أوردرات المنتج في الفترة.</p>
+        <p className="muted text-xs mt-0 mb-3">المبيعات والربح للأوردرات المسلّمة، والربح بعد مصاريف الشحن وقبل الإعلانات. نسبة المرتجع من كل أوردرات المنتج في الفترة.</p>
         {agg.perf.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات في هذه الفترة.</p> : (
           <div className="scroll-x">
             <table className="tbl" style={{ minWidth: 560 }}>
@@ -2643,8 +2652,8 @@ function Reports({ state }) {
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
         <Stat label="أوردرات منتهية (تسليم + مرتجع)"><span className="num">{R.closed}</span></Stat>
         <Stat label="نسبة المرتجعات" tone={retPct >= 30 ? 'k-bad' : ''}><span className="num">{retPct}%</span></Stat>
-        <Stat label="خسارة المرتجعات" tone="k-bad" note="غرامة المرتجع + فرق الشحن"><Money v={R.totalLoss} /></Stat>
-        <Stat label="صافي الربح" tone="k-good" note="بعد خصم فرق الشحن وقبل الإعلانات"><Money v={R.net} /></Stat>
+        <Stat label="خسارة المرتجعات" tone="k-bad" note="غرامة المرتجع + مصاريف الشحن"><Money v={R.totalLoss} /></Stat>
+        <Stat label="صافي الربح" tone="k-good" note="بعد خصم مصاريف الشحن وقبل الإعلانات"><Money v={R.net} /></Stat>
       </div>
 
       <RSection title="خلاصة سريعة">
@@ -2653,7 +2662,7 @@ function Reports({ state }) {
         )}
       </RSection>
 
-      <RSection title="أسباب المرتجعات (مين المسؤول؟)" hint="النسبة من إجمالي المرتجعات في الفترة، والخسارة = غرامة المرتجع + فرق الشحن.">
+      <RSection title="أسباب المرتجعات (مين المسؤول؟)" hint="النسبة من إجمالي المرتجعات في الفترة، والخسارة = غرامة المرتجع + مصاريف الشحن.">
         {retTotal === 0 ? <p className="muted text-sm m-0">لا توجد مرتجعات في هذه الفترة.</p> : (
           <div className="flex flex-col gap-3">
             {Object.entries(R.causes).filter(([, c]) => c.n > 0).sort((a, b) => b[1].n - a[1].n).map(([k, c]) => (
@@ -2858,7 +2867,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     name: initial ? initial.name : '', phone: initial ? initial.phone : '', governorate: initial ? initial.governorate : '',
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
     status: initial ? initial.status : 'confirmed', sub: initial ? subOf(initial) : 'confirmed', reason: initial ? initial.returnReason : '', cause: initial ? (initial.status === 'returned' ? causeOf(initial) : 'other') : 'other',
-    shipDiff: initial && initial.shipDiff ? String(initial.shipDiff) : '', carrier: initial && initial.carrier ? initial.carrier : '',
+    shipFee: initial ? String(initial.shipFee || initial.shipDiff || '') : '', shipBy: initial ? (initial.shipBy || (initial.shipDiff > 0 ? 'shop' : (state.settings.shipPayer || 'customer'))) : (state.settings.shipPayer || 'customer'), cdisc: initial && initial.cdisc ? String(initial.cdisc) : '', deposit: initial && initial.deposit ? String(initial.deposit) : '', feeTouched: !!initial, carrier: initial && initial.carrier ? initial.carrier : '',
     rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
       : [blankRow(state)],
   }));
@@ -2902,7 +2911,9 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     const p = state.products.find((x) => x.sku === r.sku);
     return p ? snapshotLine(p, r.qty, opt) : null;
   }).filter(Boolean);
-  const c = calcOrder({ lines, status: f.status, released: false, shipDiff: Number(f.shipDiff) || 0 });
+  const feeN = Math.max(0, Number(f.shipFee) || 0); const shipCostN = f.shipBy === 'shop' ? feeN : 0;
+  const c = calcOrder({ lines, status: f.status, released: false, shipDiff: shipCostN, shipFee: feeN, cdisc: Number(f.cdisc) || 0 });
+  const dueN = orderDue({ lines, cdisc: Number(f.cdisc) || 0, shipFee: feeN, shipBy: f.shipBy, deposit: Number(f.deposit) || 0 });
   const projected = f.status !== 'delivered' && f.status !== 'returned';
 
   const save = () => {
@@ -2927,11 +2938,12 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
       const prob = stockProblem(state, f.rows, initial);
       if (prob) { if (onReject) onReject(`أوردر #${no} (${f.name.trim()}) اترفض: ${prob}`); return setErr(prob + ' (لا يمكن حفظ الأوردر)'); }
     }
-    if (f.shipDiff !== '' && isNaN(Number(f.shipDiff))) return setErr('فرق الشحن يجب أن يكون رقماً.');
+    if (f.shipFee !== '' && isNaN(Number(f.shipFee))) return setErr('مصاريف الشحن لازم تكون رقم.');
+    if ((Number(f.cdisc) || 0) < 0 || (Number(f.cdisc) || 0) > lines.reduce((x, l) => x + l.price * l.qty, 0)) return setErr('الخصم أكبر من إجمالي الأوردر.');
     const sameDate = initial && f.date === dstr(initial.createdAt);
     const t = sameDate ? initial.createdAt : mkCreatedAt(f.date);
     let base = initial ? { ...initial } : { id: uid(), status: 'confirmed', deliveredAt: null, released: false, returnReason: '' };
-    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: Number(f.shipDiff) || 0, carrier: f.carrier, lines };
+    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: shipCostN, shipFee: feeN, shipBy: f.shipBy, cdisc: Math.max(0, Number(f.cdisc) || 0), deposit: Math.max(0, Number(f.deposit) || 0), carrier: f.carrier, lines };
     const out = applyStatus(base, f.status, f.reason.trim(), f.cause, f.sub);
     if (!initial && f.status === 'delivered') out.deliveredAt = t;
     onSave(out);
@@ -2956,7 +2968,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
         <Field id="o-phone" label="رقم الهاتف (مطلوب)"><input id="o-phone" className="input num" dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
         <Field id="o-cust" label="الاسم (مطلوب)"><input id="o-cust" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
         <Field id="o-gov" label="المحافظة (مطلوب)">
-          <input id="o-gov" className="input" list="govs" value={f.governorate} onChange={(e) => set('governorate', e.target.value)} />
+          <input id="o-gov" className="input" list="govs" value={f.governorate} onChange={(e) => { const v = e.target.value; const rate = (state.settings.shipRates || {})[v.trim()]; setF((x) => ({ ...x, governorate: v, ...(rate !== undefined && !x.feeTouched ? { shipFee: String(rate) } : {}) })); }} />
           <datalist id="govs">{GOVS.map((g) => <option key={g} value={g} />)}</datalist>
         </Field>
         <Field id="o-city" label="البلد / المدينة أو المنطقة (مطلوب)"><input id="o-city" className="input" value={f.city} onChange={(e) => set('city', e.target.value)} /></Field>
@@ -3049,14 +3061,20 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
             {[...new Set([...(state.settings.carriers || []), ...(f.carrier ? [f.carrier] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </Field>
-        <Field id="o-ship" label="فرق مصاريف الشحن الفعلية (ج) — رقم موجب = تكلفة إضافية">
-          <input id="o-ship" type="number" className="input" value={f.shipDiff} onChange={(e) => set('shipDiff', e.target.value)} placeholder="0" />
+        <Field id="o-ship" label="مصاريف الشحن (ج)">
+          <input id="o-ship" type="number" min="0" className="input" value={f.shipFee} onChange={(e) => setF((x) => ({ ...x, shipFee: e.target.value, feeTouched: true }))} placeholder="0" />
         </Field>
+        <Field id="o-shipby" label="الشحن على مين؟">
+          <select id="o-shipby" className="input" value={f.shipBy} onChange={(e) => set('shipBy', e.target.value)}><option value="customer">على العميل (بيتضاف على المطلوب منه)</option><option value="shop">عليّا أنا (بيتخصم من ربحي)</option></select>
+        </Field>
+        <Field id="o-disc" label="خصم للعميل (ج)"><input id="o-disc" type="number" min="0" className="input" value={f.cdisc} onChange={(e) => set('cdisc', e.target.value)} placeholder="0" /></Field>
+        <Field id="o-dep" label="عربون مدفوع (ج)"><input id="o-dep" type="number" min="0" className="input" value={f.deposit} onChange={(e) => set('deposit', e.target.value)} placeholder="0" /></Field>
       </div>
 
       <div className="card p-3 mt-4 text-sm" style={{ background: 'var(--bg)' }}>
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           <span>إجمالي الأوردر: <Money v={c.total} cls="font-semibold" /></span>
+          <span>المطلوب تحصيله من العميل: <Money v={dueN} cls="font-bold k-accent" /></span>
           {f.status === 'returned'
             ? <span>خصم من الصندوق: <Money v={RETURN_PENALTY} cls="k-bad font-semibold" /></span>
             : <>
@@ -3104,7 +3122,7 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
         reason: String(pick(r, ['سبب المرتجع', 'reason'])).trim(),
         cause: (Object.entries(CAUSES).find(([k, v]) => v.label === String(pick(r, ['المسؤول عن المرتجع', 'cause'])).trim()) || [''])[0],
         date: parseAnyDate(pick(r, ['التاريخ', 'date'])),
-        ship: Number(pick(r, ['فرق الشحن', 'shipDiff'])) || 0,
+        ship: Number(pick(r, ['مصاريف الشحن', 'فرق الشحن', 'shipDiff'])) || 0,
       });
     }
     const color = String(pick(r, ['اللون', 'color'])).trim();
@@ -3218,7 +3236,7 @@ function Orders({ state, setState, toast, per, setPer }) {
         'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
         'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
         'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'الحالة': SUBK[subOf(o)].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
-        'فرق الشحن': i === 0 ? (o.shipDiff || 0) : '',
+        'مصاريف الشحن': i === 0 ? (o.shipDiff || 0) : '',
         'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
         'أثر الصندوق': i === 0 ? c.fundDelta : '',
       }));
@@ -3419,8 +3437,8 @@ function ShippingTab({ state, setState, toast }) {
   const tbl = keys.map((k) => byKey[k] || { key: k, total: 0, delivered: 0, returned: 0, onway: 0, stuck: 0, dues: 0, duesN: 0, collected: 0, loss: 0, shipLoss: 0 }).filter((r) => r.key !== '' || r.total > 0 || r.dues > 0);
   const stuck = useMemo(() => stuckOrders(state, now), [state.orders, state.settings.stuckDays]);
   const rets = state.orders.filter((o) => o.status === 'returned' && o.createdAt >= rng.from && o.createdAt < rng.to);
-  const shipLoss = rets.reduce((x, o) => x + (Number(o.shipDiff) || 0), 0), feeLoss = rets.length * RETURN_PENALTY, totLoss = shipLoss + feeLoss;
-  const byCause = {}; rets.forEach((o) => { const c = causeOf(o); const r = byCause[c] || (byCause[c] = { n: 0, loss: 0 }); r.n++; r.loss += RETURN_PENALTY + (Number(o.shipDiff) || 0); });
+  const shipLoss = rets.reduce((x, o) => x + retShipOf(o), 0), feeLoss = rets.length * RETURN_PENALTY, totLoss = shipLoss + feeLoss;
+  const byCause = {}; rets.forEach((o) => { const c = causeOf(o); const r = byCause[c] || (byCause[c] = { n: 0, loss: 0 }); r.n++; r.loss += RETURN_PENALTY + retShipOf(o); });
   const totDues = tbl.reduce((x, r) => x + r.dues, 0);
   const addCarrier = () => {
     const n = nm.trim(); if (!n) return;
@@ -3441,6 +3459,14 @@ function ShippingTab({ state, setState, toast }) {
         </div>
         {carriers.length > 0 && <div className="flex gap-2 flex-wrap">{carriers.map((c) => <span key={c} className="pill pill-normal" style={{ gap: 6 }}>{c}<button aria-label={'حذف ' + c} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }} onClick={() => setSt({ carriers: carriers.filter((x) => x !== c) })}>×</button></span>)}</div>}
         <p className="muted text-xs m-0">بعد ما تضيف الشركات، اختار الشركة في تعديل أي أوردر، أو حدد كذا أوردر في صفحة الأوردرات وعيّن لهم الشركة مرة واحدة. حذف الشركة هنا مش بيمسحها من الأوردرات القديمة.</p>
+      </div>
+      <div className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold">أسعار الشحن للمحافظات</h3>
+        <p className="muted text-xs m-0">اكتب سعر الشحن لكل محافظة مرة واحدة، وهيتحط لوحده في الأوردر أول ما تكتب المحافظة. تقدر تعدله في أي أوردر.</p>
+        <Field id="sh-payer" label="الشحن بيتحسب على مين غالباً؟"><select id="sh-payer" className="input" value={st.shipPayer || 'customer'} onChange={(e) => setSt({ shipPayer: e.target.value })}><option value="customer">على العميل (بيتضاف على المطلوب منه)</option><option value="shop">عليّا أنا (بيتخصم من ربحي)</option></select></Field>
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {GOVS.map((g) => <label key={g} className="flex items-center gap-2 text-sm"><span style={{ flex: 1 }}>{g}</span><input aria-label={'سعر شحن ' + g} className="input input-sm num" style={{ width: 70 }} type="number" min="0" placeholder="—" value={(st.shipRates || {})[g] === undefined ? '' : st.shipRates[g]} onChange={(e) => { const r = { ...(st.shipRates || {}) }; if (e.target.value === '') delete r[g]; else r[g] = Math.max(0, Number(e.target.value) || 0); setSt({ shipRates: r }); }} /></label>)}
+        </div>
       </div>
       <div className="card p-4 overflow-x-auto">
         <div className="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 className="font-bold">أداء الشركات</h3><span className="text-sm">إجمالي المستحقات: <Money v={totDues} cls="font-bold k-accent" /></span></div>
@@ -3480,7 +3506,7 @@ function ShippingTab({ state, setState, toast }) {
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
           <Stat label="عدد المرتجعات"><span className="num">{rets.length}</span></Stat>
           <Stat label="رسوم المرتجع" tone="k-warn"><Money v={feeLoss} /></Stat>
-          <Stat label="فرق الشحن" tone="k-warn"><Money v={shipLoss} /></Stat>
+          <Stat label="مصاريف الشحن" tone="k-warn"><Money v={shipLoss} /></Stat>
           <Stat strong label="إجمالي الخسارة" tone="k-bad"><Money v={totLoss} /></Stat>
           <Stat label="متوسط خسارة المرتجع"><Money v={rets.length ? totLoss / rets.length : 0} /></Stat>
         </div>
@@ -3739,37 +3765,73 @@ function PayModal({ g, onClose, onSave }) {
 const EXP_CATS = ['كهرباء ومياه', 'إيجار', 'مواصلات', 'بوفيه وضيافة', 'صيانة', 'نظافة', 'أجور يومية', 'مستلزمات تشغيل', 'أخرى'];
 function ExpensesPage({ state, setState, toast, who }) {
   const ask = useContext(ConfirmCtx); const st = state.settings;
-  const [f, setF] = useState({ amount: '', cat: EXP_CATS[0], note: '', date: dstr(Date.now()) }); const [per, setPer] = useState('month');
-  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const mb = monthBounds(0);
-  const from = per === 'today' ? t0.getTime() : per === 'week' ? t0.getTime() - 6 * 86400000 : mb.from;
+  const [f, setF] = useState({ amount: '', cat: EXP_CATS[0], note: '', date: dstr(Date.now()) }); const [per, setPer] = useState('month'); const [catF, setCatF] = useState(''); const [q, setQ] = useState(''); const [editId, setEditId] = useState(null);
+  const [fx, setFx] = useState({ name: '', amount: '' }); const [fxEdit, setFxEdit] = useState(null); const [fxv, setFxv] = useState({ name: '', amount: '' });
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const mb = monthBounds(0); const pm = monthBounds(-1);
+  const sumRange = (a, b2) => round2((state.dayExp || []).filter((e) => e.date >= a && e.date < b2).reduce((t, e) => t + e.amount, 0));
+  const todayT = sumRange(t0.getTime(), t0.getTime() + 86400000); const weekT = sumRange(t0.getTime() - 6 * 86400000, t0.getTime() + 86400000); const monthT = sumRange(mb.from, mb.to);
+  const fixed = st.expenses || []; const fixedT = round2(fixed.reduce((t, e) => t + (Number(e.amount) || 0), 0));
+  const rng = per === 'today' ? [t0.getTime(), t0.getTime() + 86400000] : per === 'week' ? [t0.getTime() - 6 * 86400000, t0.getTime() + 86400000] : per === 'prev' ? [pm.from, pm.to] : [mb.from, mb.to];
   const all = state.dayExp || [];
-  const list = all.filter((e) => e.date >= from).sort((a, b) => b.date - a.date);
+  const list = all.filter((e) => e.date >= rng[0] && e.date < rng[1] && (!catF || e.cat === catF) && (!q.trim() || (e.note + ' ' + e.cat).includes(q.trim()))).sort((a2, b2) => b2.date - a2.date);
   const total = round2(list.reduce((t, e) => t + e.amount, 0));
-  const byCat = Object.entries(list.reduce((m, e) => { m[e.cat] = (m[e.cat] || 0) + e.amount; return m; }, {})).sort((a, b) => b[1] - a[1]);
+  const byCat = Object.entries(list.reduce((m, e) => { m[e.cat] = (m[e.cat] || 0) + e.amount; return m; }, {})).sort((a2, b2) => b2[1] - a2[1]);
   const cats = [...new Set([...EXP_CATS, ...all.map((e) => e.cat)])];
-  const add = () => {
+  const save = () => {
     const amount = Number(f.amount); if (!(amount > 0)) return toast('اكتب المبلغ.');
     const d = f.date ? new Date(f.date + 'T12:00:00').getTime() : Date.now();
-    setState((s) => ({ ...s, dayExp: [...(s.dayExp || []), { id: uid(), date: d, amount, cat: f.cat.trim() || 'أخرى', note: f.note.trim(), branchId: 'main', by: who || '' }] }));
-    setF({ ...f, amount: '', note: '' }); toast('تم تسجيل المصروف');
+    if (editId) { setState((s) => ({ ...s, dayExp: (s.dayExp || []).map((e) => (e.id === editId ? { ...e, date: d, amount, cat: f.cat.trim() || 'أخرى', note: f.note.trim() } : e)) })); setEditId(null); toast('تم تعديل المصروف'); }
+    else { setState((s) => ({ ...s, dayExp: [...(s.dayExp || []), { id: uid(), date: d, amount, cat: f.cat.trim() || 'أخرى', note: f.note.trim(), branchId: 'main', by: who || '' }] })); toast('تم تسجيل المصروف'); }
+    setF({ ...f, amount: '', note: '' });
   };
+  const startEdit = (e) => { setEditId(e.id); setF({ amount: String(e.amount), cat: e.cat, note: e.note || '', date: dstr(e.date) }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const setFixed = (arr) => setState((s) => ({ ...s, settings: { ...s.settings, expenses: arr } }));
+  const addFixed = () => { const n = fx.name.trim(); const a2 = Number(fx.amount); if (!n) return toast('اكتب اسم البند.'); if (!(a2 > 0)) return toast('اكتب المبلغ الشهري.'); setFixed([...fixed, { id: uid(), name: n, amount: a2 }]); setFx({ name: '', amount: '' }); toast('تم إضافة البند الثابت'); };
   return (
     <div className="flex flex-col gap-4">
+      <div className="kgrid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        <Stat icon="📅" label="اتصرف النهارده" tone="k-warn"><Money v={todayT} /></Stat>
+        <Stat icon="🗓" label="اتصرف آخر 7 أيام" tone="k-warn"><Money v={weekT} /></Stat>
+        <Stat icon="🧾" label="اتصرف الشهر ده" tone="k-warn"><Money v={monthT} /></Stat>
+        <Stat icon="📌" label="ثابت كل شهر" tone="k-pending" note="بيتحسب لوحده كل شهر"><Money v={fixedT} /></Stat>
+        <Stat strong icon="💸" label="إجمالي مصروفات الشهر" tone="k-bad" note="يومي + ثابت"><Money v={round2(monthT + fixedT)} /></Stat>
+      </div>
       <section className="card p-4 flex flex-col gap-3">
-        <h3 className="font-bold m-0">مصروف جديد</h3>
+        <h3 className="font-bold m-0">{editId ? 'تعديل المصروف' : 'مصروف جديد'}</h3>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          <Field id="x-amount" label="المبلغ (ج)"><input id="x-amount" type="number" min="0" className="input" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} /></Field>
+          <Field id="x-amount" label="المبلغ (ج)"><input id="x-amount" type="number" min="0" className="input" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} /></Field>
           <Field id="x-cat" label="النوع"><input id="x-cat" className="input" list="x-cats" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })} /><datalist id="x-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist></Field>
           <Field id="x-note" label="ملاحظة"><input id="x-note" className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
           <Field id="x-date" label="التاريخ"><input id="x-date" type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         </div>
-        <div><button className="btn btn-primary" onClick={add}>تسجيل المصروف</button></div>
+        <div className="flex gap-2"><button className="btn btn-primary" onClick={save}>{editId ? 'حفظ التعديل' : 'تسجيل المصروف'}</button>{editId && <button className="btn" onClick={() => { setEditId(null); setF({ amount: '', cat: EXP_CATS[0], note: '', date: dstr(Date.now()) }); }}>إلغاء</button>}</div>
       </section>
-      <div className="flex items-center gap-3 flex-wrap"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر ده']].map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} aria-pressed={per === k} onClick={() => setPer(k)}>{l}</button>)}</div><Stat label="إجمالي المصروفات" tone="k-warn"><Money v={total} /></Stat></div>
+      <section className="card p-4 flex flex-col gap-3">
+        <h3 className="font-bold m-0">مصروفات ثابتة كل شهر (إيجار، مرتبات، اشتراكات…)</h3>
+        <p className="muted text-xs m-0">اكتبها مرة واحدة وهتتحسب لوحدها كل شهر في الأرباح. مش محتاج تسجلها كل شهر.</p>
+        <div className="flex gap-2 flex-wrap items-end">
+          <Field id="fx-name" label="البند" className="flex-1"><input id="fx-name" className="input" placeholder="إيجار، مرتب، اشتراك…" value={fx.name} onChange={(e) => setFx({ ...fx, name: e.target.value })} /></Field>
+          <Field id="fx-amt" label="المبلغ الشهري (ج)"><input id="fx-amt" type="number" min="0" className="input" style={{ width: 130 }} value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') addFixed(); }} /></Field>
+          <button className="btn btn-primary" onClick={addFixed}>+ إضافة</button>
+        </div>
+        <ul className="flex flex-col gap-2 m-0 p-0" style={{ listStyle: 'none' }}>
+          {fixed.length === 0 && <li className="muted text-sm">مفيش مصروفات ثابتة لسه.</li>}
+          {fixed.map((e) => (
+            <li key={e.id} className="flex items-center gap-2 card p-2 flex-wrap" style={{ background: 'var(--bg)' }}>
+              {fxEdit === e.id
+                ? <><input aria-label="اسم البند" className="input input-sm" style={{ flex: 1, minWidth: 120 }} value={fxv.name} onChange={(ev) => setFxv({ ...fxv, name: ev.target.value })} /><input aria-label="المبلغ" type="number" min="0" className="input input-sm" style={{ width: 110 }} value={fxv.amount} onChange={(ev) => setFxv({ ...fxv, amount: ev.target.value })} /><button className="btn btn-sm btn-primary" onClick={() => { const n = fxv.name.trim(); const a2 = Number(fxv.amount); if (!n || !(a2 > 0)) return toast('اكتب الاسم والمبلغ.'); setFixed(fixed.map((x) => (x.id === e.id ? { id: x.id, name: n, amount: a2 } : x))); setFxEdit(null); }}>حفظ</button><button className="btn btn-sm" onClick={() => setFxEdit(null)}>إلغاء</button></>
+                : <><span className="flex-1">{e.name}</span><Money v={e.amount} /><span className="muted text-xs">/ شهر</span><button className="btn btn-sm" onClick={() => { setFxEdit(e.id); setFxv({ name: e.name, amount: String(e.amount) }); }}>تعديل</button><button className="btn btn-sm btn-danger" aria-label={'حذف ' + e.name} onClick={() => ask('حذف البند الثابت «' + e.name + '»؟', () => setFixed(fixed.filter((x) => x.id !== e.id)), 'حذف')}>حذف</button></>}
+            </li>))}
+        </ul>
+      </section>
+      <div className="flex items-center gap-3 flex-wrap"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر ده'], ['prev', 'الشهر اللي فات']].map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} aria-pressed={per === k} onClick={() => setPer(k)}>{l}</button>)}</div>
+        <select aria-label="فلتر النوع" className="input input-sm" style={{ width: 150 }} value={catF} onChange={(e) => setCatF(e.target.value)}><option value="">كل الأنواع</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <input aria-label="بحث" className="input input-sm" style={{ width: 150 }} placeholder="بحث…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span className="font-bold">الإجمالي: <Money v={total} /></span></div>
       {byCat.length > 0 && <div className="flex gap-2 flex-wrap">{byCat.map(([c, v]) => <span key={c} className="pill">{c} • <span className="num">{money(v)}</span></span>)}</div>}
       {list.length === 0 ? <div className="card p-6 text-center muted">مفيش مصروفات في الفترة دي.</div> : (
         <div className="card p-2 overflow-x-auto"><table className="tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr></thead><tbody>
-          {list.map((e) => <tr key={e.id}><td className="num">{fmtDate(e.date)}</td><td>{e.cat}</td><td>{e.note || '—'}{e.by ? <span className="muted"> • {e.by}</span> : null}</td><td><Money v={e.amount} /></td><td><button className="btn btn-sm btn-danger" onClick={() => ask('حذف المصروف؟', () => setState((s) => ({ ...s, dayExp: s.dayExp.filter((x) => x.id !== e.id) })), 'حذف')}>حذف</button></td></tr>)}
+          {list.map((e) => <tr key={e.id}><td className="num">{fmtDate(e.date)}</td><td>{e.cat}</td><td>{e.note || '—'}{e.by ? <span className="muted"> • {e.by}</span> : null}</td><td><Money v={e.amount} /></td><td className="flex gap-1"><button className="btn btn-sm" onClick={() => startEdit(e)}>تعديل</button><button className="btn btn-sm btn-danger" onClick={() => ask('حذف المصروف؟', () => setState((s) => ({ ...s, dayExp: (s.dayExp || []).filter((x) => x.id !== e.id) })), 'حذف')}>حذف</button></td></tr>)}
         </tbody></table></div>
       )}
     </div>
@@ -4973,7 +5035,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="المبلغ المخصوم من الصندوق عن كل مرتجع (ج)" hint="كل أوردر بيرجع بيتخصم منه المبلغ ده من صندوق تغطية المرتجعات."><Field id="return-fee" label="بالجنيه"><>{num('return-fee', st.returnFee, (v) => setSt({ returnFee: v }), 0, 100000)}</></Field></SetRow>
           <SetRow title="رسوم المنصة / الضريبة (%)" hint="نسبة من المبيعات المسلّمة بتتخصم من الربح النهائي."><Field id="fee-pct" label="نسبة %"><input id="fee-pct" type="number" min="0" max="100" step="0.1" className="input" style={{ width: 130 }} value={st.platformFeePct || ''} placeholder="0" onChange={(e) => setSt({ platformFeePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></Field></SetRow>
           <SetRow title="مدة تعليق الربح (يوم)" hint="الربح بيفضل معلق بعد التسليم لحد ما تعدي المدة دي، وبعدها بيتحول لربح تلقائياً. اكتب 0 لو مش عايز تعليق."><Field id="hold-days" label="أيام">{num('hold-days', st.holdDays, (v) => setSt({ holdDays: v }), 0, 365, 120)}</Field></SetRow>
-          <SetRow title="المصاريف الثابتة وهدف الربح" hint="بتتسجل من صفحة الأرباح الشهرية."><button className="btn btn-sm" onClick={() => go('profit')}>افتح الأرباح الشهرية</button></SetRow>
+          <SetRow title="المصاريف الثابتة وهدف الربح" hint="بتتسجل من صفحة المصروفات الشهرية."><button className="btn btn-sm" onClick={() => go('expenses')}>افتح المصروفات الشهرية</button></SetRow>
         </section>
       )}
 
@@ -5274,19 +5336,12 @@ function Profit({ state, setState, toast }) {
 
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
         <div className="card p-4 min-w-0">
-          <h3 className="font-bold mb-3">المصاريف الثابتة الشهرية</h3>
-          <div className="flex gap-2 flex-wrap items-end">
-            <Field id="ex-name" label="البند" className="flex-1"><input id="ex-name" className="input" placeholder="إيجار، مرتب، اشتراك…" value={ex.name} onChange={(e) => setEx({ ...ex, name: e.target.value })} /></Field>
-            <Field id="ex-amt" label="المبلغ الشهري (ج)"><input id="ex-amt" type="number" min="0" className="input" style={{ width: 130 }} value={ex.amount} onChange={(e) => setEx({ ...ex, amount: e.target.value })} /></Field>
-            <button className="btn btn-primary" onClick={addEx}>+ إضافة</button>
-          </div>
-          <ul className="mt-3 flex flex-col gap-2">
-            {expenses.length === 0 && <li className="muted text-sm">مفيش مصاريف ثابتة لسه.</li>}
-            {expenses.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 card p-2" style={{ background: 'var(--bg)' }}>
-                <span className="flex-1">{e.name}</span><Money v={e.amount} /><button className="btn btn-sm" aria-label={'حذف ' + e.name} onClick={() => delEx(e.id)}>حذف</button>
-              </li>))}
+          <h3 className="font-bold mb-3">المصروفات الثابتة الشهرية</h3>
+          <ul className="flex flex-col gap-2 m-0 p-0" style={{ listStyle: 'none' }}>
+            {expenses.length === 0 && <li className="muted text-sm">مفيش مصروفات ثابتة لسه.</li>}
+            {expenses.map((e) => (<li key={e.id} className="flex items-center gap-2 card p-2" style={{ background: 'var(--bg)' }}><span className="flex-1">{e.name}</span><Money v={e.amount} /></li>))}
           </ul>
+          <p className="muted text-xs mt-2 mb-0">بتضيف أو تعدّل البنود دي من «المصروفات الشهرية».</p>
         </div>
         <div className="card p-4 min-w-0">
           <h3 className="font-bold mb-2">رسوم المنصة / الضريبة</h3>
@@ -5361,6 +5416,7 @@ function payCalc(state, u, ym) {
 }
 /* إشعارات خروج الموظفين (بتظهر للمالك بس) */
 function staffAlerts(state) {
+  return []; // اتشال تنبيه خروج الموظف (إنذارات كاذبة)
   const today = dstr(Date.now()); const out = [];
   (state.attendance || []).filter((a) => a.date === today && a.status === 'present').forEach((a) => (a.exits || []).forEach((e) => {
     out.push({ id: 'staff:' + a.id + ':' + e.at, type: 'staff', at: e.at, back: e.back, text: a.name + ' خرج من المحل الساعة ' + hhmm(e.at) + (e.back ? ' ورجع الساعة ' + hhmm(e.back) : ' ولسه برّه') });
@@ -5748,10 +5804,10 @@ const NAV_GROUPS = [
   ['البداية', [['dash', 'الرئيسية', '◧']]],
   ['المبيعات', [['pos', 'الكاشير', '▣'], ['orders', 'الأوردرات', '☰'], ['ship', 'الشحن والمرتجعات', '⛟'], ['customers', 'العملاء', '☺']]],
   ['الفريق', [['att', 'الحضور', '◷']]],
-  ['المنتجات والمخزون', [['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['suppliers', 'الموردين', '⚒'], ['winners', 'المنتجات الرابحة', '★']]],
+  ['المنتجات والمخزون', [['products', 'المنتجات والتكاليف', '▤'], ['inventory', 'المخزون', '▦'], ['suppliers', 'الموردين', '⚒'], ['winners', 'الأكتر مبيعاً وربحاً', '★']]],
   ['المطعم', [['rest', 'الطاولات والطلبات', '🍽'], ['kitchen', 'شاشة المطبخ', '👨‍🍳']]],
   ['الصيانة', [['repairs', 'الصيانة والضمان', '🔧']]],
-  ['الحسابات', [['expenses', 'المصروفات اليومية', '💸'], ['debts', 'الديون والأقساط', '🧾'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔']]],
+  ['الحسابات', [['expenses', 'المصروفات الشهرية', '💸'], ['debts', 'الديون والأقساط', '🧾'], ['profit', 'الأرباح الشهرية', '＄'], ['reports', 'التقارير', '◔']]],
   ['النظام', [['sub', 'اشتراكي', '💳'], ['feedback', 'ملاحظاتك', '💬'], ['settings', 'الإعدادات', '⚙']]],
 ];
 const NAV = [...NAV_GROUPS.flatMap((g) => g[1]), ['profile', 'الملف الشخصي', '👤']];
@@ -5787,7 +5843,7 @@ const HINTS = {
   rest: 'افتح طاولة، ضيف الأصناف، ابعتها للمطبخ، وبعدين حاسب.',
   repairs: 'استلم الجهاز، تابع الصيانة خطوة خطوة، وابحث بالسيريال لمعرفة الضمان.',
   kitchen: 'الأصناف اللي لازم تتحضّر. اضغط عشان تغيّر الحالة.',
-  expenses: 'سجّل أي مبلغ بتصرفه يومياً (كهرباء، مواصلات، بوفيه…) وبيتخصم من الربح.',
+  expenses: 'سجّل أي مبلغ بتصرفه (كهرباء، مواصلات…) واكتب المصروفات الثابتة كل شهر (إيجار، مرتبات) مرة واحدة. كله بيتخصم من الربح.',
   debts: 'اللي على العملاء ليك، واللي عليك للموردين. سجّل الدين والدفعات والأقساط.',
   settings: 'كل ضبط الأداة في مكان واحد: المحاسبة، المخزون، الشحن، الربط، والنسخ الاحتياطي.',
   profile: 'بياناتك الشخصية، الإيميل، وكلمة المرور.',
@@ -7106,7 +7162,7 @@ const FEAT_BEN = {
   suppliers: ['الموردين', 'سجّل موردينك وقارن أسعار الشراء، واعرف مين أرخص وأسرع'],
   att: ['الحضور والمرتبات', 'حضور وانصراف موظفينك بالموقع، ومرتباتهم وسلفهم بتتحسب لوحدها'],
   reports: ['التقارير', 'تقارير مفصلة لكل مبيعاتك: أنهي منتج ولون ومحافظة بيكسبوا أكتر'],
-  winners: ['المنتجات الرابحة', 'اعرف منتجاتك الأكتر ربحاً عشان تركّز عليها وتوقف الخاسر'],
+  winners: ['الأكتر مبيعاً وربحاً', 'اعرف منتجاتك الأكتر ربحاً عشان تركّز عليها وتوقف الخاسر'],
   profit: ['الأرباح الشهرية', 'ربحك الحقيقي كل شهر بعد الإعلانات والمصاريف، وهل وصلت لهدفك'],
   webhook: ['الربط مع المتجر', 'اربط متجرك والأوردرات تنزل عندك لوحدها من غير تسجيل يدوي'],
   branches: ['تعدد الفروع', 'أدر أكتر من فرع من مكان واحد، ومخزون وتحويلات كل فرع'],
@@ -7158,7 +7214,7 @@ const PREVIEW = {
   products: ['المنتجات', 'اعرف ربح كل منتج بالجنيه', ['سعر البيع والتكلفة وربح القطعة', 'ألوان ومقاسات لكل منتج', 'تنبيه لما المنتج يقل']],
   inventory: ['المخزون', 'كل قطعة في مكانها ومحسوبة', ['كميات كل شحنة وتكلفتها', 'الأوردر بيسحب من المخزون لوحده', 'تنبيه قبل ما البضاعة تخلص']],
   customers: ['العملاء', 'اعرف مين بيرجعلك ومين بيشتري كتير', ['سجل كل عميل وتاريخ مشترياته', 'العملاء المميزين والمتأخرين', 'رقم العميل جاهز للتواصل']],
-  expenses: ['المصروفات اليومية', 'كل مصروف بيتسجّل وبيتخصم من ربحك', ['كهرباء، مواصلات، بوفيه… في ثواني', 'تعرف فين فلوسك بتروح', 'ربحك الصافي دايماً دقيق']],
+  expenses: ['المصروفات الشهرية', 'كل مصروف بيتسجّل وبيتخصم من ربحك', ['كهرباء، مواصلات، بوفيه… في ثواني', 'تعرف فين فلوسك بتروح', 'ربحك الصافي دايماً دقيق']],
   ship: ['الشحن والمرتجعات', 'قارن شركات الشحن وتابع مستحقاتك', ['اعرف أنهي شركة أرخص وأسرع', 'مستحقاتك عند الشحن', 'الأوردرات المتأخرة والمرتجعة']],
   debts: ['الديون والأقساط', 'متنساش فلوسك عند حد', ['اللي على العملاء ليك واللي عليك', 'تسجيل الدفعات والأقساط', 'تذكير بالمتأخر']],
   pos: ['الكاشير', 'بيع سريع للعميل اللي قدامك', ['اختار المنتج، ادفع، واطبع الفاتورة', 'شغال على الموبايل والتابلت', 'الوردية والإجمالي في آخر اليوم']],
@@ -7168,7 +7224,7 @@ const PREVIEW = {
   suppliers: ['الموردين', FEAT_BEN.suppliers[1], ['آخر سعر عند كل مورد', 'مقارنة بين الموردين', 'ديونك لكل مورد']],
   att: ['الحضور والمرتبات', FEAT_BEN.att[1], ['حضور بالموقع على الموبايل', 'سلف وخصومات تتحسب لوحدها', 'كشف مرتبات جاهز آخر الشهر']],
   reports: ['التقارير', FEAT_BEN.reports[1], ['المرتجعات حسب السبب والمحافظة', 'الألوان والمقاسات الأكتر طلباً', 'تقرير المخزون']],
-  winners: ['المنتجات الرابحة', FEAT_BEN.winners[1], ['منتجاتك مرتبة من الأعلى ربحاً', 'تعرف أنهي منتج يستحق إعلان', 'توقف الخاسر بدري']],
+  winners: ['الأكتر مبيعاً وربحاً', FEAT_BEN.winners[1], ['منتجاتك مرتبة من الأعلى ربحاً', 'تعرف أنهي منتج يستحق إعلان', 'توقف الخاسر بدري']],
   profit: ['الأرباح الشهرية', FEAT_BEN.profit[1], ['ربحك بعد الإعلانات والمصاريف', 'هدف شهري وتتابع وصلت له ولا لأ', 'مقارنة الشهور ببعض']],
 };
 function FeaturePreview({ k, bill, go }) {
