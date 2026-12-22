@@ -823,6 +823,7 @@ function migrate(raw) {
     status: ['open', 'paid', 'void'].includes(x.status) ? x.status : 'open', branchId: String(x.branchId || 'main'), waiter: String(x.waiter || '').slice(0, 40),
     name: String(x.name || '').slice(0, 60), phone: String(x.phone || '').slice(0, 20), address: String(x.address || '').slice(0, 200), note: String(x.note || '').slice(0, 200),
     discount: Math.max(0, Number(x.discount) || 0), service: Math.max(0, Number(x.service) || 0), payMethod: String(x.payMethod || ''), orderNo: String(x.orderNo || ''),
+    discType: x.discType === 'pct' ? 'pct' : 'amt', tax: Math.max(0, Math.min(100, Number(x.tax) || 0)), fee: Math.max(0, Number(x.fee) || 0), driver: String(x.driver || '').slice(0, 40), vreason: String(x.vreason || '').slice(0, 80), log: (Array.isArray(x.log) ? x.log : []).slice(-30).map((l) => ({ at: Number(l.at) || 0, by: String(l.by || '').slice(0, 40), t: String(l.t || '').slice(0, 120) })),
     items: (Array.isArray(x.items) ? x.items : []).filter((i) => i && i.id).map((i) => ({ id: String(i.id), sku: String(i.sku || ''), name: String(i.name || '').slice(0, 80), price: Number(i.price) || 0, qty: Math.max(1, Number(i.qty) || 1), note: String(i.note || '').slice(0, 100), st: ['draft', 'new', 'cooking', 'ready', 'served'].includes(i.st) ? i.st : 'draft', at: Number(i.at) || 0 })),
   }));
   const attendance = (Array.isArray(s.attendance) ? s.attendance : []).filter((x) => x && x.id && x.uid).map((x) => ({
@@ -866,6 +867,7 @@ function migrate(raw) {
       : (products.length || orders.length || (s.settings && Object.keys(s.settings).length) ? DEFAULT_TEMPLATE() : DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond')).map((i) => ({ ...i, on: true })),
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
+    restSvc: Math.max(0, Math.min(100, Number(s.settings && s.settings.restSvc) || 0)), restTax: Math.max(0, Math.min(100, Number(s.settings && s.settings.restTax) || 0)),
     shipRates: (() => { const m = {}; const src = s.settings && s.settings.shipRates && typeof s.settings.shipRates === 'object' ? s.settings.shipRates : {}; Object.keys(src).forEach((k) => { const v = Number(src[k]); if (isFinite(v) && v >= 0) m[String(k).slice(0, 40)] = v; }); return m; })(), shipPayer: s.settings && s.settings.shipPayer === 'shop' ? 'shop' : 'customer',
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
     waTemplates: s.settings && s.settings.waTemplates && typeof s.settings.waTemplates === 'object' ? Object.fromEntries(Object.entries(s.settings.waTemplates).filter(([k, v]) => typeof v === 'string' && v.trim())) : {},
@@ -1934,7 +1936,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act }) {
         <Field id="p-cost" label="تكلفة المنتج (ج)"><input id="p-cost" type="number" min="0" className="input" value={p.baseCost} onChange={(e) => set('baseCost', e.target.value)} /></Field>
       </div>
 
-      {act === 'restaurant' && <div className="mt-3"><Field id="p-mcat" label="قسم المنيو (مثال: مشويات، مشروبات، حلويات)"><input id="p-mcat" className="input" value={p.mcat || ''} onChange={(e) => set('mcat', e.target.value)} /></Field></div>}
+      {act === 'restaurant' && <div className="mt-3"><Field id="p-mcat" label="قسم المنيو (مثال: مشويات، مشروبات، حلويات)"><input id="p-mcat" className="input" list="mcat-list" value={p.mcat || ''} onChange={(e) => set('mcat', e.target.value)} /></Field><datalist id="mcat-list">{[...new Set((state.products || []).map((x) => x.mcat).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist><label className="flex items-center gap-2 mt-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={!!p.out} onChange={(e) => set('out', e.target.checked)} />نفد النهارده (مايظهرش للاختيار في الطلبات)</label></div>}
       <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         {showColors && <TagInput id="p-colors" label="الألوان المتاحة (لون أو أكثر مفصولة بفاصلة)" values={p.colors} onChange={(v) => set('colors', v)} placeholder="مثال: أسود، أبيض، رمادي" />}
         {showSizes && <TagInput id="p-sizes" label={sizeLbl || 'المقاسات المتاحة'} values={p.sizes} onChange={(v) => set('sizes', v)} placeholder="مثال: S, M, L, XL" />}
@@ -3957,13 +3959,13 @@ function ExpensesPage({ state, setState, toast, who }) {
 
 /* ---------- المطعم: طاولات + مطبخ ---------- */
 const RT_ST = { draft: 'لسه', new: 'جديد', cooking: 'بيتحضّر', ready: 'جاهز', served: 'اتقدّم' };
-const rtTotals = (t) => { const sub = round2(t.items.reduce((a, i) => a + i.price * i.qty, 0)); const svc = round2(sub * (Number(t.service) || 0) / 100); const total = Math.max(0, round2(sub - (Number(t.discount) || 0) + svc)); return { sub, svc, total }; };
+const rtTotals = (t) => { const sub = round2(t.items.reduce((a, i) => a + i.price * i.qty, 0)); const dsc = Math.min(sub, t.discType === 'pct' ? round2(sub * Math.min(100, Number(t.discount) || 0) / 100) : (Number(t.discount) || 0)); const svc = round2(sub * (Number(t.service) || 0) / 100); const tax = round2((sub - dsc) * (Number(t.tax) || 0) / 100); const fee = t.table === 'deliv' ? Math.max(0, Number(t.fee) || 0) : 0; const total = Math.max(0, round2(sub - dsc + svc + tax + fee)); return { sub, dsc, svc, tax, fee, total }; };
 const rtPatch = (setState, id, fn) => setState((s) => ({ ...s, rtabs: s.rtabs.map((t) => (t.id === id ? fn(t) : t)) }));
 function RestPage({ state, setState, toast, who, canTotals }) {
   const st = state.settings; const [cur, setCur] = useState('');
   const open = state.rtabs.filter((t) => t.status === 'open');
   const tables = Array.from({ length: st.tables || 0 }, (_, i) => ({ id: 't' + (i + 1), name: 'طاولة ' + (i + 1) }));
-  const create = (table, label) => { const t = { id: uid(), table, label, openedAt: Date.now(), closedAt: null, status: 'open', branchId: 'main', waiter: who || '', name: '', phone: '', address: '', note: '', discount: 0, service: 0, payMethod: '', orderNo: '', items: [] }; setState((s) => ({ ...s, rtabs: [...s.rtabs, t] })); setCur(t.id); };
+  const create = (table, label) => { const t = { id: uid(), table, label, openedAt: Date.now(), closedAt: null, status: 'open', branchId: 'main', waiter: who || '', name: '', phone: '', address: '', note: '', discount: 0, discType: 'amt', service: st.restSvc || 0, tax: st.restTax || 0, fee: 0, driver: '', vreason: '', log: [], payMethod: '', orderNo: '', items: [] }; setState((s) => ({ ...s, rtabs: [...s.rtabs, t] })); setCur(t.id); };
   const t = state.rtabs.find((x) => x.id === cur && x.status === 'open');
   if (t) return <RCheck state={state} setState={setState} toast={toast} who={who} t={t} onBack={() => setCur('')} />;
   const mins = (x) => Math.max(0, Math.round((Date.now() - x.openedAt) / 60000));
@@ -3972,6 +3974,7 @@ function RestPage({ state, setState, toast, who, canTotals }) {
       <div className="font-bold">{label || x.label}</div><div className="num k-accent">{money(tt.total)} ج</div><div className="muted text-xs">{x.items.length} صنف • {mins(x)} د{ready ? ' • 🔔 ' + ready + ' جاهز' : ''}</div>
     </button>); };
   const take = open.filter((x) => x.table === 'take'), deliv = open.filter((x) => x.table === 'deliv');
+  const nextNo = (kind) => { const t0 = new Date(); t0.setHours(0, 0, 0, 0); const n = state.rtabs.filter((x) => x.table === kind && x.openedAt >= t0.getTime()).map((x) => Number((/#(\d+)/.exec(x.label) || [])[1]) || 0); return Math.max(0, ...n) + 1; };
   return (
     <div className="flex flex-col gap-4">
       <ShiftBar state={state} setState={setState} toast={toast} who={who} canTotals={canTotals} />
@@ -3979,9 +3982,9 @@ function RestPage({ state, setState, toast, who, canTotals }) {
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         {tables.map((tb) => { const x = open.find((o) => o.table === tb.id); return x ? card(x, tb.name) : <button key={tb.id} className="card p-3 text-start" onClick={() => create(tb.id, tb.name)}><div className="font-bold">{tb.name}</div><div className="muted text-xs">فاضية • اضغط للفتح</div></button>; })}
       </div>
-      <div className="flex items-center gap-2 flex-wrap"><h3 className="font-bold m-0">تيك أواي</h3><button className="btn btn-sm btn-primary" onClick={() => create('take', 'تيك أواي #' + (take.length + 1))}>+ طلب جديد</button></div>
+      <div className="flex items-center gap-2 flex-wrap"><h3 className="font-bold m-0">تيك أواي</h3><button className="btn btn-sm btn-primary" onClick={() => create('take', 'تيك أواي #' + nextNo('take'))}>+ طلب جديد</button></div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>{take.map((x) => card(x))}</div>
-      <div className="flex items-center gap-2 flex-wrap"><h3 className="font-bold m-0">دليفري</h3><button className="btn btn-sm btn-primary" onClick={() => create('deliv', 'دليفري #' + (deliv.length + 1))}>+ طلب جديد</button></div>
+      <div className="flex items-center gap-2 flex-wrap"><h3 className="font-bold m-0">دليفري</h3><button className="btn btn-sm btn-primary" onClick={() => create('deliv', 'دليفري #' + nextNo('deliv'))}>+ طلب جديد</button></div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>{deliv.map((x) => card(x))}</div>
       <RestToday state={state} />
     </div>
@@ -3991,11 +3994,18 @@ function RestToday({ state }) {
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const paid = state.rtabs.filter((x) => x.status === 'paid' && x.closedAt >= t0.getTime());
   const tot = paid.reduce((a, x) => a + rtTotals(x).total, 0);
-  return <div className="card p-3 text-sm flex gap-4 flex-wrap"><span>طلبات اتقفلت النهاردة: <b className="num">{paid.length}</b></span><span>إجمالي: <Money v={tot} cls="k-accent font-bold" /></span></div>;
+  const pm = {}; const items = {};
+  const labels = Object.fromEntries((state.settings.payMethods || []).map((m) => [m.id, m.label]));
+  paid.forEach((x) => { const o = state.orders.find((y) => y.no === x.orderNo); const t = rtTotals(x).total; (o && o.payments ? o.payments : [{ id: (o && o.payMethod) || 'cash', amount: t }]).forEach((pp) => { pm[pp.id] = (pm[pp.id] || 0) + pp.amount; }); x.items.forEach((i) => { items[i.name] = (items[i.name] || 0) + i.qty; }); });
+  const top = Object.entries(items).sort((a, b) => b[1] - a[1])[0];
+  const voids = state.rtabs.filter((x) => x.status === 'void' && x.closedAt >= t0.getTime()).length;
+  return <div className="card p-3 text-sm flex gap-4 flex-wrap"><span>طلبات اتقفلت النهاردة: <b className="num">{paid.length}</b></span><span>إجمالي: <Money v={tot} cls="k-accent font-bold" /></span>
+    {Object.entries(pm).map(([k, v]) => <span key={k}>{labels[k] || (k === 'credit' ? 'آجل' : k)}: <b className="num">{money(round2(v))}</b></span>)}
+    {top && <span>الأكتر طلباً: <b>{top[0]}</b> ({top[1]})</span>}{voids > 0 && <span className="k-bad">ملغي: <b className="num">{voids}</b></span>}</div>;
 }
 function RCheck({ state, setState, toast, who, t, onBack }) {
   const ask = useContext(ConfirmCtx); const st = state.settings;
-  const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [pay, setPay] = useState('cash'); const [ticket, setTicket] = useState(null); const [paidO, setPaidO] = useState(null); const [bill, setBill] = useState(false);
+  const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [pay, setPay] = useState('cash'); const [ticket, setTicket] = useState(null); const [paidO, setPaidO] = useState(null); const [bill, setBill] = useState(false); const [rsplit, setRsplit] = useState({ on: false, id: '', amt: '' }); const [xfer, setXfer] = useState(false); const [voidWhy, setVoidWhy] = useState(null); const [itemWhy, setItemWhy] = useState(null); const [recv, setRecv] = useState('');
   const cats = [...new Set(state.products.map((p) => p.mcat).filter(Boolean))];
   const menu = state.products.filter((p) => (!cat || p.mcat === cat) && (!q.trim() || (p.name + p.sku).toLowerCase().includes(q.trim().toLowerCase())));
   const pays = (st.payMethods || []).filter((p) => p.on).concat(debtsOn(st) ? [{ id: 'credit', label: 'آجل (دين)', on: true }] : []);
@@ -4003,11 +4013,17 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
   const tt = rtTotals(t); const upd = (fn) => rtPatch(setState, t.id, fn);
   const add = (p) => upd((x) => { const e = x.items.find((i) => i.sku === p.sku && i.st === 'draft' && !i.note); return { ...x, items: e ? x.items.map((i) => (i === e ? { ...i, qty: i.qty + 1 } : i)) : [...x.items, { id: uid(), sku: p.sku, name: p.name, price: Number(p.price) || 0, qty: 1, note: '', st: 'draft', at: 0 }] }; });
   const setItem = (id, patch) => upd((x) => ({ ...x, items: x.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
-  const delItem = (i) => { const go = () => upd((x) => ({ ...x, items: x.items.filter((y) => y.id !== i.id) })); if (i.st === 'draft') go(); else ask('الصنف ده اتبعت للمطبخ. تلغيه؟', go, 'إلغاء الصنف'); };
+  const delItem = (i) => { if (i.st === 'draft') upd((x) => ({ ...x, items: x.items.filter((y) => y.id !== i.id) })); else setItemWhy(i); };
   const sendKitchen = () => { const n = t.items.filter((i) => i.st === 'draft').length; if (!n) return toast('مفيش أصناف جديدة تتبعت.'); const now = Date.now(); upd((x) => ({ ...x, items: x.items.map((i) => (i.st === 'draft' ? { ...i, st: 'new', at: now } : i)) })); toast('اتبعت للمطبخ (' + n + ')'); if (st.kitchenPrint !== false) setTicket({ label: t.label, at: now, waiter: who || t.waiter, note: t.note, items: t.items.filter((i) => i.st === 'draft').map((i) => ({ qty: i.qty, name: i.name, note: i.note })) }); };
   const isTake = t.table === 'take' || t.table === 'deliv';
+  const sp2 = rsplit.on && payId !== 'credit' && rsplit.id && rsplit.id !== payId && rsplit.id !== 'credit' ? Math.max(0, Number(rsplit.amt) || 0) : 0;
+  const openShift = (state.shifts || []).find((x) => !x.closedAt && x.branchId === 'main');
+  const logAdd = (x, txt) => ({ ...x, log: [...(x.log || []), { at: Date.now(), by: who || '', t: txt }].slice(-30) });
   const doPay = () => {
     if (!t.items.length) return toast('الطلب فاضي.');
+    if (st.posShift !== false && !openShift) return toast('افتح الوردية الأول من فوق، وبعدين اقفل الحساب.');
+    if (rsplit.on && sp2 <= 0) return toast('اكتب المبلغ بالطريقة التانية أو ألغِ التقسيم.');
+    if (sp2 > 0 && sp2 >= tt.total) return toast('المبلغ التاني لازم يكون أقل من الإجمالي.');
     if (!payId) return toast('مفيش طريقة دفع شغالة.');
     if (payId === 'credit' && (t.name.trim().length < 2 || !/^01[0125]\d{8}$/.test(normPhone(t.phone)))) return toast('الدفع الآجل محتاج اسم العميل وموبايله.');
     if (t.table === 'deliv' && t.address.trim().length < 3) return toast('اكتب عنوان الدليفري.');
@@ -4018,7 +4034,7 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
     const noteTxt = [t.label, t.note, ...t.items.filter((i) => i.note).map((i) => i.name + ': ' + i.note)].filter(Boolean).join(' • ').slice(0, 200);
     const order = { id: uid(), no, createdAt: now, name: t.name.trim() || 'عميل ' + t.label, phone: normPhone(t.phone), governorate: '', city: '', address: t.address.trim(), note: noteTxt,
       lines, status: 'delivered', subStatus: DEFAULT_SUB.delivered, deliveredAt: now, released: true, returnReason: '', returnCause: '', shipDiff: 0, statusAt: now,
-      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, discount: round2(tt.sub - tt.total), cashier: who || t.waiter || '' };
+      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, discount: Math.max(0, round2(tt.sub - tt.total)), cashier: who || t.waiter || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(tt.total - sp2) }, { id: rsplit.id, amount: round2(sp2) }] } : {}) };
     setState((s) => ({ ...s, orders: [...s.orders, order],
       rtabs: s.rtabs.map((x) => (x.id === t.id ? { ...x, status: 'paid', closedAt: now, payMethod: payId, orderNo: no, items: x.items.map((i) => ({ ...i, st: 'served' })) } : x)),
       ...(payId === 'credit' ? { ledger: [...(s.ledger || []), { id: uid(), party: 'c', name: t.name.trim(), phone: normPhone(t.phone), type: 'debt', amount: tt.total, date: now, due: 0, note: t.label, orderNo: no }] } : {}) }));
@@ -4034,7 +4050,9 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
       <hr style={hr} />
       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>المجموع</span><span>{money(tt.sub)}</span></div>
       {tt.svc > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>خدمة</span><span>{money(tt.svc)}</span></div>}
-      {t.discount > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>خصم</span><span>- {money(t.discount)}</span></div>}
+      {tt.dsc > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>خصم</span><span>- {money(tt.dsc)}</span></div>}
+      {tt.tax > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>ضريبة {t.tax}%</span><span>{money(tt.tax)}</span></div>}
+      {tt.fee > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>توصيل</span><span>{money(tt.fee)}</span></div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}><span>الإجمالي</span><span>{money(tt.total)} ج</span></div>
       {st.receiptNote && <div style={{ textAlign: 'center', marginTop: 6, fontSize: 11 }}>{st.receiptNote}</div>}
     </div></PrintModal> : null;
@@ -4043,16 +4061,17 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
     <Receipt order={paidO} state={state} />
     <div className="no-print flex gap-2 mt-3"><button className="btn btn-primary" onClick={() => window.print()}>🖨 طباعة الفاتورة</button><button className="btn" onClick={() => { setPaidO(null); onBack(); }}>تم</button></div>
   </Modal> : null;
-  const voidIt = () => ask('إلغاء الطلب ده كله؟', () => { upd((x) => ({ ...x, status: 'void', closedAt: Date.now() })); onBack(); }, 'إلغاء الطلب');
+  const voidIt = () => setVoidWhy('');
+  const WHYS = ['العميل غيّر رأيه', 'غلطة في الطلب', 'اتأخر', 'الصنف خلص', 'تجربة / اختبار', 'أخرى'];
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 flex-wrap"><button className="btn" onClick={onBack}>← رجوع</button><h2 className="text-lg font-bold m-0">{t.label}</h2>{t.items.some((i) => i.st === 'ready') && <span className="pill k-good">🔔 فيه أصناف جاهزة</span>}</div>
+      <div className="flex items-center gap-2 flex-wrap"><button className="btn" onClick={onBack}>← رجوع</button><h2 className="text-lg font-bold m-0">{t.label}</h2>{!isTake && (st.tables || 0) > 1 && <button className="btn btn-sm" onClick={() => setXfer(true)}>⇄ نقل لطاولة تانية</button>}{t.items.some((i) => i.st === 'ready') && <span className="pill k-good">🔔 فيه أصناف جاهزة</span>}</div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
         <section className="card p-3 flex flex-col gap-2 min-w-0">
           <input aria-label="ابحث في المنيو" className="input" placeholder="ابحث في المنيو" value={q} onChange={(e) => setQ(e.target.value)} />
           {cats.length > 0 && <div className="flex gap-1 flex-wrap"><button className={'btn btn-sm ' + (!cat ? 'btn-primary' : '')} onClick={() => setCat('')}>الكل</button>{cats.map((c) => <button key={c} className={'btn btn-sm ' + (cat === c ? 'btn-primary' : '')} onClick={() => setCat(c)}>{c}</button>)}</div>}
           {state.products.length === 0 && <p className="muted text-sm m-0">المنيو فاضي. ضيف الأصناف من "المنتجات والتكاليف" (الاسم والسعر وتكلفة الطبق، والقسم من تفاصيل إضافية).</p>}
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>{menu.map((p) => <button key={p.id} className="btn text-start" style={{ flexDirection: 'column', alignItems: 'flex-start', height: 'auto', padding: '.6rem' }} onClick={() => add(p)}><span className="font-semibold">{p.name}</span><span className="num muted text-xs">{money(p.price)} ج</span></button>)}</div>
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>{menu.map((p) => <button key={p.id} disabled={!!p.out} title={p.out ? 'نفد النهارده' : ''} className="btn text-start" style={{ opacity: p.out ? .45 : 1, flexDirection: 'column', alignItems: 'flex-start', height: 'auto', padding: '.6rem' }} onClick={() => add(p)}><span className="font-semibold">{p.name}{p.out ? ' (نفد)' : ''}</span><span className="num muted text-xs">{money(p.price)} ج</span></button>)}</div>
         </section>
         <section className="card p-3 flex flex-col gap-2 min-w-0">
           {t.items.length === 0 ? <p className="muted text-sm m-0">اضغط على صنف من المنيو يتضاف هنا.</p> : t.items.map((i) => (
@@ -4067,22 +4086,33 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
           ))}
           <div className="flex gap-2"><button className="btn btn-primary flex-1" disabled={!t.items.some((i) => i.st === 'draft')} onClick={sendKitchen}>👨‍🍳 ابعت للمطبخ</button><button className="btn" disabled={!t.items.some((i) => i.st !== 'draft')} onClick={() => setTicket({ label: t.label, at: Date.now(), waiter: who || t.waiter, note: t.note, items: t.items.filter((i) => i.st !== 'draft' && i.st !== 'served').map((i) => ({ qty: i.qty, name: i.name, note: i.note })) })}>🖨 تذكرة</button></div>
           <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <Field id="rc-disc" label="خصم (ج)"><input id="rc-disc" type="number" min="0" className="input input-sm" value={t.discount || ''} onChange={(e) => upd((x) => ({ ...x, discount: Math.max(0, Number(e.target.value) || 0) }))} /></Field>
+            <Field id="rc-disc" label={'خصم (' + (t.discType === 'pct' ? '%' : 'ج') + ')'}><div className="flex gap-1"><input id="rc-disc" type="number" min="0" className="input input-sm" value={t.discount || ''} onChange={(e) => upd((x) => ({ ...x, discount: Math.max(0, Number(e.target.value) || 0) }))} /><button type="button" className="btn btn-sm" aria-label="نوع الخصم" title="غيّر بين جنيه ونسبة %" onClick={() => upd((x) => ({ ...x, discType: x.discType === 'pct' ? 'amt' : 'pct' }))}>{t.discType === 'pct' ? '%' : 'ج'}</button></div></Field>
             <Field id="rc-svc" label="خدمة %"><input id="rc-svc" type="number" min="0" max="100" className="input input-sm" value={t.service || ''} onChange={(e) => upd((x) => ({ ...x, service: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }))} /></Field>
           </div>
           {isTake && <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <input aria-label="اسم العميل" className="input input-sm" placeholder="اسم العميل" value={t.name} onChange={(e) => upd((x) => ({ ...x, name: e.target.value }))} />
             <input aria-label="موبايل العميل" className="input input-sm num" dir="ltr" inputMode="tel" placeholder="موبايل" value={t.phone} onChange={(e) => upd((x) => ({ ...x, phone: e.target.value }))} />
+            {t.table === 'deliv' && <input aria-label="رسوم التوصيل" type="number" min="0" className="input input-sm num" placeholder="رسوم التوصيل (ج)" value={t.fee || ''} onChange={(e) => upd((x) => ({ ...x, fee: Math.max(0, Number(e.target.value) || 0) }))} />}
+            {t.table === 'deliv' && <input aria-label="السواق" className="input input-sm" placeholder="اسم السواق" value={t.driver || ''} onChange={(e) => upd((x) => ({ ...x, driver: e.target.value }))} />}
             {t.table === 'deliv' && <input aria-label="العنوان" className="input input-sm" style={{ gridColumn: '1 / -1' }} placeholder="العنوان" value={t.address} onChange={(e) => upd((x) => ({ ...x, address: e.target.value }))} />}
           </div>}
           {!isTake && payId === 'credit' && <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}><input aria-label="اسم العميل" className="input input-sm" placeholder="اسم العميل" value={t.name} onChange={(e) => upd((x) => ({ ...x, name: e.target.value }))} /><input aria-label="موبايل العميل" className="input input-sm num" dir="ltr" inputMode="tel" placeholder="موبايل" value={t.phone} onChange={(e) => upd((x) => ({ ...x, phone: e.target.value }))} /></div>}
           <div className="text-sm flex justify-between"><span>المجموع</span><span className="num">{money(tt.sub)}</span></div>
+          {tt.dsc > 0 && <div className="text-sm flex justify-between"><span>خصم</span><span className="num">- {money(tt.dsc)}</span></div>}
           {tt.svc > 0 && <div className="text-sm flex justify-between"><span>خدمة</span><span className="num">{money(tt.svc)}</span></div>}
+          {tt.tax > 0 && <div className="text-sm flex justify-between"><span>ضريبة {t.tax}%</span><span className="num">{money(tt.tax)}</span></div>}
+          {tt.fee > 0 && <div className="text-sm flex justify-between"><span>توصيل</span><span className="num">{money(tt.fee)}</span></div>}
           <div className="flex justify-between font-bold"><span>الإجمالي</span><Money v={tt.total} cls="k-accent" /></div>
           <div className="flex gap-2 flex-wrap" role="group" aria-label="طريقة الدفع">{pays.map((p) => <button key={p.id} className={'btn ' + (payId === p.id ? 'btn-primary' : '')} aria-pressed={payId === p.id} onClick={() => setPay(p.id)}>{p.label}</button>)}</div>
+          {payId === 'cash' && !rsplit.on && <div className="flex items-center gap-2 flex-wrap"><input aria-label="المبلغ المستلم" type="number" min="0" className="input input-sm" style={{ width: 150 }} placeholder="المبلغ المستلم" value={recv} onChange={(e) => setRecv(e.target.value)} />{Number(recv) > 0 && <span className={'text-sm font-bold ' + (Number(recv) >= tt.total ? 'k-good' : 'k-bad')}>{Number(recv) >= tt.total ? 'الباقي: ' + money(round2(Number(recv) - tt.total)) + ' ج' : 'ناقص ' + money(round2(tt.total - Number(recv))) + ' ج'}</span>}</div>}
+          {payId !== 'credit' && pays.filter((x) => x.id !== payId && x.id !== 'credit').length > 0 && <div className="flex items-center gap-2 flex-wrap"><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={rsplit.on} onChange={(e) => setRsplit({ on: e.target.checked, id: rsplit.id || (pays.find((x) => x.id !== payId && x.id !== 'credit') || {}).id || '', amt: '' })} />تقسيم الحساب على طريقتين</label>
+            {rsplit.on && <><select aria-label="الطريقة التانية" className="input input-sm" style={{ width: 140 }} value={rsplit.id} onChange={(e) => setRsplit({ ...rsplit, id: e.target.value })}>{pays.filter((x) => x.id !== payId && x.id !== 'credit').map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select><input aria-label="المبلغ بالطريقة التانية" type="number" min="0" className="input input-sm" style={{ width: 110 }} placeholder="المبلغ" value={rsplit.amt} onChange={(e) => setRsplit({ ...rsplit, amt: e.target.value })} /></>}</div>}
           <div className="flex gap-2"><button className="btn" disabled={!t.items.length} onClick={() => setBill(true)}>🖨 الحساب</button><button className="btn btn-primary flex-1" onClick={doPay}>💰 دفع وإقفال</button><button className="btn btn-danger" onClick={voidIt}>إلغاء الطلب</button></div>
         </section>
       </div>
+      {voidWhy !== null && <Modal title="إلغاء الطلب كله" onClose={() => setVoidWhy(null)} narrow><p className="mt-0">اختار سبب الإلغاء (بيتسجل):</p><div className="flex gap-2 flex-wrap mb-3">{WHYS.map((w) => <button key={w} className={'btn btn-sm ' + (voidWhy === w ? 'btn-primary' : '')} onClick={() => setVoidWhy(w)}>{w}</button>)}</div><div className="flex gap-2"><button className="btn btn-danger" disabled={!voidWhy} onClick={() => { upd((x) => logAdd({ ...x, status: 'void', closedAt: Date.now(), vreason: voidWhy }, 'إلغاء الطلب: ' + voidWhy)); setVoidWhy(null); onBack(); }}>تأكيد الإلغاء</button><button className="btn" onClick={() => setVoidWhy(null)}>رجوع</button></div></Modal>}
+      {itemWhy && <Modal title={'إلغاء ' + itemWhy.name} onClose={() => setItemWhy(null)} narrow><p className="mt-0">الصنف ده اتبعت للمطبخ. اختار السبب:</p><div className="flex gap-2 flex-wrap mb-3">{WHYS.map((w) => <button key={w} className="btn btn-sm" onClick={() => { upd((x) => logAdd({ ...x, items: x.items.filter((y) => y.id !== itemWhy.id) }, 'إلغاء صنف ' + itemWhy.name + ' ×' + itemWhy.qty + ' (' + itemWhy.st + '): ' + w)); setItemWhy(null); }}>{w}</button>)}</div><button className="btn" onClick={() => setItemWhy(null)}>رجوع</button></Modal>}
+      {xfer && <Modal title={'نقل ' + t.label + ' لطاولة تانية'} onClose={() => setXfer(false)} narrow>{(() => { const free = Array.from({ length: st.tables || 0 }, (_, i) => ({ id: 't' + (i + 1), name: 'طاولة ' + (i + 1) })).filter((tb) => !state.rtabs.some((o) => o.status === 'open' && o.table === tb.id)); return free.length ? <div className="flex gap-2 flex-wrap">{free.map((tb) => <button key={tb.id} className="btn" onClick={() => { upd((x) => logAdd({ ...x, table: tb.id, label: tb.name }, 'نقل من ' + t.label + ' إلى ' + tb.name)); setXfer(false); toast('اتنقل إلى ' + tb.name); }}>{tb.name}</button>)}</div> : <p className="muted">مفيش طاولات فاضية.</p>; })()}</Modal>}
       {ticketEl}{billEl}{paidEl}
     </div>
   );
@@ -4123,7 +4153,8 @@ function ShiftBar({ state, setState, toast, who, canTotals }) {
   const [cash, setCash] = useState(''); const [closing, setClosing] = useState(false); const [msg, setMsg] = useState(null);
   if (st.posShift === false) return null;
   const doOpen = () => { const v = Number(cash); if (cash === '' || !isFinite(v) || v < 0) return toast('اكتب المبلغ اللي في الدرج (ممكن صفر).'); setState((x) => ({ ...x, shifts: [...(x.shifts || []), { id: uid(), branchId: br, cashier: who || '', openedAt: Date.now(), openCash: round2(v), closedAt: null, countedCash: 0, expectedCash: 0, salesTotal: 0, salesCount: 0 }] })); setCash(''); setMsg(null); };
-  const doClose = () => { const v = Number(cash); if (cash === '' || !isFinite(v) || v < 0) return toast('عدّ الدرج واكتب المبلغ.'); const c = shiftCalc(state, open); setState((x) => ({ ...x, shifts: x.shifts.map((y) => (y.id === open.id ? { ...y, closedAt: Date.now(), countedCash: round2(v), expectedCash: c.expected, salesTotal: c.total, salesCount: c.n } : y)) })); setClosing(false); setCash(''); setMsg(canTotals ? { diff: round2(v - c.expected) } : {}); };
+  const openTabs = state.rtabs ? state.rtabs.filter((x) => x.status === 'open' && (x.items || []).length).length : 0;
+  const doClose = () => { if (openTabs > 0) return toast('فيه ' + openTabs + ' طلب لسه مفتوح. اقفله أو ألغيه الأول وبعدين اقفل الوردية.'); const v = Number(cash); if (cash === '' || !isFinite(v) || v < 0) return toast('عدّ الدرج واكتب المبلغ.'); const c = shiftCalc(state, open); setState((x) => ({ ...x, shifts: x.shifts.map((y) => (y.id === open.id ? { ...y, closedAt: Date.now(), countedCash: round2(v), expectedCash: c.expected, salesTotal: c.total, salesCount: c.n } : y)) })); setClosing(false); setCash(''); setMsg(canTotals ? { diff: round2(v - c.expected) } : {}); };
   return (
     <div className="card p-3 flex items-center gap-2 flex-wrap">
       {open ? <><span className="pill">🟢 وردية مفتوحة {fdt(open.openedAt)}{open.cashier ? ' • ' + open.cashier : ''}</span>
@@ -5268,6 +5299,8 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="ديون وأقساط (بيع آجل ومستحقات موردين)" hint="بتظهر صفحة الديون وخيار الدفع الآجل في الكاشير."><input type="checkbox" className="selbox" aria-label="ديون وأقساط" checked={debtsOn(st)} onChange={(e) => setSt({ debts: e.target.checked })} /></SetRow>
           <SetRow title="الصيانة والضمان (تذاكر صيانة وفحص سيريال)"><input type="checkbox" className="selbox" aria-label="الصيانة والضمان" checked={repairsOn(st)} onChange={(e) => setSt({ repairs: e.target.checked })} /></SetRow>
           {isRest(st) && <SetRow title="طباعة تذكرة المطبخ" hint="بتفتح تذكرة جاهزة للطباعة بعد ما تبعت الأصناف للمطبخ."><input type="checkbox" className="selbox" aria-label="طباعة تذكرة المطبخ" checked={st.kitchenPrint !== false} onChange={(e) => setSt({ kitchenPrint: e.target.checked })} /></SetRow>}
+          {isRest(st) && <SetRow title="نسبة الخدمة الافتراضية %" hint="بتتحط لوحدها في كل طلب جديد (تقدر تغيرها في الطلب)."><input id="set-svc" type="number" min="0" max="100" className="input" style={{ width: 100 }} value={st.restSvc || ''} onChange={(e) => setSt({ restSvc: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></SetRow>}
+          {isRest(st) && <SetRow title="ضريبة المبيعات %" hint="مثلاً 14. بتتحسب على الفاتورة بعد الخصم. سيبها 0 لو مش بتحسب ضريبة."><input id="set-tax" type="number" min="0" max="100" className="input" style={{ width: 100 }} value={st.restTax || ''} onChange={(e) => setSt({ restTax: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></SetRow>}
           {isRest(st) && <SetRow title="عدد الطاولات" hint="بتظهر في صفحة الطاولات."><input type="number" min="0" max="60" className="input" style={{ width: 100 }} value={st.tables} onChange={(e) => setSt({ tables: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })} /></SetRow>}
           {st.biz !== 'online' && <SetRow title="عندي أكتر من فرع"><input type="checkbox" className="selbox" aria-label="عندي أكتر من فرع" checked={st.branches} onChange={(e) => { if (e.target.checked) { const m = planBlock('branches', 1); if (m) return toast(m); } setSt({ branches: e.target.checked }); }} /></SetRow>}
           {st.biz !== 'shop' && <SetRow title="بستقبل أوردرات من متجر إلكتروني" hint="بيظهر قسم الربط والشحن."><input type="checkbox" className="selbox" aria-label="بستقبل أوردرات من متجر إلكتروني" checked={st.eo} onChange={(e) => setSt({ eo: e.target.checked })} /></SetRow>}
@@ -6074,7 +6107,7 @@ const modOn = (st, k) => {
   if (k === 'inventory') return !isRest(st);
   if (k === 'debts') return debtsOn(st);
   if (k === 'ship') return st.biz !== 'shop' && !isRest(st);
-  if (k === 'pos') return st.biz !== 'online';
+  if (k === 'pos') return st.biz !== 'online' && !isRest(st);
   if (k === 'suppliers') return !!st.suppliers;
   return true;
 };
