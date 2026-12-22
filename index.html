@@ -1373,6 +1373,26 @@ function productStats(state, sku) {
   return st;
 }
 
+// ترقيم الصفحات: يرجّع العناصر الظاهرة وزرار «عرض المزيد»
+function usePager(list, size = 30, resetKey = '') {
+  const [n, setN] = useState(size);
+  useEffect(() => { setN(size); }, [resetKey]);
+  const shown = list.slice(0, n);
+  const more = list.length > n ? <div className="text-center"><button className="btn" onClick={() => setN(n + size)}>عرض المزيد ({list.length - n} متبقي)</button></div> : null;
+  return [shown, more];
+}
+// الكمية المتاحة لكل منتج (كل الفروع) من الدفعات
+function stockBySku(state) {
+  const used = usedMap(state.orders, null); const m = new Map();
+  state.batches.forEach((b) => (b.stock || []).forEach((r) => { m.set(r.sku, (m.get(r.sku) || 0) + remaining(b, r, used)); }));
+  return m;
+}
+// تصدير جدول لملف Excel
+function exportRowsXlsx(rows, name, sheet) {
+  if (typeof XLSX === 'undefined') return false;
+  const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheet || 'Sheet1');
+  XLSX.writeFile(wb, name + '-' + new Date().toISOString().slice(0, 10) + '.xlsx'); return true;
+}
 function useSelect() {
   const [on, setOn] = useState(false);
   const [sel, setSel] = useState(() => new Set());
@@ -1901,7 +1921,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act }) {
     if (!p.sku.trim()) return setErr('اكتب كود المنتج SKU.');
     if (skus.includes(p.sku.trim().toLowerCase())) return setErr('كود SKU مستخدم لمنتج آخر.');
     if (p.price === '' || Number(p.price) < 0) return setErr('اكتب سعر البيع.');
-    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
+    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), minStock: Math.max(0, Math.floor(Number(p.minStock) || 0)), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
       items: p.items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), value: Number(i.value) || 0 })) });
   };
 
@@ -1928,6 +1948,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act }) {
         <Field id="p-wprice" label="سعر الجملة (ج)"><input id="p-wprice" type="number" min="0" className="input" value={p.wprice || ''} onChange={(e) => set('wprice', e.target.value)} /></Field>
         {hasMcat && act !== 'restaurant' && <Field id="p-mcat2" label="التصنيف"><input id="p-mcat2" className="input" value={p.mcat || ''} onChange={(e) => set('mcat', e.target.value)} /></Field>}
         {hasW && <Field id="p-war" label="مدة الضمان (شهر)"><input id="p-war" type="number" min="0" className="input" value={p.warrantyM || ''} onChange={(e) => set('warrantyM', e.target.value)} /></Field>}
+        <Field id="p-min" label="نبّهني لما يقل عن (قطعة)" hint="سيبه فاضي لو عايز الحد العام."><input id="p-min" type="number" min="0" className="input" value={p.minStock || ''} onChange={(e) => set('minStock', e.target.value)} /></Field>
         {hasPart && <Field id="p-part" label="رقم القطعة (Part No.)"><input id="p-part" className="input" dir="ltr" value={p.partNo || ''} onChange={(e) => set('partNo', e.target.value)} /></Field>}
         {hasPart && <Field id="p-fit" label="بتركب على (ماركة / موديل / سنين)"><input id="p-fit" className="input" placeholder="مثال: تويوتا كورولا 2015-2020" value={p.fit || ''} onChange={(e) => set('fit', e.target.value)} /></Field>}
       </div>}
@@ -2003,6 +2024,37 @@ function Products({ state, setState, toast }) {
   const [edit, setEdit] = useState(null);
   const sel = useSelect();
   const allIds = state.products.map((x) => x.id);
+  const [pq, setPq] = useState(''); const [psort, setPsort] = useState('new'); const [lowOnly, setLowOnly] = useState(false);
+  const stockMap = useMemo(() => stockBySku(state), [state.orders, state.batches]);
+  const profitOf = (p) => calcOrder({ lines: [{ qty: 1, price: p.price, baseCost: p.baseCost, items: p.items }], status: 'delivered', released: false }).immediate;
+  const vis = useMemo(() => {
+    const q = pq.trim().toLowerCase();
+    let a = state.products.filter((p) => (!q || (p.name + ' ' + p.sku + ' ' + (p.mcat || '')).toLowerCase().includes(q)) && (!lowOnly || (!p.noStock && (stockMap.get(p.sku) || 0) <= (state.settings.lowStock || 0))));
+    if (psort === 'name') a = [...a].sort((x, y) => x.name.localeCompare(y.name, 'ar'));
+    else if (psort === 'price') a = [...a].sort((x, y) => y.price - x.price);
+    else if (psort === 'profit') a = [...a].sort((x, y) => profitOf(y) - profitOf(x));
+    else if (psort === 'stock') a = [...a].sort((x, y) => (stockMap.get(x.sku) || 0) - (stockMap.get(y.sku) || 0));
+    else a = [...a].reverse();
+    return a;
+  }, [state.products, pq, psort, lowOnly, stockMap]);
+  const [pshown, pmore] = usePager(vis, 30, pq + psort + lowOnly);
+  const exportProducts = () => { if (!exportRowsXlsx(state.products.map((p) => ({ 'الكود SKU': p.sku, 'الاسم': p.name, 'سعر البيع': p.price, 'التكلفة': p.baseCost, 'الألوان': (p.colors || []).join('، '), 'المقاسات': (p.sizes || []).join('، '), 'المتاح': p.noStock ? '' : (stockMap.get(p.sku) || 0) })), 'المنتجات', 'المنتجات')) toast('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.'); };
+  const importProducts = (file) => {
+    if (!file || typeof XLSX === 'undefined') return toast('مكتبة Excel لسه محمّلتش.');
+    const rd = new FileReader();
+    rd.onload = () => { try {
+      const wb = XLSX.read(rd.result, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const get = (r, ks) => { for (const k of ks) if (r[k] !== undefined && r[k] !== '') return r[k]; return ''; };
+      const have = new Set(state.products.map((x) => x.sku.toLowerCase())); const add = []; let skip = 0;
+      rows.forEach((r) => { const name = String(get(r, ['الاسم', 'name', 'Name'])).trim(); const sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim(); const price = Number(get(r, ['سعر البيع', 'السعر', 'price']));
+        if (!name || !sku || !(price >= 0) || have.has(sku.toLowerCase())) { skip++; return; } have.add(sku.toLowerCase());
+        const split = (v) => String(v || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+        add.push({ ...blankProduct(), id: uid(), name, sku, price, baseCost: Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost'])) || 0, colors: split(get(r, ['الألوان'])), sizes: split(get(r, ['المقاسات'])) }); });
+      if (!add.length) return toast('مفيش منتجات جديدة في الملف' + (skip ? ' (' + skip + ' صف اتجاهل: ناقص بيانات أو الكود مكرر).' : '.'));
+      setState((st0) => ({ ...st0, products: [...st0.products, ...add] })); toast('تم استيراد ' + add.length + ' منتج' + (skip ? ' وتجاهل ' + skip : ''));
+    } catch (e) { toast('الملف مش مفهوم. استخدم نفس شكل ملف التصدير.'); } };
+    rd.readAsArrayBuffer(file);
+  };
   const selSkus = () => state.products.filter((x) => sel.has(x.id)).map((x) => x.sku);
   const updateCosts = (onlyOpen) => {
     const skus = new Set(selSkus());
@@ -2031,8 +2083,9 @@ function Products({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="muted text-sm m-0">كل منتج له بنود تكلفة خاصة به. الأوردرات القديمة تحتفظ بالبنود التي كانت وقت إنشائها.</p>
-        <div className="flex gap-2"><SelToggle s={sel} /><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
+        <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><label className="btn btn-sm" style={{ cursor: 'pointer' }}>⬆ استيراد Excel<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { importProducts(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
       </div>
+      {state.products.length > 0 && <div className="flex gap-2 flex-wrap items-center"><input aria-label="بحث في المنتجات" className="input input-sm" style={{ width: 220 }} placeholder="ابحث بالاسم أو الكود…" value={pq} onChange={(e) => setPq(e.target.value)} /><select aria-label="ترتيب" className="input input-sm" style={{ width: 170 }} value={psort} onChange={(e) => setPsort(e.target.value)}><option value="new">الأحدث</option><option value="name">الاسم</option><option value="price">الأعلى سعراً</option><option value="profit">الأعلى ربحاً</option><option value="stock">الأقل مخزوناً</option></select><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />اللي قارب يخلص بس</label><span className="muted text-xs">{vis.length} من {state.products.length}</span></div>}
       <SelBar s={sel} ids={allIds}>
         <button className="btn btn-sm btn-primary" onClick={() => updateCosts(false)}>تحديث التكاليف في كل أوردراتها</button>
         <button className="btn btn-sm" onClick={() => updateCosts(true)}>تحديث في الأوردرات غير المسلّمة فقط</button>
@@ -2042,8 +2095,8 @@ function Products({ state, setState, toast }) {
         <div className="card p-8 text-center"><p className="muted mb-3">لم تضف أي منتج بعد.</p><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>أضف أول منتج</button></div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-          {state.products.map((p) => {
-            const c = calcOrder({ lines: [{ qty: 1, price: p.price, baseCost: p.baseCost, items: p.items }], status: 'delivered', released: false });
+          {pshown.map((p) => {
+            const c = calcOrder({ lines: [{ qty: 1, price: p.price, baseCost: p.baseCost, items: p.items }], status: 'delivered', released: false }); const stk = stockMap.get(p.sku) || 0;
             return (
               <div key={p.id} className="card p-4 flex flex-col gap-3 min-w-0">
                 <div className="flex items-start justify-between gap-2">
@@ -2052,6 +2105,7 @@ function Products({ state, setState, toast }) {
                 </div>
                 <div className="text-sm grid grid-cols-2 gap-y-1">
                   <span className="muted">تكلفة المصنع</span><Money v={p.baseCost} />
+                  {!p.noStock && <><span className="muted">المتاح في المخزون</span><span className={'num font-semibold ' + (stk <= 0 ? 'k-bad' : stk <= (state.settings.lowStock || 0) ? 'k-warn' : '')}>{stk <= 0 ? 'خلص' : stk}</span></>}
                   <span className="muted">الألوان</span><span>{(p.colors || []).join('، ') || '—'}</span>
                   <span className="muted">المقاسات</span><span>{(p.sizes || []).join('، ') || '—'}</span>
                   <span className="muted">بنود إضافية</span><span className="num">{p.items.length}</span>
@@ -2068,6 +2122,7 @@ function Products({ state, setState, toast }) {
           })}
         </div>
       )}
+      {pmore}
       {edit && <ProductForm initial={edit} act={state.settings.activity} template={state.settings.costTemplate} onClose={() => setEdit(null)} onSave={save}
         skus={state.products.filter((x) => x.id !== edit.id).map((x) => x.sku.toLowerCase())} />}
     </div>
@@ -2388,9 +2443,56 @@ function Suppliers({ state, setState, toast }) {
   );
 }
 
+// المخزون حسب المنتج + الجرد والتسوية
+function StockView({ state, setState, toast }) {
+  const ask = useContext(ConfirmCtx);
+  const [q, setQ] = useState(''); const [flt, setFlt] = useState('all'); const [cnt, setCnt] = useState({}); const [why, setWhy] = useState('جرد');
+  const used = useMemo(() => usedMap(state.orders, null), [state.orders]);
+  const rows = useMemo(() => {
+    const m = new Map();
+    state.batches.forEach((b) => (b.stock || []).forEach((r) => { const k = vKey(r.sku, r.color, r.size); const e = m.get(k) || { k, sku: r.sku, color: r.color || '', size: r.size || '', rem: 0 }; e.rem += remaining(b, r, used); m.set(k, e); }));
+    return [...m.values()].map((e) => { const p = state.products.find((x) => x.sku === e.sku); const th = p && Number(p.minStock) > 0 ? Number(p.minStock) : (state.settings.lowStock || 0); return { ...e, name: p ? p.name : e.sku, th, noStock: p && p.noStock }; }).filter((e) => !e.noStock);
+  }, [state.batches, state.orders, state.products, state.settings.lowStock]);
+  const vis = rows.filter((e) => (!q.trim() || (e.name + ' ' + e.sku + ' ' + e.color + ' ' + e.size).toLowerCase().includes(q.trim().toLowerCase())) && (flt === 'all' || (flt === 'out' && e.rem <= 0) || (flt === 'low' && e.rem > 0 && e.rem <= e.th))).sort((a, b) => a.rem - b.rem);
+  const [shown, more] = usePager(vis, 40, q + flt);
+  const exportStock = () => { if (!exportRowsXlsx(rows.map((e) => ({ 'المنتج': e.name, 'الكود': e.sku, 'اللون': e.color, 'المقاس': e.size, 'المتاح': e.rem })), 'المخزون', 'المخزون')) toast('مكتبة Excel لسه محمّلتش.'); };
+  const apply = (e) => {
+    const c = cnt[e.k]; if (c === undefined || c === '') return toast('اكتب الكمية اللي عدّيتها.');
+    const target = Math.max(0, Math.floor(Number(c))); const diff = target - e.rem; if (!diff) return toast('الكمية مطابقة، مفيش فرق.');
+    ask(`تسوية «${e.name}${e.color || e.size ? ' ' + variantLabel(e.color, e.size) : ''}»: من ${e.rem} إلى ${target} (${diff > 0 ? '+' : ''}${diff}) — السبب: ${why}؟`, () => {
+      setState((st0) => {
+        const bs = st0.batches.map((b) => ({ ...b, stock: (b.stock || []).map((r) => ({ ...r })) })); const u = usedMap(st0.orders, null); let left = diff;
+        const order = bs.filter((b) => b.stock.some((r) => vKey(r.sku, r.color, r.size) === e.k)).sort((a, b) => (b.date || 0) - (a.date || 0));
+        const stamp = ' • تسوية ' + new Date().toLocaleDateString('ar-EG') + ' (' + why + '): ' + (diff > 0 ? '+' : '') + diff;
+        if (left > 0 && order[0]) { const r = order[0].stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); r.qty = (Number(r.qty) || 0) + left; order[0].note = (order[0].note || '') + stamp; }
+        else for (const b of order) { if (left >= 0) break; const r = b.stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); const can = Math.max(0, remaining(b, r, u)); const take = Math.min(can, -left); if (take > 0) { r.qty = (Number(r.qty) || 0) - take; left += take; b.note = (b.note || '') + stamp; } }
+        return { ...st0, batches: bs };
+      });
+      setCnt((m) => { const n = { ...m }; delete n[e.k]; return n; }); toast('تمت التسوية');
+    }, 'تأكيد');
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2 flex-wrap items-center">
+        <input aria-label="بحث في المخزون" className="input input-sm" style={{ width: 220 }} placeholder="ابحث باسم المنتج أو الكود…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="seg" role="group" aria-label="فلتر">{[['all', 'الكل'], ['low', 'قارب يخلص'], ['out', 'خلص']].map(([k, l]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l}</button>)}</div>
+        <select aria-label="سبب التسوية" className="input input-sm" style={{ width: 130 }} value={why} onChange={(e) => setWhy(e.target.value)}><option>جرد</option><option>تالف</option><option>فاقد</option><option>هدية</option></select>
+        <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button>
+      </div>
+      <p className="muted text-xs m-0">اكتب الكمية اللي عدّيتها فعلاً على الرف واضغط «تسوية» والنظام يظبط الفرق ويسجله.</p>
+      {vis.length === 0 ? <div className="card p-6 text-center muted">مفيش أصناف مطابقة.</div> : (
+        <div className="card scroll-x"><table className="tbl" style={{ minWidth: 560 }}><thead><tr><th>المنتج</th><th>اللون / المقاس</th><th>المتاح</th><th>الجرد الفعلي</th><th></th></tr></thead><tbody>
+          {shown.map((e) => <tr key={e.k}><td>{e.name} <span className="num muted text-xs">{e.sku}</span></td><td>{variantLabel(e.color, e.size) || '—'}</td><td><span className={'num font-bold ' + (e.rem <= 0 ? 'k-bad' : e.rem <= e.th ? 'k-warn' : '')}>{e.rem}</span>{e.rem <= 0 && <span className="pill pill-returned" style={{ marginInlineStart: 6 }}>خلص</span>}</td>
+            <td><input aria-label={'جرد ' + e.name} type="number" min="0" className="input input-sm num" style={{ width: 90 }} value={cnt[e.k] === undefined ? '' : cnt[e.k]} onChange={(ev) => setCnt({ ...cnt, [e.k]: ev.target.value })} /></td>
+            <td><button className="btn btn-sm" onClick={() => apply(e)}>تسوية</button></td></tr>)}
+        </tbody></table></div>)}
+      {more}
+    </div>
+  );
+}
 function Inventory({ state, setState, toast, who, canTransfer }) {
   const ask = useContext(ConfirmCtx);
-  const [edit, setEdit] = useState(null); const [trf, setTrf] = useState(false);
+  const [edit, setEdit] = useState(null); const [trf, setTrf] = useState(false); const [iview, setIview] = useState('batches');
   const multiBr = !!state.settings.branches && (state.settings.branchList || []).filter((b) => b.on).length > 1;
   const sel = useSelect();
   const delSelected = () => {
@@ -2446,10 +2548,12 @@ function Inventory({ state, setState, toast, who, canTransfer }) {
       <SelBar s={sel} ids={state.batches.map((x) => x.id)}>
         <button className="btn btn-sm btn-danger" onClick={delSelected}>حذف المحدد</button>
       </SelBar>
-      <ReorderCard state={state} setState={setState} reorder={reorder} />
-      <p className="muted text-xs m-0">كل مخزون هو دفعة شراء بتكاليفها الخاصة (شحن، تالف…). الأوردر يسحب من أقدم دفعة بها كمية، ويُخصم عليه سعر القطعة وتكاليف الدفعة مع تكاليف المنتج. المرتجع يرجع للمخزون.</p>
+      <div className="seg" role="group" aria-label="طريقة العرض">{[['batches', '📦 حسب الدفعات'], ['products', '🔎 حسب المنتج + الجرد']].map(([k, l]) => <button key={k} className={iview === k ? 'on' : ''} onClick={() => setIview(k)}>{l}</button>)}</div>
+      {iview === 'products' && <StockView state={state} setState={setState} toast={toast} />}
+      {iview === 'batches' && <ReorderCard state={state} setState={setState} reorder={reorder} />}
+      {iview === 'batches' && <p className="muted text-xs m-0">كل مخزون هو دفعة شراء بتكاليفها الخاصة (شحن، تالف…). الأوردر يسحب من أقدم دفعة بها كمية، ويُخصم عليه سعر القطعة وتكاليف الدفعة مع تكاليف المنتج. المرتجع يرجع للمخزون.</p>}
 
-      {list.length === 0 ? (
+      {iview === 'batches' && (list.length === 0 ? (
         <div className="card p-8 text-center"><p className="muted mb-3">لا يوجد مخزون بعد.</p><button className="btn btn-primary" onClick={() => setEdit(blankBatch())}>أضف أول مخزون</button></div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>
@@ -2505,7 +2609,7 @@ function Inventory({ state, setState, toast, who, canTransfer }) {
             );
           })}
         </div>
-      )}
+      ))}
       {edit && <BatchForm state={state} initial={edit} onClose={() => setEdit(null)} onSave={save} onAddSupplier={addSupplier} />}
       {labels && <LabelsModal state={state} onClose={() => setLabels(false)} />}
       {multiBr && <TransferLog state={state} setState={setState} toast={toast} canEdit={canTransfer} />}
@@ -3162,7 +3266,7 @@ function WaBtn({ st, o, kind, label }) {
 function Orders({ state, setState, toast, per, setPer }) {
   const ask = useContext(ConfirmCtx);
   const [form, setForm] = useState(null); // null | {order|null}
-  const [printOs, setPrintOs] = useState(null);
+  const [printOs, setPrintOs] = useState(null); const [osort, setOsort] = useState('new');
   const [reasonFor, setReasonFor] = useState(null);
   const [filter, setFilter] = useState('all');
   const [chan, setChan] = useState('all');
@@ -3179,13 +3283,14 @@ function Orders({ state, setState, toast, per, setPer }) {
     const qd = qs.replace(/\D/g, '').replace(/^(0020|20|0)/, '');
     const norm = (t) => arNorm(t).toLowerCase();
     const qn = norm(qs);
-    return [...state.orders].sort((a, b) => b.createdAt - a.createdAt)
+    return [...state.orders].sort(osort === 'old' ? (a, b) => a.createdAt - b.createdAt : osort === 'total' ? (a, b) => orderTotal(b) - orderTotal(a) : osort === 'name' ? (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar') : (a, b) => b.createdAt - a.createdAt)
       .filter((o) => qs || inPeriod(o.createdAt, per))
       .filter((o) => filter === 'all' || subOf(o) === filter)
       .filter((o) => chan === 'all' || (chan === 'pos') === (o.channel === 'pos'))
       .filter((o) => !qs || String(o.no).toLowerCase().includes(qs) || norm(o.name).includes(qn)
         || norm(o.returnReason).includes(qn) || (qd.length >= 3 && toLatin(o.phone || '').replace(/\D/g, '').includes(qd)));
-  }, [state.orders, per, filter, chan, q]);
+  }, [state.orders, per, filter, chan, q, osort]);
+  const [oshown, omore] = usePager(rows, 40, per + filter + chan + q + osort);
 
   const changeStatus = (o, sub) => {
     const kind = SUBK[sub].kind;
@@ -3286,7 +3391,8 @@ function Orders({ state, setState, toast, per, setPer }) {
             </select>
           </Field>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
+          <select aria-label="ترتيب الأوردرات" className="input input-sm" style={{ width: 150 }} value={osort} onChange={(e) => setOsort(e.target.value)}><option value="new">الأحدث أولاً</option><option value="old">الأقدم أولاً</option><option value="total">الأعلى إجمالي</option><option value="name">اسم العميل</option></select>
           <button className="btn btn-sm" onClick={exportXlsx}>⬇ تصدير Excel</button>
           <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد Excel</button>
           <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importXlsx} />
@@ -3312,7 +3418,7 @@ function Orders({ state, setState, toast, per, setPer }) {
           <table className="tbl" style={{ minWidth: 1100 }}>
             <thead><tr><th>#</th><th>التاريخ</th><th>العميل</th><th>المنتجات</th><th>الإجمالي</th><th>الحالة</th><th>صافي الربح الفوري</th><th>المعلق</th><th>تغيير الحالة</th><th></th></tr></thead>
             <tbody>
-              {rows.map((o) => {
+              {oshown.map((o) => {
                 const c = calcOrder(o, now);
                 const proj = o.status !== 'delivered' && o.status !== 'returned';
                 const ix = index[o.phone];
@@ -3359,6 +3465,7 @@ function Orders({ state, setState, toast, per, setPer }) {
           </table>
         )}
       </div>
+      {omore}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="muted text-xs m-0"><span className="num">{rows.length}</span> أوردر معروض. التصدير يشمل الأوردرات المعروضة فقط. الاستيراد يطابق SKU مع المنتجات المسجلة ويقبل الأعمدة: رقم الأوردر، الاسم، رقم الهاتف، المحافظة، المدينة / المنطقة، العنوان، ملاحظة، SKU، الكمية، الحالة، سبب المرتجع، التاريخ، فرق الشحن.</p>
         <button className="btn btn-sm" onClick={exportTemplate}>تحميل نموذج ملف الاستيراد</button>
@@ -3563,6 +3670,7 @@ function Customers({ state, setState, toast }) {
       .sort((a, b) => (seg === 'repeat' || seg === 'vip' ? b.ix.st.spend - a.ix.st.spend : 0) || Number(b.ix.st.risk) - Number(a.ix.st.risk) || Math.max(...b.ix.orders.map((o) => o.createdAt)) - Math.max(...a.ix.orders.map((o) => o.createdAt)));
   }, [index, state.customers, q, seg]);
 
+  const [cshown, cmore] = usePager(list, 30, q + seg);
   const setTag = (phone, tag) => setState((s) => ({ ...s, customers: { ...s.customers, [phone]: { ...s.customers[phone], tag } } }));
   const lastNote = (ix) => { const o = [...ix.orders].sort((a, b) => b.createdAt - a.createdAt).find((x) => x.note); return o ? o.note : ''; };
 
@@ -3590,7 +3698,7 @@ function Customers({ state, setState, toast }) {
         <div className="card p-8 text-center muted">{Object.keys(index).length ? 'لا يوجد عميل مطابق للبحث.' : 'لا يوجد عملاء بعد. يُسجل العميل تلقائياً عند إضافة أول أوردر له.'}</div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-          {list.map(({ cust, ix }) => {
+          {cshown.map(({ cust, ix }) => {
             const st = ix.st; const sug = suggestTag(st); const eff = !cust.tag || cust.tag === 'auto' ? sug : cust.tag;
             const note = lastNote(ix);
             return (
@@ -3633,6 +3741,7 @@ function Customers({ state, setState, toast }) {
           })}
         </div>
       )}
+      {cmore}
       {tplOpen && <WaTemplates state={state} setState={setState} toast={toast} onClose={() => setTplOpen(false)} />}
       {open && index[open] && <CustomerDetail cust={state.customers[open] || { phone: open }} ix={index[open]} onClose={() => setOpen(null)} />}
     </div>
@@ -3780,6 +3889,8 @@ function ExpensesPage({ state, setState, toast, who }) {
   const all = state.dayExp || [];
   const list = all.filter((e) => e.date >= rng[0] && e.date < rng[1] && (!catF || e.cat === catF) && (!q.trim() || (e.note + ' ' + e.cat).includes(q.trim()))).sort((a2, b2) => b2.date - a2.date);
   const total = round2(list.reduce((t, e) => t + e.amount, 0));
+  const [eshown, emore] = usePager(list, 40, per + catF + q);
+  const exportExp = () => { if (!exportRowsXlsx(list.map((e) => ({ 'التاريخ': new Date(e.date).toLocaleDateString('ar-EG'), 'النوع': e.cat, 'ملاحظة': e.note || '', 'المبلغ': e.amount })), 'المصروفات', 'المصروفات')) toast('مكتبة Excel لسه محمّلتش.'); };
   const byCat = Object.entries(list.reduce((m, e) => { m[e.cat] = (m[e.cat] || 0) + e.amount; return m; }, {})).sort((a2, b2) => b2[1] - a2[1]);
   const cats = [...new Set([...EXP_CATS, ...all.map((e) => e.cat)])];
   const save = () => {
@@ -3832,13 +3943,14 @@ function ExpensesPage({ state, setState, toast, who }) {
       <div className="flex items-center gap-3 flex-wrap"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر ده'], ['prev', 'الشهر اللي فات']].map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} aria-pressed={per === k} onClick={() => setPer(k)}>{l}</button>)}</div>
         <select aria-label="فلتر النوع" className="input input-sm" style={{ width: 150 }} value={catF} onChange={(e) => setCatF(e.target.value)}><option value="">كل الأنواع</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <input aria-label="بحث" className="input input-sm" style={{ width: 150 }} placeholder="بحث…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <span className="font-bold">الإجمالي: <Money v={total} /></span></div>
+        <button className="btn btn-sm" onClick={exportExp}>⬇ تصدير Excel</button><span className="font-bold">الإجمالي: <Money v={total} /></span></div>
       {byCat.length > 0 && <div className="flex gap-2 flex-wrap">{byCat.map(([c, v]) => <span key={c} className="pill">{c} • <span className="num">{money(v)}</span></span>)}</div>}
       {list.length === 0 ? <div className="card p-6 text-center muted">مفيش مصروفات في الفترة دي.</div> : (
         <div className="card p-2 overflow-x-auto"><table className="tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr></thead><tbody>
-          {list.map((e) => <tr key={e.id}><td className="num">{fmtDate(e.date)}</td><td>{e.cat}</td><td>{e.note || '—'}{e.by ? <span className="muted"> • {e.by}</span> : null}</td><td><Money v={e.amount} /></td><td className="flex gap-1"><button className="btn btn-sm" onClick={() => startEdit(e)}>تعديل</button><button className="btn btn-sm btn-danger" onClick={() => ask('حذف المصروف؟', () => setState((s) => ({ ...s, dayExp: (s.dayExp || []).filter((x) => x.id !== e.id) })), 'حذف')}>حذف</button></td></tr>)}
+          {eshown.map((e) => <tr key={e.id}><td className="num">{fmtDate(e.date)}</td><td>{e.cat}</td><td>{e.note || '—'}{e.by ? <span className="muted"> • {e.by}</span> : null}</td><td><Money v={e.amount} /></td><td className="flex gap-1"><button className="btn btn-sm" onClick={() => startEdit(e)}>تعديل</button><button className="btn btn-sm btn-danger" onClick={() => ask('حذف المصروف؟', () => setState((s) => ({ ...s, dayExp: (s.dayExp || []).filter((x) => x.id !== e.id) })), 'حذف')}>حذف</button></td></tr>)}
         </tbody></table></div>
       )}
+      {emore}
     </div>
   );
 }
