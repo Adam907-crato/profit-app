@@ -651,7 +651,7 @@ function carrierStats(state, from, to, now) {
   const stuck = new Set(stuckOrders(state, now).map((x) => x.o.id));
   state.orders.forEach((o) => {
     if (o.status === 'cancelled') return;
-    const r = get(o.carrier || ''); const t = orderTotal(o);
+    const r = get(o.carrier || ''); const t = orderDue(o);
     if (o.status === 'delivered') { if (o.collected) r.collected += t; else { r.dues += t; r.duesN++; } }
     if (o.createdAt < from || o.createdAt >= to) return;
     r.total++;
@@ -855,7 +855,7 @@ function migrate(raw) {
     holdDays: s.settings && s.settings.holdDays !== undefined && s.settings.holdDays !== '' && isFinite(Number(s.settings.holdDays)) ? Math.min(365, Math.max(0, Math.floor(Number(s.settings.holdDays)))) : 14,
     branchList: cleanBranches(s.settings),
     memberBranch: (() => { const m = {}; const src = s.settings && s.settings.memberBranch && typeof s.settings.memberBranch === 'object' ? s.settings.memberBranch : {}; Object.keys(src).forEach((k) => { if (typeof src[k] === 'string') m[k] = src[k]; }); return m; })(),
-    payMethods: cleanPay(s.settings), posDiscount: !(s.settings && s.settings.posDiscount === false), receiptNote: String((s.settings && s.settings.receiptNote) || '').slice(0, 120),
+    payMethods: cleanPay(s.settings), posDiscount: !(s.settings && s.settings.posDiscount === false), receiptNote: String((s.settings && s.settings.receiptNote) || '').slice(0, 120), paper: ['58', '80', 'a4'].includes(s.settings && s.settings.paper) ? s.settings.paper : '80',
     roles: cleanRoles(s.settings), rolesV: Number(s.settings && s.settings.rolesV) >= 2 ? Math.min(4, Math.floor(Number(s.settings.rolesV))) : 0, attGeo: !(s.settings && s.settings.attGeo === false), staffWork: cleanStaffWork(s.settings && s.settings.staffWork), posShift: !(s.settings && s.settings.posShift === false),
     statusCfg: cleanStatusCfg(s.settings).cfg, customStatuses: cleanStatusCfg(s.settings).customs,
     reasonsOff: (s.settings && Array.isArray(s.settings.reasonsOff) ? s.settings.reasonsOff : []).filter((x) => typeof x === 'string'),
@@ -3161,6 +3161,7 @@ function WaBtn({ st, o, kind, label }) {
 function Orders({ state, setState, toast, per, setPer }) {
   const ask = useContext(ConfirmCtx);
   const [form, setForm] = useState(null); // null | {order|null}
+  const [printOs, setPrintOs] = useState(null);
   const [reasonFor, setReasonFor] = useState(null);
   const [filter, setFilter] = useState('all');
   const [chan, setChan] = useState('all');
@@ -3294,6 +3295,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       </div>
       <SelBar s={sel} ids={rows.map((o) => o.id)}>
         <button className="btn btn-sm btn-primary" onClick={refreshSelected}>تحديث التكاليف</button>
+        <button className="btn btn-sm" onClick={() => { const ids = sel.sel; const os = rows.filter((o) => ids.has(o.id)); if (!os.length) return toast('حدد أوردرات الأول.'); setPrintOs(os); }}>🖨 طباعة بوليصات</button>
         <select aria-label="تعيين شركة الشحن للمحدد" className="input input-sm" style={{ width: 190 }} value="" onChange={(e) => setCarrierSelected(e.target.value)}>
           <option value="">تعيين شركة الشحن…</option>
           {(state.settings.carriers || []).map((c) => <option key={c} value={c}>{c}</option>)}
@@ -3344,6 +3346,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                       <div className="flex gap-1 items-center">
                         <SelBox s={sel} id={o.id} label={'الأوردر ' + o.no} />
                         <WaBtn st={state} o={o} />
+                        <button className="btn btn-sm" aria-label={'طباعة الأوردر ' + o.no} title="طباعة بوليصة / فاتورة" onClick={() => setPrintOs([o])}>🖨</button>
                         <button className="btn btn-sm" onClick={() => setForm({ order: o })}>تعديل</button>
                         <button className="btn btn-sm btn-danger" onClick={() => del(o)} aria-label="حذف الأوردر">حذف</button>
                       </div>
@@ -3359,6 +3362,7 @@ function Orders({ state, setState, toast, per, setPer }) {
         <p className="muted text-xs m-0"><span className="num">{rows.length}</span> أوردر معروض. التصدير يشمل الأوردرات المعروضة فقط. الاستيراد يطابق SKU مع المنتجات المسجلة ويقبل الأعمدة: رقم الأوردر، الاسم، رقم الهاتف، المحافظة، المدينة / المنطقة، العنوان، ملاحظة، SKU، الكمية، الحالة، سبب المرتجع، التاريخ، فرق الشحن.</p>
         <button className="btn btn-sm" onClick={exportTemplate}>تحميل نموذج ملف الاستيراد</button>
       </div>
+      {printOs && <OrderDocs orders={printOs} state={state} onClose={() => setPrintOs(null)} />}
       {form && <OrderForm state={state} initial={form.order} onClose={() => setForm(null)} onSave={saveOrder} onReject={rejectAlert} />}
       {reasonFor && <ReasonModal no={reasonFor.no} onClose={() => setReasonFor(null)} onConfirm={confirmReturn} />}
     </div>
@@ -3400,7 +3404,7 @@ function CarrierDues({ name, state, setState, toast, onClose }) {
   const key = name === '' ? '' : name;
   const list = state.orders.filter((o) => o.status === 'delivered' && (o.carrier || '') === key).sort((a, b) => Number(!!a.collected) - Number(!!b.collected) || b.createdAt - a.createdAt);
   const due = list.filter((o) => !o.collected);
-  const dueSum = due.reduce((x, o) => x + orderTotal(o), 0);
+  const dueSum = due.reduce((x, o) => x + orderDue(o), 0);
   const mark = (ids, v) => setState((st) => ({ ...st, orders: st.orders.map((o) => (ids.has(o.id) ? { ...o, collected: v } : o)) }));
   return (
     <Modal title={'مستحقات: ' + (name || 'بدون شركة')} onClose={onClose}>
@@ -3416,7 +3420,7 @@ function CarrierDues({ name, state, setState, toast, onClose }) {
             {list.length === 0 && <tr><td colSpan="5" className="muted">مفيش أوردرات مسلّمة للشركة دي.</td></tr>}
             {list.map((o) => (
               <tr key={o.id}>
-                <td className="num">{o.no}</td><td>{o.name || '—'}</td><td className="num muted text-sm">{fmtDate(o.createdAt)}</td><td><Money v={orderTotal(o)} /></td>
+                <td className="num">{o.no}</td><td>{o.name || '—'}</td><td className="num muted text-sm">{fmtDate(o.createdAt)}</td><td><Money v={orderDue(o)} /></td>
                 <td><button className={'btn btn-sm' + (o.collected ? '' : ' btn-primary')} onClick={() => mark(new Set([o.id]), !o.collected)}>{o.collected ? '✔ محصّل (تراجع)' : 'تم التحصيل'}</button></td>
               </tr>))}
           </tbody>
@@ -3878,7 +3882,7 @@ function RestToday({ state }) {
 }
 function RCheck({ state, setState, toast, who, t, onBack }) {
   const ask = useContext(ConfirmCtx); const st = state.settings;
-  const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [pay, setPay] = useState('cash'); const [ticket, setTicket] = useState(null);
+  const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [pay, setPay] = useState('cash'); const [ticket, setTicket] = useState(null); const [paidO, setPaidO] = useState(null); const [bill, setBill] = useState(false);
   const cats = [...new Set(state.products.map((p) => p.mcat).filter(Boolean))];
   const menu = state.products.filter((p) => (!cat || p.mcat === cat) && (!q.trim() || (p.name + p.sku).toLowerCase().includes(q.trim().toLowerCase())));
   const pays = (st.payMethods || []).filter((p) => p.on).concat(debtsOn(st) ? [{ id: 'credit', label: 'آجل (دين)', on: true }] : []);
@@ -3905,9 +3909,27 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
     setState((s) => ({ ...s, orders: [...s.orders, order],
       rtabs: s.rtabs.map((x) => (x.id === t.id ? { ...x, status: 'paid', closedAt: now, payMethod: payId, orderNo: no, items: x.items.map((i) => ({ ...i, st: 'served' })) } : x)),
       ...(payId === 'credit' ? { ledger: [...(s.ledger || []), { id: uid(), party: 'c', name: t.name.trim(), phone: normPhone(t.phone), type: 'debt', amount: tt.total, date: now, due: 0, note: t.label, orderNo: no }] } : {}) }));
-    toast('اتقفل ' + t.label + ' • ' + money(tt.total) + ' ج'); onBack();
+    toast('اتقفل ' + t.label + ' • ' + money(tt.total) + ' ج'); setPaidO(order);
   };
   const ticketEl = ticket ? <KitchenTicket ticket={ticket} onClose={() => setTicket(null)} /> : null;
+  const billEl = bill ? <PrintModal title={'حساب ' + t.label} onClose={() => setBill(false)}>
+    <div id="print-area" style={{ width: paperW(st), maxWidth: '100%', margin: '0 auto', background: '#fff', color: '#000', padding: '3mm', fontSize: 12, lineHeight: 1.5, direction: 'rtl' }}>
+      <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{st.storeName || 'المطعم'}</div>
+      <div style={{ textAlign: 'center', fontSize: 11 }}>{t.label} • {new Date().toLocaleDateString('ar-EG')} {new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</div>
+      <hr style={hr} />
+      {t.items.map((i) => <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><span style={{ flex: 1 }}>{i.name} × {i.qty}</span><span>{money(i.price * i.qty)}</span></div>)}
+      <hr style={hr} />
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>المجموع</span><span>{money(tt.sub)}</span></div>
+      {tt.svc > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>خدمة</span><span>{money(tt.svc)}</span></div>}
+      {t.discount > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>خصم</span><span>- {money(t.discount)}</span></div>}
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}><span>الإجمالي</span><span>{money(tt.total)} ج</span></div>
+      {st.receiptNote && <div style={{ textAlign: 'center', marginTop: 6, fontSize: 11 }}>{st.receiptNote}</div>}
+    </div></PrintModal> : null;
+  const paidEl = paidO ? <Modal title={'فاتورة ' + paidO.no} onClose={() => { setPaidO(null); onBack(); }} narrow>
+    <div className="no-print"><p className="k-good font-bold mt-0">تم الدفع ✓ {money(calcOrder(paidO).total)} ج</p></div>
+    <Receipt order={paidO} state={state} />
+    <div className="no-print flex gap-2 mt-3"><button className="btn btn-primary" onClick={() => window.print()}>🖨 طباعة الفاتورة</button><button className="btn" onClick={() => { setPaidO(null); onBack(); }}>تم</button></div>
+  </Modal> : null;
   const voidIt = () => ask('إلغاء الطلب ده كله؟', () => { upd((x) => ({ ...x, status: 'void', closedAt: Date.now() })); onBack(); }, 'إلغاء الطلب');
   return (
     <div className="flex flex-col gap-3">
@@ -3945,10 +3967,10 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
           {tt.svc > 0 && <div className="text-sm flex justify-between"><span>خدمة</span><span className="num">{money(tt.svc)}</span></div>}
           <div className="flex justify-between font-bold"><span>الإجمالي</span><Money v={tt.total} cls="k-accent" /></div>
           <div className="flex gap-2 flex-wrap" role="group" aria-label="طريقة الدفع">{pays.map((p) => <button key={p.id} className={'btn ' + (payId === p.id ? 'btn-primary' : '')} aria-pressed={payId === p.id} onClick={() => setPay(p.id)}>{p.label}</button>)}</div>
-          <div className="flex gap-2"><button className="btn btn-primary flex-1" onClick={doPay}>💰 دفع وإقفال</button><button className="btn btn-danger" onClick={voidIt}>إلغاء الطلب</button></div>
+          <div className="flex gap-2"><button className="btn" disabled={!t.items.length} onClick={() => setBill(true)}>🖨 الحساب</button><button className="btn btn-primary flex-1" onClick={doPay}>💰 دفع وإقفال</button><button className="btn btn-danger" onClick={voidIt}>إلغاء الطلب</button></div>
         </section>
       </div>
-      {ticketEl}
+      {ticketEl}{billEl}{paidEl}
     </div>
   );
 }
@@ -4026,12 +4048,12 @@ const warrantyInfo = (state, serial) => {
   return { order: hit.o, name: hit.l.name, months, ends, active: months > 0 && ends >= Date.now() };
 };
 function RepairsPage({ state, setState, toast, who }) {
-  const [tab, setTab] = useState('t'); const [f, setF] = useState('active'); const [q, setQ] = useState(''); const [edit, setEdit] = useState(null); const [deliver, setDeliver] = useState(null); const [sn, setSn] = useState('');
+  const [tab, setTab] = useState('t'); const [f, setF] = useState('active'); const [q, setQ] = useState(''); const [edit, setEdit] = useState(null); const [deliver, setDeliver] = useState(null); const [sn, setSn] = useState(''); const [rcp, setRcp] = useState(null);
   const list = (state.tickets || []).filter((t) => (f === 'active' ? !['delivered', 'cancelled'].includes(t.status) : f === 'all' ? true : t.status === f))
     .filter((t) => !q.trim() || (t.name + t.phone + t.device + t.serial + t.no).toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => b.date - a.date);
   const store = state.settings.storeName || 'المحل';
   const setStatus = (t, st2) => setState((s) => ({ ...s, tickets: s.tickets.map((x) => (x.id === t.id ? { ...x, status: st2, history: [...x.history, { at: Date.now(), st: st2 }] } : x)) }));
-  const save = (t) => { const isNew = !(state.tickets || []).some((x) => x.id === t.id); setState((s) => ({ ...s, tickets: isNew ? [...(s.tickets || []), t] : s.tickets.map((x) => (x.id === t.id ? t : x)) })); setEdit(null); toast(isNew ? 'تم استلام الجهاز: ' + t.no : 'تم الحفظ'); };
+  const save = (t) => { const isNew = !(state.tickets || []).some((x) => x.id === t.id); setState((s) => ({ ...s, tickets: isNew ? [...(s.tickets || []), t] : s.tickets.map((x) => (x.id === t.id ? t : x)) })); setEdit(null); toast(isNew ? 'تم استلام الجهاز: ' + t.no : 'تم الحفظ'); if (isNew) setRcp(t); };
   const newNo = () => { const n = (state.tickets || []).map((t) => Number(String(t.no).replace(/\D/g, '')) || 0); return 'R-' + (Math.max(1000, ...n) + 1); };
   const found = sn.trim().length >= 3 ? (() => { const z = sn.trim().toLowerCase(); const sold = []; state.orders.forEach((o) => o.lines.forEach((l) => (l.serials || []).forEach((x) => { if (String(x).toLowerCase().includes(z)) sold.push({ o, l, x }); }))); return { sold, tks: (state.tickets || []).filter((t) => t.serial.toLowerCase().includes(z)) }; })() : null;
   return (
@@ -4051,6 +4073,7 @@ function RepairsPage({ state, setState, toast, who }) {
             <div className="flex gap-2 flex-wrap">
               <select aria-label="الحالة" className="input input-sm" style={{ width: 190 }} value={t.status} onChange={(e) => { if (e.target.value === 'delivered') setDeliver(t); else setStatus(t, e.target.value); }}>{[...TK_FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{TK_LABEL[k]}</option>)}</select>
               <button className="btn btn-sm" onClick={() => setEdit(t)}>تعديل</button>
+              <button className="btn btn-sm" onClick={() => setRcp(t)}>🖨 إيصال</button>
               {!['delivered', 'cancelled'].includes(t.status) && <button className="btn btn-sm btn-primary" onClick={() => setDeliver(t)}>تسليم وتحصيل</button>}
               {t.phone && t.status === 'ready' && <a className="btn btn-sm" href={waLink(t.phone, `أهلاً ${t.name || ''}، جهازك (${t.device}) جاهز للاستلام من ${store}.${t.estimate ? ' المطلوب ' + money(Math.max(0, (t.price || t.estimate) - t.deposit)) + ' ج.' : ''}`)} target="_blank" rel="noopener noreferrer">إبلاغ العميل واتساب</a>}
             </div>
@@ -4062,6 +4085,7 @@ function RepairsPage({ state, setState, toast, who }) {
           {found && found.sold.map(({ o, l, x }) => { const w = warrantyInfo(state, x); return <div key={o.id + x} className="card p-3 text-sm"><b>{l.name}</b> <span className="num" dir="ltr">{x}</span><div>اتباع في فاتورة <b className="num">{o.no}</b> بتاريخ {fmtDate(o.createdAt)} للعميل {o.name}{o.phone ? ' (' + o.phone + ')' : ''}</div><div className={w && w.active ? 'k-good font-bold' : w && w.months ? 'k-bad font-bold' : 'muted'}>{w && w.months ? (w.active ? 'الضمان ساري لحد ' + fmtDate(w.ends) : 'الضمان انتهى في ' + fmtDate(w.ends)) : 'مفيش مدة ضمان محددة للمنتج'}</div></div>; })}
           {found && found.tks.map((t) => <div key={t.id} className="card p-3 text-sm"><b className="num">{t.no}</b> تذكرة صيانة • {t.device} • {TK_LABEL[t.status]} • {fmtDate(t.date)}</div>)}
         </div>)}
+      {rcp && <RepairReceipt t={rcp} state={state} onClose={() => setRcp(null)} />}
       {edit && <TicketModal t={edit} state={state} onClose={() => setEdit(null)} onSave={save} />}
       {deliver && <DeliverModal t={deliver} state={state} setState={setState} toast={toast} who={who} onClose={() => setDeliver(null)} />}
     </div>
@@ -4472,6 +4496,103 @@ function TeamSection({ state, setSt, toast }) {
   );
 }
 
+const PAPER = { '58': '52mm', '80': '72mm', a4: '190mm' };
+const paperW = (st) => PAPER[(st && st.paper) || '80'] || PAPER['80'];
+const hr = { border: 0, borderTop: '1px dashed #000', margin: '4px 0' };
+// نافذة طباعة عامة
+function PrintModal({ title, onClose, children, extra }) {
+  return (
+    <Modal title={title} onClose={onClose} narrow>
+      {extra}
+      {children}
+      <div className="no-print flex gap-2 mt-3"><button className="btn btn-primary" onClick={() => window.print()}>🖨 طباعة</button><button className="btn" onClick={onClose}>إغلاق</button></div>
+    </Modal>
+  );
+}
+const lineTxt = (l) => l.name + ((l.color || l.size) ? ' (' + variantLabel(l.color, l.size) + ')' : '');
+// مستندات الأوردر: فاتورة / بوليصة شحن / ورقة تجهيز (أوردر واحد أو مجموعة)
+function OrderDocs({ orders, state, onClose }) {
+  const st = state.settings; const [kind, setKind] = useState('waybill');
+  const W = kind === 'invoice' ? paperW(st) : '100%';
+  const one = (o, i) => {
+    const gross = o.lines.reduce((t, l) => t + l.price * l.qty, 0); const cd = Number(o.cdisc) || 0; const fee = Number(o.shipFee) || 0; const dep = Number(o.deposit) || 0;
+    const due = orderDue(o); const d = new Date(o.createdAt);
+    const box = { border: '2px solid #000', padding: '4mm', marginBottom: '4mm', direction: 'rtl', pageBreakAfter: i < orders.length - 1 ? 'always' : 'auto', background: '#fff', color: '#000' };
+    if (kind === 'waybill') return (
+      <div key={o.id} style={{ ...box, fontSize: 14, lineHeight: 1.6 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span style={{ fontSize: 18 }}>{st.storeName || 'المتجر'}</span><span>أوردر #{o.no}</span></div>
+        <div style={{ fontSize: 12 }}>{d.toLocaleDateString('ar-EG')}{o.carrier ? ' • شركة الشحن: ' + o.carrier : ''}</div>
+        <hr style={hr} />
+        <div style={{ fontSize: 12 }}>المرسل إليه</div>
+        <div style={{ fontSize: 20, fontWeight: 800 }}>{o.name}</div>
+        <div style={{ fontSize: 18, fontWeight: 800, direction: 'ltr', textAlign: 'right' }}>{o.phone}</div>
+        <div style={{ fontSize: 16 }}>{[o.governorate, o.city].filter(Boolean).join(' - ')}</div>
+        <div style={{ fontSize: 15 }}>{o.address}</div>
+        <hr style={hr} />
+        <div style={{ fontSize: 13 }}>المحتويات: {o.lines.map((l) => lineTxt(l) + ' × ' + l.qty).join('، ')}</div>
+        {o.note && <div style={{ fontSize: 12 }}>ملاحظة: {o.note}</div>}
+        <div style={{ marginTop: 6, border: '2px dashed #000', padding: '3mm', textAlign: 'center', fontWeight: 800, fontSize: 20 }}>{due > 0 ? 'المطلوب تحصيله: ' + money(due) + ' ج' : 'مدفوع بالكامل'}</div>
+      </div>);
+    if (kind === 'pick') return (
+      <div key={o.id} style={{ ...box, fontSize: 13 }}>
+        <div style={{ fontWeight: 800, fontSize: 16 }}>ورقة تجهيز — أوردر #{o.no}</div>
+        <div>{o.name} • <span dir="ltr">{o.phone}</span></div>
+        <hr style={hr} />
+        {o.lines.map((l, k) => <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '2px 0' }}><span style={{ fontSize: 18 }}>☐</span><span style={{ flex: 1 }}>{lineTxt(l)}<span style={{ fontSize: 11 }}> • {l.sku}</span></span><b>× {l.qty}</b></div>)}
+        {o.note && <div style={{ fontSize: 12, marginTop: 4 }}>ملاحظة: {o.note}</div>}
+      </div>);
+    return (
+      <div key={o.id} style={{ ...box, border: 0, padding: '3mm', width: W, maxWidth: '100%', margin: '0 auto 4mm', fontSize: 12, lineHeight: 1.5 }}>
+        <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{st.storeName || 'المتجر'}</div>
+        <div style={{ textAlign: 'center', fontSize: 11 }}>فاتورة {o.no} • {d.toLocaleDateString('ar-EG')}</div>
+        <div style={{ fontSize: 11 }}>العميل: {o.name} • <span dir="ltr">{o.phone}</span></div>
+        <hr style={hr} />
+        {o.lines.map((l, k) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><span style={{ flex: 1 }}>{lineTxt(l)} × {l.qty}</span><span>{money(l.price * l.qty)}</span></div>)}
+        <hr style={hr} />
+        {(cd > 0 || fee > 0 || dep > 0) && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>المجموع</span><span>{money(gross)}</span></div>}
+        {cd > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>الخصم</span><span>- {money(cd)}</span></div>}
+        {fee > 0 && o.shipBy === 'customer' && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>الشحن</span><span>{money(fee)}</span></div>}
+        {dep > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>عربون مدفوع</span><span>- {money(dep)}</span></div>}
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}><span>المطلوب</span><span>{money(due)} ج</span></div>
+        {st.receiptNote && <div style={{ textAlign: 'center', marginTop: 6, fontSize: 11 }}>{st.receiptNote}</div>}
+      </div>);
+  };
+  const KINDS = [['waybill', 'بوليصة شحن'], ['invoice', 'فاتورة للعميل'], ['pick', 'ورقة تجهيز']];
+  return (
+    <PrintModal title={orders.length > 1 ? 'طباعة ' + orders.length + ' أوردر' : 'طباعة أوردر ' + orders[0].no} onClose={onClose}
+      extra={<div className="no-print seg mb-3" role="group" aria-label="نوع المستند">{KINDS.map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>}>
+      <div id="print-area">{orders.map(one)}</div>
+    </PrintModal>
+  );
+}
+// إيصال استلام جهاز صيانة
+function RepairReceipt({ t, state, onClose }) {
+  const st = state.settings; const d = new Date(t.date);
+  const Row = ({ a, b }) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><span>{a}</span><b>{b}</b></div>;
+  return (
+    <PrintModal title={'إيصال استلام ' + t.no} onClose={onClose}>
+      <div id="print-area" style={{ width: paperW(st), maxWidth: '100%', margin: '0 auto', background: '#fff', color: '#000', padding: '3mm', fontSize: 12, lineHeight: 1.6, direction: 'rtl' }}>
+        <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{st.storeName || 'مركز الصيانة'}</div>
+        <div style={{ textAlign: 'center', fontSize: 12 }}>إيصال استلام جهاز</div>
+        <div style={{ textAlign: 'center', fontSize: 20, fontWeight: 800 }}>{t.no}</div>
+        <div style={{ textAlign: 'center', fontSize: 11 }}>{d.toLocaleDateString('ar-EG')} {d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</div>
+        <hr style={hr} />
+        <Row a="العميل" b={t.name || '—'} />
+        <Row a="الموبايل" b={t.phone || '—'} />
+        <Row a="الجهاز" b={t.device} />
+        {t.serial && <Row a="السيريال / IMEI" b={t.serial} />}
+        <div style={{ marginTop: 4 }}>العطل: {t.problem}</div>
+        {t.accessories && <div>المرفقات: {t.accessories}</div>}
+        <hr style={hr} />
+        {t.estimate > 0 && <Row a="التكلفة المتوقعة" b={money(t.estimate) + ' ج'} />}
+        {t.deposit > 0 && <Row a="عربون مدفوع" b={money(t.deposit) + ' ج'} />}
+        {t.due > 0 && <Row a="ميعاد التسليم المتوقع" b={fmtDate(t.due)} />}
+        <hr style={hr} />
+        <div style={{ fontSize: 10, textAlign: 'center' }}>{st.receiptNote || 'احتفظ بالإيصال، لا يتم تسليم الجهاز إلا بعد إبراز هذا الإيصال.'}</div>
+      </div>
+    </PrintModal>
+  );
+}
 function Receipt({ order, state }) {
   const st = state.settings; const c = calcOrder(order);
   const br = (st.branchList || []).find((b) => b.id === (order.branchId || 'main'));
@@ -4480,7 +4601,7 @@ function Receipt({ order, state }) {
   const d = new Date(order.createdAt);
   const row = { display: 'flex', justifyContent: 'space-between', gap: 6 };
   return (
-    <div id="print-area" style={{ width: '72mm', maxWidth: '100%', margin: '0 auto', background: '#fff', color: '#000', padding: '3mm', fontSize: 12, lineHeight: 1.5, direction: 'rtl' }}>
+    <div id="print-area" style={{ width: paperW(st), maxWidth: '100%', margin: '0 auto', background: '#fff', color: '#000', padding: '3mm', fontSize: 12, lineHeight: 1.5, direction: 'rtl' }}>
       <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{st.storeName || 'المتجر'}</div>
       {st.branches && br && <div style={{ textAlign: 'center', fontSize: 11 }}>{br.name}</div>}
       <div style={{ textAlign: 'center', fontSize: 11 }}>فاتورة {order.no} • {d.toLocaleDateString('ar-EG')} {d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</div>
@@ -4933,6 +5054,7 @@ function PosSettings({ state, setSt, toast }) {
       <section className="card p-4">
         <SetRow title="السماح بالخصم في الكاشير" hint="لو قفلته الكاشير مش هيقدر يعمل خصم."><input type="checkbox" className="selbox" aria-label="السماح بالخصم في الكاشير" checked={st.posDiscount} onChange={(e) => setSt({ posDiscount: e.target.checked })} /></SetRow>
         <SetRow title="ورديات الكاشير (فتح وإقفال الدرج)" hint="الكاشير بيفتح الوردية بمبلغ الدرج وفي الآخر بيعدّ الفلوس. إنت بتشوف الفرق بين المتوقع والمعدود."><input type="checkbox" className="selbox" aria-label="ورديات الكاشير" checked={st.posShift !== false} onChange={(e) => setSt({ posShift: e.target.checked })} /></SetRow>
+        <SetRow title="مقاس ورق الطباعة" hint="الفاتورة وإيصال الصيانة بيتطبعوا على المقاس ده."><select id="set-paper" className="input" style={{ width: 240 }} value={st.paper || '80'} onChange={(e) => setSt({ paper: e.target.value })}><option value="80">رول حراري 80 مم</option><option value="58">رول حراري 58 مم</option><option value="a4">ورق A4</option></select></SetRow>
         <SetRow title="ملاحظة آخر الفاتورة" hint="بتتطبع تحت الفاتورة (مثال: الاستبدال خلال 14 يوم)."><input id="rcpt-note" className="input" style={{ width: 280 }} maxLength={120} value={st.receiptNote} onChange={(e) => setSt({ receiptNote: e.target.value })} /></SetRow>
       </section>
     </>
