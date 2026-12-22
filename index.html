@@ -791,6 +791,7 @@ function migrate(raw) {
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}), ...(o.costPending ? { costPending: true } : {}),
     ...(Array.isArray(o.refunds) && o.refunds.length ? { refunds: o.refunds.map((r) => ({ id: String(r.id || uid()), at: Number(r.at) || Date.now(), amount: round2(Number(r.amount) || 0), method: String(r.method || 'cash'), by: String(r.by || ''), reason: String(r.reason || '').slice(0, 200), items: (Array.isArray(r.items) ? r.items : []).map((i) => ({ name: String(i.name || ''), qty: Number(i.qty) || 0 })) })) } : {}),
     ...(Number(o.creditUsed) > 0 ? { creditUsed: round2(Number(o.creditUsed)), creditMethod: String(o.creditMethod || ''), creditLeft: round2(Number(o.creditLeft) || 0), exchangeFrom: String(o.exchangeFrom || '') } : {}),
+    ...(o.channel === 'pos' && Array.isArray(o.payments) && o.payments.length === 2 ? { payments: o.payments.map((x) => ({ id: String(x.id || ''), amount: round2(Number(x.amount) || 0) })) } : {}),
     ...(o.channel === 'pos' ? { channel: 'pos', branchId: String(o.branchId || ''), payMethod: String(o.payMethod || ''), discount: Number(o.discount) || 0, cashier: String(o.cashier || '') } : {}),
   }));
   const ads = (Array.isArray(s.ads) ? s.ads : []).map((a) => ({ id: a.id || uid(), date: a.date || Date.now(), amount: Number(a.amount) || 0, note: a.note || '', sku: a.sku ? String(a.sku) : '' }));
@@ -4621,6 +4622,8 @@ function Receipt({ order, state }) {
 
 const fdt = (t) => new Date(t).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /* حسابات الوردية: المبيعات النقدية خلال الوردية في الفرع، والمتوقع في الدرج = العهدة + النقدي */
+// نصيب طريقة دفع من الفاتورة (للدفع المقسّم)
+const payShare = (o, id) => (Array.isArray(o.payments) && o.payments.length ? o.payments.filter((x) => x.id === id).reduce((t, x) => t + x.amount, 0) : (o.payMethod === id ? calcOrder(o).total : 0));
 function shiftCalc(state, sh) {
   const end = sh.closedAt || Date.now();
   const o = state.orders.filter((x) => x.channel === 'pos' && (x.branchId || 'main') === sh.branchId && x.status !== 'cancelled' && x.createdAt >= sh.openedAt && x.createdAt <= end);
@@ -4631,7 +4634,7 @@ function shiftCalc(state, sh) {
     if (x.creditUsed > 0) { const src = byNo.get(x.exchangeFrom); const srcIn = !!src && src.createdAt >= sh.openedAt;
       if (x.payMethod === 'cash') cash += t - x.creditUsed;
       if (x.creditMethod === 'cash') cash += srcIn ? x.creditUsed : -(x.creditLeft || 0);
-    } else if (x.payMethod === 'cash') cash += t; });
+    } else cash += payShare(x, 'cash'); });
   state.orders.forEach((x) => (x.refunds || []).forEach((r) => { if (r.method === 'cash' && r.at >= sh.openedAt && r.at <= end && x.createdAt < sh.openedAt && (x.branchId || 'main') === sh.branchId && x.channel === 'pos') cash -= r.amount; }));
   return { n: o.length, total: round2(tot(o)), cash: round2(cash), expected: round2(sh.openCash + cash) };
 }
@@ -4831,13 +4834,21 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
   const list = state.products.filter((p) => !qn || arNorm(p.name).includes(qn) || p.sku.toLowerCase().includes(q.trim().toLowerCase()));
   const hasW = state.products.some((p) => Number(p.wprice) > 0); const [whole, setWhole] = useState(false);
   const [cr, setCr] = useState({ deposit: '', n: 1, every: 30 });
+  const [recv, setRecv] = useState(''); const [split, setSplit] = useState({ on: false, id: '', amt: '' });
+  const [held, setHeld] = useState(() => { try { return JSON.parse(localStorage.getItem('pos-held') || '[]'); } catch (e) { return []; } });
+  const saveHeld = (a) => { setHeld(a); try { localStorage.setItem('pos-held', JSON.stringify(a)); } catch (e) {} };
+  const holdCart = () => { if (!cart.length) return toast('السلة فاضية.'); saveHeld([...held, { id: uid(), at: Date.now(), cart, cust, disc, whole }]); setCart([]); setCust({ name: '', phone: '' }); setDisc({ t: 'amt', v: '' }); setRecv(''); toast('الفاتورة اتعلّقت. هتلاقيها فوق في «معلّقة».'); };
+  const resumeHeld = (h) => { if (cart.length) return toast('فرّغ السلة الحالية أو علّقها الأول.'); setCart(h.cart); setCust(h.cust || { name: '', phone: '' }); setDisc(h.disc || { t: 'amt', v: '' }); setWhole(!!h.whole); saveHeld(held.filter((x) => x.id !== h.id)); };
   const items = cart.map((c) => { const p0 = prod(c.sku); return { ...c, p: p0 && whole && Number(p0.wprice) > 0 ? { ...p0, price: Number(p0.wprice) } : p0 }; }).filter((c) => c.p);
   const subtotal = items.reduce((t, c) => t + c.p.price * c.qty, 0);
   const dv = Number(disc.v) || 0;
   const discount = st.posDiscount ? round2(Math.min(subtotal, disc.t === 'pct' ? (subtotal * Math.min(100, dv)) / 100 : dv)) : 0;
   const total = round2(subtotal - discount);
+  const sp2 = split.on && payId !== 'credit' && split.id && split.id !== payId && split.id !== 'credit' ? Math.max(0, Number(split.amt) || 0) : 0;
   const checkout = () => {
     if (!items.length) return toast('السلة فاضية.');
+    if (split.on && sp2 <= 0) return toast('اكتب المبلغ المدفوع بالطريقة التانية، أو ألغِ تقسيم الدفع.');
+    if (sp2 > 0 && sp2 >= total) return toast('المبلغ التاني لازم يكون أقل من الإجمالي.');
     if (needShift) return toast('افتح الوردية الأول.');
     if (!payId) return toast('مفيش طريقة دفع شغالة. فعّل واحدة من الإعدادات.');
     { const m = planBlock('orders_month', monthOrderCount(state.orders)); if (m) return toast(m); }
@@ -4858,14 +4869,16 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
     const now = Date.now();
     const order = { id: uid(), no: 'P-' + (Math.max(1000, ...nums) + 1), createdAt: now, name: cust.name.trim() || 'عميل كاشير', phone: normPhone(cust.phone), governorate: '', city: '', address: '', note: '',
       lines, status: 'delivered', subStatus: DEFAULT_SUB.delivered, deliveredAt: now, released: true, returnReason: '', returnCause: '', shipDiff: 0, statusAt: now,
-      channel: 'pos', branchId: br, payMethod: payId, discount: round2(subtotal - total), cashier: who || '',
+      channel: 'pos', branchId: br, payMethod: payId, discount: round2(subtotal - total), cashier: who || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(total - sp2) }, { id: split.id, amount: round2(sp2) }] } : {}),
       ...(exch && exch.amount > 0 ? { creditUsed: round2(Math.min(exch.amount, total)), creditMethod: exch.method, creditLeft: round2(Math.max(0, exch.amount - total)), exchangeFrom: exch.no, note: 'استبدال من فاتورة ' + exch.no } : {}) };
     setState((s) => ({ ...s, orders: [...s.orders, order], ...(payId === 'credit' ? { ledger: [...(s.ledger || []), { id: uid(), party: 'c', name: cust.name.trim(), phone: normPhone(cust.phone), type: 'debt', amount: round2(total - (order.creditUsed || 0)), date: now, due: 0, note: '', orderNo: order.no, ...(Number(cr.n) > 1 ? { inst: { n: Number(cr.n), first: now + (Number(cr.every) || 30) * 86400000, every: Number(cr.every) || 30 } } : {}) }, ...(dep > 0 ? [{ id: uid(), party: 'c', name: cust.name.trim(), phone: normPhone(cust.phone), type: 'pay', amount: dep, date: now, due: 0, note: 'مقدم', orderNo: order.no }] : [])] } : {}) }));
     if (exch) { setExch(null); if (exch.amount > total) toast('ارجّع للعميل ' + money(exch.amount - total) + ' ج باقي رصيد الاستبدال.'); }
-    setDone(order); setCart([]); setDisc({ t: 'amt', v: '' }); setCust({ name: '', phone: '' }); setQ('');
+    setDone(order); setCart([]); setDisc({ t: 'amt', v: '' }); setCust({ name: '', phone: '' }); setQ(''); setRecv(''); setSplit({ on: false, id: '', amt: '' });
   };
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-  const sales = state.orders.filter((o) => o.channel === 'pos' && (o.branchId || 'main') === br && o.createdAt >= today0.getTime()).sort((a, b) => b.createdAt - a.createdAt);
+  const [sper, setSper] = useState('today'); const [sq, setSq] = useState('');
+  const sFrom = sper === 'today' ? today0.getTime() : sper === 'week' ? today0.getTime() - 6 * 86400000 : sper === 'month' ? monthBounds(0).from : 0;
+  const sales = state.orders.filter((o) => o.channel === 'pos' && (o.branchId || 'main') === br && o.createdAt >= sFrom && (!sq.trim() || (o.no + ' ' + (o.name || '') + ' ' + (o.phone || '')).toLowerCase().includes(sq.trim().toLowerCase()))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
   const live = sales.filter((o) => o.status !== 'cancelled');
   const sum = (arr) => arr.reduce((t, o) => t + calcOrder(o).total, 0);
   const voidSale = (o) => ask('إلغاء الفاتورة ' + o.no + '؟ البضاعة هترجع للمخزون.', () => { setState((s) => ({ ...s, orders: s.orders.map((x) => (x.id === o.id ? { ...applyStatus(x, 'cancelled', '', '', ''), note: ('ملغي بواسطة ' + (who || '')).trim() } : x)) })); toast('تم إلغاء الفاتورة'); }, 'إلغاء الفاتورة');
@@ -4888,6 +4901,7 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
           <Field id="shift-open" label="الفلوس اللي في الدرج (ج)"><input id="shift-open" type="number" min="0" className="input num" style={{ fontSize: 18 }} value={openCash} onChange={(e) => setOpenCash(e.target.value)} placeholder="0" /></Field>
           <button className="btn btn-primary" style={{ padding: '.8rem', fontSize: 17 }} onClick={doOpen}>فتح الوردية</button>
         </section>)}
+      {view === 'sell' && !needShift && held.length > 0 && <div className="card p-3 flex gap-2 flex-wrap items-center"><b className="text-sm">⏸ فواتير معلّقة:</b>{held.map((h) => <span key={h.id} className="flex gap-1"><button className="btn btn-sm btn-primary" onClick={() => resumeHeld(h)}>{(h.cust && h.cust.name) || 'فاتورة'} • {h.cart.length} صنف • {new Date(h.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</button><button className="btn btn-sm btn-danger" aria-label="حذف المعلّقة" onClick={() => saveHeld(held.filter((x) => x.id !== h.id))}>✕</button></span>)}</div>}
       {view === 'sell' && !needShift && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'start' }}>
           <section className="flex flex-col gap-3 min-w-0">
@@ -4925,6 +4939,9 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
             {items.length > 0 && (
               <>
                 <div className="flex gap-2 flex-wrap" role="group" aria-label="طريقة الدفع">{pays.map((p) => <button key={p.id} className={'btn ' + (payId === p.id ? 'btn-primary' : '')} aria-pressed={payId === p.id} onClick={() => setPay(p.id)}>{p.label}</button>)}</div>
+                {payId === 'cash' && !split.on && <div className="flex items-center gap-2 flex-wrap"><input aria-label="المبلغ المستلم" type="number" min="0" className="input input-sm" style={{ width: 150 }} placeholder="المبلغ المستلم" value={recv} onChange={(e) => setRecv(e.target.value)} />{Number(recv) > 0 && <span className={'text-sm font-bold ' + (Number(recv) >= total ? 'k-good' : 'k-bad')}>{Number(recv) >= total ? 'الباقي للعميل: ' + money(round2(Number(recv) - total)) + ' ج' : 'ناقص ' + money(round2(total - Number(recv))) + ' ج'}</span>}</div>}
+                {payId !== 'credit' && pays.filter((x) => x.id !== payId && x.id !== 'credit').length > 0 && <div className="flex items-center gap-2 flex-wrap"><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={split.on} onChange={(e) => setSplit({ on: e.target.checked, id: split.id || (pays.find((x) => x.id !== payId && x.id !== 'credit') || {}).id || '', amt: '' })} />تقسيم الدفع على طريقتين</label>
+                  {split.on && <><select aria-label="الطريقة التانية" className="input input-sm" style={{ width: 150 }} value={split.id} onChange={(e) => setSplit({ ...split, id: e.target.value })}>{pays.filter((x) => x.id !== payId && x.id !== 'credit').map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select><input aria-label="المبلغ بالطريقة التانية" type="number" min="0" className="input input-sm" style={{ width: 120 }} placeholder="المبلغ" value={split.amt} onChange={(e) => setSplit({ ...split, amt: e.target.value })} />{sp2 > 0 && sp2 < total && <span className="text-xs muted">والباقي {money(round2(total - sp2))} ج بـ{(pays.find((x) => x.id === payId) || {}).label}</span>}</>}</div>}
                 {hasW && <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} />سعر الجملة</label>}
                 {payId === 'credit' && <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   <input aria-label="المقدم" type="number" min="0" className="input input-sm" placeholder="مقدم (ج)" value={cr.deposit} onChange={(e) => setCr({ ...cr, deposit: e.target.value })} />
@@ -4940,7 +4957,7 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
                 <div className="flex justify-between items-center" style={{ fontSize: 22, fontWeight: 800 }}><span>الإجمالي</span><span className="num">{money(total)} ج</span></div>
                 {exch && <div className="card p-2 text-sm" style={{ background: 'var(--bg)' }}><div className="flex justify-between"><span>رصيد استبدال (فاتورة {exch.no})</span><span className="num k-good">- {money(Math.min(exch.amount, total))} ج</span></div><div className="flex justify-between font-bold"><span>المطلوب من العميل</span><span className="num">{money(Math.max(0, total - exch.amount))} ج</span></div>{exch.amount > total && <div className="k-warn">ارجّع للعميل {money(exch.amount - total)} ج</div>}<button className="btn btn-sm mt-1" onClick={() => setExch(null)}>إلغاء الاستبدال</button></div>}
                 <button className="btn btn-primary" style={{ padding: '.9rem', fontSize: 18 }} onClick={checkout}>إتمام البيع ✓</button>
-                <button className="btn btn-sm" onClick={() => setCart([])}>تفريغ السلة</button>
+                <div className="flex gap-2"><button className="btn btn-sm flex-1" onClick={holdCart}>⏸ تعليق الفاتورة</button><button className="btn btn-sm flex-1" onClick={() => setCart([])}>تفريغ السلة</button></div>
               </>)}
           </section>
         </div>
@@ -4948,16 +4965,17 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
 
       {view === 'sales' && (
         <section className="flex flex-col gap-3">
+          <div className="flex gap-2 flex-wrap items-center"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={sper === k ? 'on' : ''} aria-pressed={sper === k} onClick={() => setSper(k)}>{l}</button>)}</div><input aria-label="بحث في الفواتير" className="input input-sm" style={{ width: 220 }} placeholder="رقم الفاتورة أو اسم أو موبايل" value={sq} onChange={(e) => setSq(e.target.value)} /></div>
           {canTotals && <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-            <Stat label="مبيعات النهارده" note={live.length + ' فاتورة'}><Money v={sum(live)} /></Stat>
-            {(st.payMethods || []).map((p) => { const a = live.filter((o) => o.payMethod === p.id); return a.length ? <Stat key={p.id} label={p.label} note={a.length + ' فاتورة'}><Money v={sum(a)} /></Stat> : null; })}
+            <Stat label={sper === 'today' ? 'مبيعات النهارده' : 'مبيعات الفترة'} note={live.length + ' فاتورة'}><Money v={sum(live)} /></Stat>
+            {(st.payMethods || []).map((p) => { const a = live.filter((o) => payShare(o, p.id) > 0); return a.length ? <Stat key={p.id} label={p.label} note={a.length + ' فاتورة'}><Money v={round2(a.reduce((t, o) => t + payShare(o, p.id), 0))} /></Stat> : null; })}
           </div>}
-          {sales.length === 0 ? <div className="card p-6 text-center muted">لسه مفيش مبيعات النهارده.</div> : (
+          {sales.length === 0 ? <div className="card p-6 text-center muted">{sq.trim() || sper !== 'today' ? 'مفيش فواتير مطابقة.' : 'لسه مفيش مبيعات النهارده.'}</div> : (
             <div className="card scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
               <thead><tr><th>الفاتورة</th><th>الوقت</th><th>القطع</th><th>الدفع</th><th>الإجمالي</th><th>الكاشير</th><th></th></tr></thead>
               <tbody>{sales.map((o) => (
                 <tr key={o.id} style={o.status === 'cancelled' ? { opacity: .5, textDecoration: 'line-through' } : undefined}>
-                  <td className="num">{o.no}</td><td className="num text-sm">{new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="num">{o.no}</td><td className="num text-sm">{sper === 'today' ? new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : fmtDate(o.createdAt)}</td>
                   <td className="num">{o.lines.reduce((t, l) => t + l.qty, 0)}</td><td>{((st.payMethods || []).find((p) => p.id === o.payMethod) || { label: '—' }).label}</td>
                   <td><Money v={calcOrder(o).total} /></td><td className="text-sm">{o.cashier || '—'}</td>
                   <td><div className="flex gap-1"><button className="btn btn-sm" onClick={() => setRc(o)}>الفاتورة</button>{o.status !== 'cancelled' && <button className="btn btn-sm" onClick={() => setRet(o)}>مرتجع / استبدال</button>}{o.status !== 'cancelled' && <button className="btn btn-sm btn-danger" onClick={() => voidSale(o)}>إلغاء</button>}</div></td>
