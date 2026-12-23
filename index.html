@@ -812,7 +812,7 @@ function migrate(raw) {
   const tickets = (Array.isArray(s.tickets) ? s.tickets : []).filter((x) => x && x.id).map((x) => ({
     id: String(x.id), no: String(x.no || ''), date: Number(x.date) || Date.now(), name: String(x.name || '').slice(0, 60), phone: String(x.phone || '').slice(0, 20), device: String(x.device || '').slice(0, 80), serial: String(x.serial || '').slice(0, 40),
     problem: String(x.problem || '').slice(0, 300), status: TK_ST.includes(x.status) ? x.status : 'received', estimate: Number(x.estimate) || 0, deposit: Number(x.deposit) || 0, price: Number(x.price) || 0, partsCost: Number(x.partsCost) || 0,
-    warranty: !!x.warranty, note: String(x.note || '').slice(0, 300), due: Number(x.due) || 0, orderNo: String(x.orderNo || ''), by: String(x.by || '').slice(0, 40),
+    warranty: !!x.warranty, note: String(x.note || '').slice(0, 300), due: Number(x.due) || 0, orderNo: String(x.orderNo || ''), by: String(x.by || '').slice(0, 40), tech: String(x.tech || '').slice(0, 40), accessories: String(x.accessories || '').slice(0, 120), warrM: Math.max(0, Math.min(60, Number(x.warrM) || 0)),
     history: (Array.isArray(x.history) ? x.history : []).map((h) => ({ at: Number(h.at) || 0, st: String(h.st || '') })).slice(-30),
   }));
   const dayExp = (Array.isArray(s.dayExp) ? s.dayExp : []).filter((x) => x && x.id && Number(x.amount) > 0).map((x) => ({
@@ -4192,10 +4192,12 @@ const warrantyInfo = (state, serial) => {
   return { order: hit.o, name: hit.l.name, months, ends, active: months > 0 && ends >= Date.now() };
 };
 function RepairsPage({ state, setState, toast, who }) {
+  const ask = useContext(ConfirmCtx);
   const [tab, setTab] = useState('t'); const [f, setF] = useState('active'); const [q, setQ] = useState(''); const [edit, setEdit] = useState(null); const [deliver, setDeliver] = useState(null); const [sn, setSn] = useState(''); const [rcp, setRcp] = useState(null);
   const list = (state.tickets || []).filter((t) => (f === 'active' ? !['delivered', 'cancelled'].includes(t.status) : f === 'all' ? true : t.status === f))
-    .filter((t) => !q.trim() || (t.name + t.phone + t.device + t.serial + t.no).toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => b.date - a.date);
+    .filter((t) => !q.trim() || (t.name + t.phone + t.device + t.serial + t.no + (t.tech || '')).toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => b.date - a.date);
   const store = state.settings.storeName || 'المحل';
+  const askDel = (t) => ask('تمسح تذكرة ' + t.no + ' (' + t.device + ')؟ مش هترجع.', () => { setState((s) => ({ ...s, tickets: s.tickets.filter((x) => x.id !== t.id) })); toast('اتمسحت.'); }, 'مسح التذكرة');
   const setStatus = (t, st2) => setState((s) => ({ ...s, tickets: s.tickets.map((x) => (x.id === t.id ? { ...x, status: st2, history: [...x.history, { at: Date.now(), st: st2 }] } : x)) }));
   const save = (t) => { const isNew = !(state.tickets || []).some((x) => x.id === t.id); setState((s) => ({ ...s, tickets: isNew ? [...(s.tickets || []), t] : s.tickets.map((x) => (x.id === t.id ? t : x)) })); setEdit(null); toast(isNew ? 'تم استلام الجهاز: ' + t.no : 'تم الحفظ'); if (isNew) setRcp(t); };
   const newNo = () => { const n = (state.tickets || []).map((t) => Number(String(t.no).replace(/\D/g, '')) || 0); return 'R-' + (Math.max(1000, ...n) + 1); };
@@ -4204,7 +4206,7 @@ function RepairsPage({ state, setState, toast, who }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 flex-wrap">
         <div className="seg" role="group" aria-label="العرض"><button className={tab === 't' ? 'on' : ''} aria-pressed={tab === 't'} onClick={() => setTab('t')}>🔧 تذاكر الصيانة</button><button className={tab === 's' ? 'on' : ''} aria-pressed={tab === 's'} onClick={() => setTab('s')}>🔎 فحص سيريال / ضمان</button></div>
-        {tab === 't' && <button className="btn btn-primary" onClick={() => setEdit({ id: uid(), no: newNo(), date: Date.now(), name: '', phone: '', device: '', serial: '', problem: '', status: 'received', estimate: 0, deposit: 0, price: 0, partsCost: 0, warranty: false, note: '', due: 0, orderNo: '', by: who || '', history: [{ at: Date.now(), st: 'received' }] })}>+ استلام جهاز</button>}
+        {tab === 't' && <button className="btn btn-primary" onClick={() => setEdit({ id: uid(), no: newNo(), date: Date.now(), name: '', phone: '', device: '', serial: '', problem: '', status: 'received', estimate: 0, deposit: 0, price: 0, partsCost: 0, warranty: false, note: '', due: 0, orderNo: '', by: who || '', tech: '', accessories: '', warrM: 0, history: [{ at: Date.now(), st: 'received' }] })}>+ استلام جهاز</button>}
       </div>
       {tab === 't' ? (<>
         <div className="flex gap-2 flex-wrap items-center"><div className="seg" role="group" aria-label="تصفية">{[['active', 'الشغالة'], ['ready', 'جاهزة'], ['delivered', 'اتسلمت'], ['all', 'الكل']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div><input aria-label="بحث" className="input" style={{ maxWidth: 260 }} placeholder="ابحث بالاسم أو الجهاز أو السيريال" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -4213,11 +4215,15 @@ function RepairsPage({ state, setState, toast, who }) {
             <div className="flex items-center gap-2 flex-wrap"><b className="num">{t.no}</b><span className="font-semibold">{t.device}</span>{t.serial && <span className="muted num text-xs" dir="ltr">{t.serial}</span>}{t.warranty && <span className="pill k-good">تحت الضمان</span>}<span className={'pill ' + (t.status === 'ready' ? 'k-good' : t.status === 'cancelled' ? 'k-bad' : '')}>{TK_LABEL[t.status]}</span><span className="muted text-xs">{fdt(t.date)}{t.due ? ' • ميعاد ' + fmtDate(t.due) : ''}</span></div>
             <div className="text-sm">{t.name || '—'} <span className="num muted" dir="ltr">{t.phone}</span></div>
             <div className="text-sm">{t.problem}</div>
-            <div className="text-sm muted">تقدير {money(t.estimate)} ج • عربون {money(t.deposit)} ج</div>
+            <div className="text-sm muted">تقدير {money(t.estimate)} ج • عربون {money(t.deposit)} ج{t.tech ? ' • الفني: ' + t.tech : ''}{t.accessories ? ' • ملحقات: ' + t.accessories : ''}{t.warrM ? ' • ضمان ' + t.warrM + ' شهر' : ''}</div>
+            {!['delivered', 'cancelled'].includes(t.status) && <div className={'text-xs ' + (t.due && t.due < Date.now() ? 'k-bad font-bold' : 'muted')}>عدّى {Math.max(0, Math.floor((Date.now() - t.date) / 864e5))} يوم من الاستلام{t.due ? (t.due < Date.now() ? ' • متأخر عن ميعاد التسليم (' + fmtDate(t.due) + ')' : ' • التسليم ' + fmtDate(t.due)) : ''}</div>}
             <div className="flex gap-2 flex-wrap">
               <select aria-label="الحالة" className="input input-sm" style={{ width: 190 }} value={t.status} onChange={(e) => { if (e.target.value === 'delivered') setDeliver(t); else setStatus(t, e.target.value); }}>{[...TK_FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{TK_LABEL[k]}</option>)}</select>
               <button className="btn btn-sm" onClick={() => setEdit(t)}>تعديل</button>
               <button className="btn btn-sm" onClick={() => setRcp(t)}>🖨 إيصال</button>
+              {t.phone && <a className="btn btn-sm" href={waLink(t.phone, `أهلاً ${t.name || ''}، استلمنا جهازك (${t.device}) في ${store} برقم تذكرة ${t.no}.${t.estimate ? ' التقدير المبدئي ' + money(t.estimate) + ' ج.' : ''} هنبلغك أول ما نفحصه.`)} target="_blank" rel="noopener noreferrer">واتساب: استلام</a>}
+              {!['delivered'].includes(t.status) && <button className="btn btn-sm btn-danger" onClick={() => askDel(t)}>حذف</button>}
+              {t.status === 'delivered' && !t.orderNo && <button className="btn btn-sm" onClick={() => setStatus(t, 'ready')}>تراجع عن التسليم</button>}
               {!['delivered', 'cancelled'].includes(t.status) && <button className="btn btn-sm btn-primary" onClick={() => setDeliver(t)}>تسليم وتحصيل</button>}
               {t.phone && t.status === 'ready' && <a className="btn btn-sm" href={waLink(t.phone, `أهلاً ${t.name || ''}، جهازك (${t.device}) جاهز للاستلام من ${store}.${t.estimate ? ' المطلوب ' + money(Math.max(0, (t.price || t.estimate) - t.deposit)) + ' ج.' : ''}`)} target="_blank" rel="noopener noreferrer">إبلاغ العميل واتساب</a>}
             </div>
@@ -4255,6 +4261,11 @@ function TicketModal({ t, state, onClose, onSave }) {
           <Field id="t-est" label="التقدير (ج)"><input id="t-est" type="number" min="0" className="input" value={f.estimate} onChange={(e) => set('estimate', e.target.value)} /></Field>
           <Field id="t-dep" label="العربون (ج)"><input id="t-dep" type="number" min="0" className="input" value={f.deposit} onChange={(e) => set('deposit', e.target.value)} /></Field>
           <Field id="t-due" label="ميعاد التسليم"><input id="t-due" type="date" className="input" value={f.dueS} onChange={(e) => set('dueS', e.target.value)} /></Field>
+        </div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+          <Field id="t-tech" label="الفني المسؤول"><input id="t-tech" className="input" value={f.tech || ''} onChange={(e) => set('tech', e.target.value)} /></Field>
+          <Field id="t-acc" label="الملحقات اللي اتسلمت معاه"><input id="t-acc" className="input" placeholder="شاحن، جراب، شريحة…" value={f.accessories || ''} onChange={(e) => set('accessories', e.target.value)} /></Field>
+          <Field id="t-warr" label="ضمان الصيانة (شهور)"><input id="t-warr" type="number" min="0" max="60" className="input" value={f.warrM || ''} onChange={(e) => set('warrM', e.target.value)} /></Field>
         </div>
         <Field id="t-note" label="ملاحظة"><input id="t-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></Field>
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
@@ -5349,7 +5360,8 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
         </section>
       )}
 
-      {sec === 'connect' && (
+      {sec === 'connect' && devOn('webhook') && <DevNotice title="الربط مع المتجر" />}
+      {sec === 'connect' && !devOn('webhook') && (
         <section className="card p-4 flex flex-col gap-3">
           <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
           <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
@@ -6166,6 +6178,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const loadBill = useCallback(() => (sb ? billingCall('status').then(setBill).catch(() => setBill({ enabled: false, failed: true })) : Promise.resolve()), []);
   useEffect(() => { loadBill(); }, [loadBill]);
   const locked = !!(bill && bill.enabled && !bill.exempt && !bill.active);
+  DEV = bill && !bill.exempt && Array.isArray(bill.dev) ? bill.dev : [];
   PLAN = bill && bill.enabled && !bill.exempt && bill.active && bill.features ? { limits: bill.limits || {}, features: bill.features } : null;
   const ask = useCallback((m, fn, label = 'تأكيد الحذف') => setCf({ msg: m, fn, label }), []);
   useEffect(() => { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }, [tab]);
@@ -6214,7 +6227,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     else if (!lockSeen.current) { lockSeen.current = true; setTab('sub'); }
   }, [bill, tab, locked]);
   const lockedTab = (k) => !member && !!bill && !!bill.enabled && !bill.exempt && !['sub', 'profile', 'feedback', 'settings'].includes(k) && (locked || (!!PLAN && !!PLAN_FEAT[k] && !planOn(k)));
-  const rtab = lockedTab(tab) ? '__lock' : tab;
+  const rtab = devOn(tab) ? '__dev' : lockedTab(tab) ? '__lock' : tab;
   const title = (NAV.find((n) => n[0] === tab) || NAV[0])[1];
 
   if (phase !== 'ready') {
@@ -6266,7 +6279,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
                 <div className="nav-group">{gt}</div>
                 {items.map(([k, l, ic]) => (
                   <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => { setTab(k); sidePick(); }} aria-current={tab === k ? 'page' : undefined}>
-                    <span aria-hidden="true">{ic}</span>{l}{lockedTab(k) && <span className="nav-lock" aria-label="مقفول" title="مقفول">🔒</span>}
+                    <span aria-hidden="true">{ic}</span>{l}{devOn(k) ? <span className="nav-lock" aria-label="قريباً" title="قريباً">🛠</span> : lockedTab(k) && <span className="nav-lock" aria-label="مقفول" title="مقفول">🔒</span>}
                   </button>
                 ))}
               </React.Fragment>
@@ -6286,6 +6299,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
               <button className="btn btn-sm" onClick={clearDemo}>مسح بيانات المثال</button>
             </div>
           )}
+          {rtab === '__dev' && <DevNotice title={((NAV.find((n) => n[0] === tab) || [])[1]) || 'الميزة دي'} />}
           {rtab === '__lock' && <FeaturePreview k={tab} bill={bill} go={setTab} />}
           {rtab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} />}
           {rtab === 'products' && <Products state={state} setState={setState} toast={toast} />}
@@ -7402,6 +7416,9 @@ async function billingCall(action, params = {}) {
   if (data && data.error) throw new Error(data.error);
   return data;
 }
+let DEV = []; // ميزات قيد التطوير (بتتقفل عن العملاء وتفضل شغالة للأدمن)
+const devOn = (k) => DEV.includes(k);
+function DevNotice({ title }) { return <div className="card p-5 text-center flex flex-col gap-2"><div style={{ fontSize: 36 }} aria-hidden="true">🛠</div><h3 className="m-0">{title} — قريباً</h3><p className="muted m-0">الميزة دي لسه بنجهزها ومش متاحة دلوقتي. هنبلغك أول ما تتفعّل، ومفيش حاجة محتاج تعملها.</p></div>; }
 let PLAN = null; // {limits, features} بس لما الباقات شغالة وعند العميل اشتراك
 // الأساسيات (الكاشير للمحلات، المطعم، الصيانة، المخزون، العملاء، المصروفات، الشحن، الديون) متاحة في كل الباقات. الباقات بتفرق في الإضافات والحدود بس.
 const PLAN_FEAT = { suppliers: 'suppliers', att: 'att', reports: 'reports', winners: 'winners', profit: 'profit' };
@@ -7756,6 +7773,7 @@ function AdminPlans({ toast, onPending }) {
         </div>
         <div className="card p-4 flex flex-col gap-2">
           <h3 className="m-0">منح كل العملاء الحاليين باقة</h3>
+          <div className="flex flex-col gap-1"><b>ميزات قيد التطوير</b><p className="muted text-xs m-0">اللي تعلّمه هنا بيظهر للعملاء «🛠 قريباً» ومقفول. إنت (الأدمن) لسه شايفه وشغال عندك للتجربة.</p>{[['webhook', 'الربط مع المتجر'], ['ship', 'الشحن وربط شركات الشحن']].map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" className="selbox" aria-label={'قيد التطوير: ' + l} checked={(cfg.dev || []).includes(k)} onChange={(e) => run('cfg', async () => { const cur = cfg.dev || []; await billingCall('billing_set', { dev: e.target.checked ? [...new Set([...cur, k])] : cur.filter((x) => x !== k) }); await loadC(); }, 'اتحفظ')} />{l}</label>)}</div>
           <p className="muted text-sm m-0">بيدي كل عميل مالوش أي اشتراك قبل كده باقة مجانية للمدة اللي تحددها. مش بيأثر على اللي عنده اشتراك.</p>
           <div className="flex gap-2 flex-wrap items-end"><Field id="ge-p" label="الباقة"><select id="ge-p" className="input" value={ge.plan_id} onChange={(e) => setGe({ ...ge, plan_id: e.target.value })}><option value="">اختار…</option>{(plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
             <Field id="ge-d" label="عدد الأيام"><input id="ge-d" className="input" type="number" min="1" style={{ width: 100 }} value={ge.days} onChange={(e) => setGe({ ...ge, days: e.target.value })} /></Field>
