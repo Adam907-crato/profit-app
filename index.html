@@ -562,6 +562,7 @@ function calcOrder(o, now = Date.now()) {
   const gross = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
   const cdisc = Math.min(gross, Math.max(0, Number(o.cdisc) || 0)); const dk = gross > 0 ? (gross - cdisc) / gross : 1;
   const total = gross - cdisc;
+  const pass = Math.min(total, Math.max(0, Number(o.pass) || 0)); const pk = total > 0 ? (total - pass) / total : 1; // ضريبة مبيعات: أمانة مش إيراد
   const parts = o.lines.map((l) => {
     let basic = 0, pending = 0, fund = 0, cond = 0;
     l.items.forEach((it) => {
@@ -585,7 +586,7 @@ function calcOrder(o, now = Date.now()) {
         else if (it.cat === 'cond') cond += amt;
       });
     }
-    return { sku: l.sku, name: l.name, batchId: l.batchId || '', qty: l.qty, rev: l.price * l.qty * dk, factory: baseCost * l.qty, basic, pending, fund, cond };
+    return { sku: l.sku, name: l.name, batchId: l.batchId || '', qty: l.qty, rev: l.price * l.qty * dk * pk, factory: baseCost * l.qty, basic, pending, fund, cond };
   });
   const sum = (k) => parts.reduce((s, p) => s + p[k], 0);
   const factory = sum('factory'), basic = sum('basic'), pending = sum('pending'), fund = sum('fund'), cond = sum('cond');
@@ -666,8 +667,9 @@ function applyStatus(o, status, reason = '', cause = '', sub = '') {
   const returnReason = status === 'returned' ? reason : '';
   const returnCause = status === 'returned' ? (CAUSES[cause] ? cause : (REASON_CAUSE[reason] || 'other')) : '';
   const subStatus = sub && SUBK[sub] && SUBK[sub].kind === status ? sub : (o.status === status && subOf(o)) || DEFAULT_SUB[status];
-  if (o.status === status) return { ...o, returnReason, returnCause, subStatus, ...(subStatus !== subOf(o) ? { statusAt: Date.now() } : {}) };
-  return { ...o, statusAt: Date.now(), status, subStatus, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
+  const hh = (sb2) => [...(o.hist || []), { at: Date.now(), st: sb2 }].slice(-20);
+  if (o.status === status) return { ...o, returnReason, returnCause, subStatus, ...(subStatus !== subOf(o) ? { statusAt: Date.now(), hist: hh(subStatus) } : {}) };
+  return { ...o, hist: hh(subStatus), statusAt: Date.now(), status, subStatus, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
 }
 
 const snapshotLine = (p, qty, opt = {}) => ({
@@ -775,6 +777,7 @@ function migrate(raw) {
   const batches = (Array.isArray(s.batches) ? s.batches : []).map((b) => ({
     id: b.id || uid(), name: b.name || '', date: b.date || Date.now(), note: b.note || '', supplierId: b.supplierId ? String(b.supplierId) : '', branchId: b.branchId ? String(b.branchId) : '',
     products: Array.isArray(b.products) ? b.products : [],
+    adj: (Array.isArray(b.adj) ? b.adj : []).filter((a) => a && a.id).map((a) => ({ id: String(a.id), at: Number(a.at) || 0, sku: String(a.sku || ''), name: String(a.name || '').slice(0, 80), color: String(a.color || ''), size: String(a.size || ''), qty: Number(a.qty) || 0, why: String(a.why || '').slice(0, 20), by: String(a.by || '').slice(0, 40) })).slice(-200),
     stock: (Array.isArray(b.stock) ? b.stock : []).map((r) => ({ sku: r.sku, color: r.color || '', size: r.size || '', qty: Number(r.qty) || 0 })),
     items: (Array.isArray(b.items) ? b.items : []).map((i) => ({ ...i, id: i.id || uid(), value: Number(i.value) || 0, mode: i.mode === 'batch' ? 'batch' : 'unit' })),
     expiry: Number(b.expiry) || 0,
@@ -785,9 +788,9 @@ function migrate(raw) {
     governorate: o.governorate || '', city: o.city || '', address: o.address || '', note: o.note || '',
     lines: (Array.isArray(o.lines) ? o.lines : []).map((l) => ({ ...l, baseCost: Number(l.baseCost) || 0, items: Array.isArray(l.items) ? l.items : [] })), status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
     returnReason: o.returnReason || '', returnCause: o.status === 'returned' ? causeOf(o) : '', shipDiff: Number(o.shipDiff) || 0,
-    ...(Number(o.cdisc) > 0 ? { cdisc: round2(Number(o.cdisc)) } : {}), ...(Number(o.deposit) > 0 ? { deposit: round2(Number(o.deposit)) } : {}), ...(Number(o.shipFee) > 0 ? { shipFee: round2(Number(o.shipFee)), shipBy: o.shipBy === 'customer' ? 'customer' : 'shop' } : {}),
+    ...(Number(o.pass) > 0 ? { pass: round2(Number(o.pass)) } : {}), ...(Number(o.cdisc) > 0 ? { cdisc: round2(Number(o.cdisc)) } : {}), ...(Number(o.deposit) > 0 ? { deposit: round2(Number(o.deposit)) } : {}), ...(Number(o.shipFee) > 0 ? { shipFee: round2(Number(o.shipFee)), shipBy: o.shipBy === 'customer' ? 'customer' : 'shop' } : {}),
     ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'easyorders' } : {}),
-    ...(o.carrier ? { carrier: String(o.carrier) } : {}), ...(o.collected ? { collected: true } : {}), ...(o.statusAt ? { statusAt: Number(o.statusAt) } : {}),
+    ...(o.carrier ? { carrier: String(o.carrier) } : {}), ...(o.track ? { track: String(o.track).slice(0, 40) } : {}), ...(Array.isArray(o.hist) && o.hist.length ? { hist: o.hist.filter((h) => h && h.at).map((h) => ({ at: Number(h.at), st: String(h.st || '').slice(0, 30) })).slice(-20) } : {}), ...(o.collected ? { collected: true } : {}), ...(o.statusAt ? { statusAt: Number(o.statusAt) } : {}),
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}), ...(o.costPending ? { costPending: true } : {}),
     ...(Array.isArray(o.refunds) && o.refunds.length ? { refunds: o.refunds.map((r) => ({ id: String(r.id || uid()), at: Number(r.at) || Date.now(), amount: round2(Number(r.amount) || 0), method: String(r.method || 'cash'), by: String(r.by || ''), reason: String(r.reason || '').slice(0, 200), items: (Array.isArray(r.items) ? r.items : []).map((i) => ({ name: String(i.name || ''), qty: Number(i.qty) || 0 })) })) } : {}),
     ...(Number(o.creditUsed) > 0 ? { creditUsed: round2(Number(o.creditUsed)), creditMethod: String(o.creditMethod || ''), creditLeft: round2(Number(o.creditLeft) || 0), exchangeFrom: String(o.exchangeFrom || '') } : {}),
@@ -867,6 +870,7 @@ function migrate(raw) {
       : (products.length || orders.length || (s.settings && Object.keys(s.settings).length) ? DEFAULT_TEMPLATE() : DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond')).map((i) => ({ ...i, on: true })),
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
+    held: (Array.isArray(s.settings && s.settings.held) ? s.settings.held : []).filter((h) => h && typeof h === 'object' && h.id).slice(0, 20),
     restSvc: Math.max(0, Math.min(100, Number(s.settings && s.settings.restSvc) || 0)), restTax: Math.max(0, Math.min(100, Number(s.settings && s.settings.restTax) || 0)),
     shipRates: (() => { const m = {}; const src = s.settings && s.settings.shipRates && typeof s.settings.shipRates === 'object' ? s.settings.shipRates : {}; Object.keys(src).forEach((k) => { const v = Number(src[k]); if (isFinite(v) && v >= 0) m[String(k).slice(0, 40)] = v; }); return m; })(), shipPayer: s.settings && s.settings.shipPayer === 'shop' ? 'shop' : 'customer',
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
@@ -2469,9 +2473,9 @@ function StockView({ state, setState, toast }) {
       setState((st0) => {
         const bs = st0.batches.map((b) => ({ ...b, stock: (b.stock || []).map((r) => ({ ...r })) })); const u = usedMap(st0.orders, null); let left = diff;
         const order = bs.filter((b) => b.stock.some((r) => vKey(r.sku, r.color, r.size) === e.k)).sort((a, b) => (b.date || 0) - (a.date || 0));
-        const stamp = ' • تسوية ' + new Date().toLocaleDateString('ar-EG') + ' (' + why + '): ' + (diff > 0 ? '+' : '') + diff;
-        if (left > 0 && order[0]) { const r = order[0].stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); r.qty = (Number(r.qty) || 0) + left; order[0].note = (order[0].note || '') + stamp; }
-        else for (const b of order) { if (left >= 0) break; const r = b.stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); const can = Math.max(0, remaining(b, r, u)); const take = Math.min(can, -left); if (take > 0) { r.qty = (Number(r.qty) || 0) - take; left += take; b.note = (b.note || '') + stamp; } }
+        const log = (b, q) => { b.adj = [...(b.adj || []), { id: uid(), at: Date.now(), sku: e.sku, name: e.name, color: e.color, size: e.size, qty: q, why, by: '' }]; };
+        if (left > 0 && order[0]) { const r = order[0].stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); r.qty = (Number(r.qty) || 0) + left; log(order[0], left); }
+        else for (const b of order) { if (left >= 0) break; const r = b.stock.find((x) => vKey(x.sku, x.color, x.size) === e.k); const can = Math.max(0, remaining(b, r, u)); const take = Math.min(can, -left); if (take > 0) { r.qty = (Number(r.qty) || 0) - take; left += take; log(b, -take); } }
         return { ...st0, batches: bs };
       });
       setCnt((m) => { const n = { ...m }; delete n[e.k]; return n; }); toast('تمت التسوية');
@@ -2493,6 +2497,7 @@ function StockView({ state, setState, toast }) {
             <td><button className="btn btn-sm" onClick={() => apply(e)}>تسوية</button></td></tr>)}
         </tbody></table></div>)}
       {more}
+      {(() => { const h = state.batches.flatMap((b) => (b.adj || []).map((a) => ({ ...a, bn: b.name }))).sort((a, b) => b.at - a.at).slice(0, 15); return h.length > 0 && <div className="card p-3"><b className="text-sm">آخر عمليات الجرد والتسوية</b>{h.map((a) => <div key={a.id} className="text-sm flex gap-2 flex-wrap" style={{ borderTop: '1px solid var(--line)', paddingTop: 4, marginTop: 4 }}><span className="muted num">{fdt(a.at)}</span><span>{a.name} {variantLabel(a.color, a.size)}</span><b className={'num ' + (a.qty > 0 ? 'k-good' : 'k-bad')}>{a.qty > 0 ? '+' : ''}{a.qty}</b><span className="pill">{a.why}</span><span className="muted">دفعة: {a.bn}</span></div>)}</div>; })()}
     </div>
   );
 }
@@ -2978,7 +2983,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     name: initial ? initial.name : '', phone: initial ? initial.phone : '', governorate: initial ? initial.governorate : '',
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
     status: initial ? initial.status : 'confirmed', sub: initial ? subOf(initial) : 'confirmed', reason: initial ? initial.returnReason : '', cause: initial ? (initial.status === 'returned' ? causeOf(initial) : 'other') : 'other',
-    shipFee: initial ? String(initial.shipFee || initial.shipDiff || '') : '', shipBy: initial ? (initial.shipBy || (initial.shipDiff > 0 ? 'shop' : (state.settings.shipPayer || 'customer'))) : (state.settings.shipPayer || 'customer'), cdisc: initial && initial.cdisc ? String(initial.cdisc) : '', deposit: initial && initial.deposit ? String(initial.deposit) : '', feeTouched: !!initial, carrier: initial && initial.carrier ? initial.carrier : '',
+    shipFee: initial ? String(initial.shipFee || initial.shipDiff || '') : '', shipBy: initial ? (initial.shipBy || (initial.shipDiff > 0 ? 'shop' : (state.settings.shipPayer || 'customer'))) : (state.settings.shipPayer || 'customer'), cdisc: initial && initial.cdisc ? String(initial.cdisc) : '', deposit: initial && initial.deposit ? String(initial.deposit) : '', feeTouched: !!initial, carrier: initial && initial.carrier ? initial.carrier : '', track: initial && initial.track ? initial.track : '',
     rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
       : [blankRow(state)],
   }));
@@ -3054,7 +3059,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     const sameDate = initial && f.date === dstr(initial.createdAt);
     const t = sameDate ? initial.createdAt : mkCreatedAt(f.date);
     let base = initial ? { ...initial } : { id: uid(), status: 'confirmed', deliveredAt: null, released: false, returnReason: '' };
-    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: shipCostN, shipFee: feeN, shipBy: f.shipBy, cdisc: Math.max(0, Number(f.cdisc) || 0), deposit: Math.max(0, Number(f.deposit) || 0), carrier: f.carrier, lines };
+    base = { ...base, no, createdAt: t, name: f.name.trim(), phone: phoneN, governorate: f.governorate.trim(), city: f.city.trim(), address: f.address.trim(), note: f.note.trim(), shipDiff: shipCostN, shipFee: feeN, shipBy: f.shipBy, cdisc: Math.max(0, Number(f.cdisc) || 0), deposit: Math.max(0, Number(f.deposit) || 0), carrier: f.carrier, track: (f.track || '').trim(), lines };
     const out = applyStatus(base, f.status, f.reason.trim(), f.cause, f.sub);
     if (!initial && f.status === 'delivered') out.deliveredAt = t;
     onSave(out);
@@ -3172,6 +3177,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
             {[...new Set([...(state.settings.carriers || []), ...(f.carrier ? [f.carrier] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </Field>
+        {f.carrier && <Field id="o-track" label="رقم التتبع (البوليصة)"><input id="o-track" className="input num" dir="ltr" value={f.track || ''} onChange={(e) => set('track', e.target.value)} /></Field>}
         <Field id="o-ship" label="مصاريف الشحن (ج)">
           <input id="o-ship" type="number" min="0" className="input" value={f.shipFee} onChange={(e) => setF((x) => ({ ...x, shipFee: e.target.value, feeTouched: true }))} placeholder="0" />
         </Field>
@@ -3441,7 +3447,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td><Money v={c.total} /></td>
                     <td>
                       <StatusPill s={o.status} sub={subOf(o)} />
-                      {o.carrier && <div className="muted text-xs mt-1">⛟ {o.carrier}</div>}
+                      {o.carrier && <div className="muted text-xs mt-1">⛟ {o.carrier}{o.track ? ' • ' + o.track : ''}</div>}{(o.hist || []).length > 1 && <div className="muted text-xs" title={o.hist.map((h) => fdt(h.at) + ' — ' + ((SUBK[h.st] || {}).label || h.st)).join('\n')}>🕘 {o.hist.length} تغيير حالة</div>}
                       {o.status === 'returned' && o.returnReason && <div className="text-xs k-bad mt-1">{o.returnReason} • {CAUSES[causeOf(o)].label}</div>}
                     </td>
                     <td>
@@ -3544,6 +3550,7 @@ function CarrierDues({ name, state, setState, toast, onClose }) {
   );
 }
 function ShippingTab({ state, setState, toast }) {
+  const ask = useContext(ConfirmCtx);
   const [per, setPer] = useState('cur'); const [nm, setNm] = useState(''); const [dues, setDues] = useState(null);
   const now = Date.now(); const cur = monthBounds(0), prev = monthBounds(-1);
   const rng = per === 'cur' ? cur : per === 'prev' ? prev : { from: 0, to: Infinity, label: 'كل الفترات' };
@@ -3575,7 +3582,7 @@ function ShippingTab({ state, setState, toast }) {
           <Field id="sh-new" label="اسم الشركة" className="flex-1"><input id="sh-new" className="input" placeholder="مثال: بوسطة، أرامكس، مندوب…" value={nm} onChange={(e) => setNm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addCarrier(); }} /></Field>
           <button className="btn btn-primary" onClick={addCarrier}>+ إضافة</button>
         </div>
-        {carriers.length > 0 && <div className="flex gap-2 flex-wrap">{carriers.map((c) => <span key={c} className="pill pill-normal" style={{ gap: 6 }}>{c}<button aria-label={'حذف ' + c} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }} onClick={() => setSt({ carriers: carriers.filter((x) => x !== c) })}>×</button></span>)}</div>}
+        {carriers.length > 0 && <div className="flex gap-2 flex-wrap">{carriers.map((c) => <span key={c} className="pill pill-normal" style={{ gap: 6 }}>{c}<button aria-label={'حذف ' + c} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }} onClick={() => ask('تمسح شركة الشحن «' + c + '»؟ الأوردرات اللي عليها هتفضل بالاسم.', () => setSt({ carriers: carriers.filter((x) => x !== c) }), 'مسح')}>×</button></span>)}</div>}
         <p className="muted text-xs m-0">بعد ما تضيف الشركات، اختار الشركة في تعديل أي أوردر، أو حدد كذا أوردر في صفحة الأوردرات وعيّن لهم الشركة مرة واحدة. حذف الشركة هنا مش بيمسحها من الأوردرات القديمة.</p>
       </div>
       <div className="card p-4 flex flex-col gap-3">
@@ -4002,11 +4009,12 @@ function RestToday({ state }) {
   const pm = {}; const items = {};
   const labels = Object.fromEntries((state.settings.payMethods || []).map((m) => [m.id, m.label]));
   paid.forEach((x) => { const o = state.orders.find((y) => y.no === x.orderNo); const t = rtTotals(x).total; (o && o.payments ? o.payments : [{ id: (o && o.payMethod) || 'cash', amount: t }]).forEach((pp) => { pm[pp.id] = (pm[pp.id] || 0) + pp.amount; }); x.items.forEach((i) => { items[i.name] = (items[i.name] || 0) + i.qty; }); });
+  const taxIn = paid.reduce((t, x) => t + rtTotals(x).tax, 0);
   const top = Object.entries(items).sort((a, b) => b[1] - a[1])[0];
   const voids = state.rtabs.filter((x) => x.status === 'void' && x.closedAt >= t0.getTime()).length;
   return <div className="card p-3 text-sm flex gap-4 flex-wrap"><span>طلبات اتقفلت النهاردة: <b className="num">{paid.length}</b></span><span>إجمالي: <Money v={tot} cls="k-accent font-bold" /></span>
     {Object.entries(pm).map(([k, v]) => <span key={k}>{labels[k] || (k === 'credit' ? 'آجل' : k)}: <b className="num">{money(round2(v))}</b></span>)}
-    {top && <span>الأكتر طلباً: <b>{top[0]}</b> ({top[1]})</span>}{voids > 0 && <span className="k-bad">ملغي: <b className="num">{voids}</b></span>}</div>;
+    {taxIn > 0 && <span>ضريبة محصّلة (أمانة مش إيراد): <b className="num">{money(round2(taxIn))}</b></span>}{top && <span>الأكتر طلباً: <b>{top[0]}</b> ({top[1]})</span>}{voids > 0 && <span className="k-bad">ملغي: <b className="num">{voids}</b></span>}</div>;
 }
 function RCheck({ state, setState, toast, who, t, onBack }) {
   const ask = useContext(ConfirmCtx); const st = state.settings;
@@ -4039,7 +4047,7 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
     const noteTxt = [t.label, t.note, ...t.items.filter((i) => i.note).map((i) => i.name + ': ' + i.note)].filter(Boolean).join(' • ').slice(0, 200);
     const order = { id: uid(), no, createdAt: now, name: t.name.trim() || 'عميل ' + t.label, phone: normPhone(t.phone), governorate: '', city: '', address: t.address.trim(), note: noteTxt,
       lines, status: 'delivered', subStatus: DEFAULT_SUB.delivered, deliveredAt: now, released: true, returnReason: '', returnCause: '', shipDiff: 0, statusAt: now,
-      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, discount: Math.max(0, round2(tt.sub - tt.total)), cashier: who || t.waiter || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(tt.total - sp2) }, { id: rsplit.id, amount: round2(sp2) }] } : {}) };
+      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, pass: tt.tax || 0, discount: Math.max(0, round2(tt.sub - tt.total)), cashier: who || t.waiter || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(tt.total - sp2) }, { id: rsplit.id, amount: round2(sp2) }] } : {}) };
     setState((s) => ({ ...s, orders: [...s.orders, order],
       rtabs: s.rtabs.map((x) => (x.id === t.id ? { ...x, status: 'paid', closedAt: now, payMethod: payId, orderNo: no, items: x.items.map((i) => ({ ...i, st: 'served' })) } : x)),
       ...(payId === 'credit' ? { ledger: [...(s.ledger || []), { id: uid(), party: 'c', name: t.name.trim(), phone: normPhone(t.phone), type: 'debt', amount: tt.total, date: now, due: 0, note: t.label, orderNo: no }] } : {}) }));
@@ -4994,8 +5002,8 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
   const hasW = state.products.some((p) => Number(p.wprice) > 0); const [whole, setWhole] = useState(false);
   const [cr, setCr] = useState({ deposit: '', n: 1, every: 30 });
   const [recv, setRecv] = useState(''); const [split, setSplit] = useState({ on: false, id: '', amt: '' });
-  const [held, setHeld] = useState(() => { try { return JSON.parse(localStorage.getItem('pos-held') || '[]'); } catch (e) { return []; } });
-  const saveHeld = (a) => { setHeld(a); try { localStorage.setItem('pos-held', JSON.stringify(a)); } catch (e) {} };
+  const held = Array.isArray(state.settings.held) ? state.settings.held : [];
+  const saveHeld = (a) => setState((x) => ({ ...x, settings: { ...x.settings, held: a.slice(0, 20) } }));
   const holdCart = () => { if (!cart.length) return toast('السلة فاضية.'); saveHeld([...held, { id: uid(), at: Date.now(), cart, cust, disc, whole }]); setCart([]); setCust({ name: '', phone: '' }); setDisc({ t: 'amt', v: '' }); setRecv(''); toast('الفاتورة اتعلّقت. هتلاقيها فوق في «معلّقة».'); };
   const resumeHeld = (h) => { if (cart.length) return toast('فرّغ السلة الحالية أو علّقها الأول.'); setCart(h.cart); setCust(h.cust || { name: '', phone: '' }); setDisc(h.disc || { t: 'amt', v: '' }); setWhole(!!h.whole); saveHeld(held.filter((x) => x.id !== h.id)); };
   const items = cart.map((c) => { const p0 = prod(c.sku); return { ...c, p: p0 && whole && Number(p0.wprice) > 0 ? { ...p0, price: Number(p0.wprice) } : p0 }; }).filter((c) => c.p);
