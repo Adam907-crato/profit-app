@@ -1319,6 +1319,10 @@ function buildAlerts(state) {
     if (d < 0) out.push({ id: 'exp:' + b.id, type: 'exp', text: `${b.name || 'مخزون'} — الصلاحية انتهت من ${-d} يوم (باقي ${rem} قطعة)`, at: 0 });
     else if (d <= 60) out.push({ id: 'exp:' + b.id, type: 'exp', text: `${b.name || 'مخزون'} — الصلاحية بتنتهي بعد ${d} يوم (باقي ${rem} قطعة)`, at: 0 }); });
   priceAlerts(state, Date.now()).forEach((a) => out.push(a));
+  const nowT = Date.now();
+  (state.tickets || []).forEach((t) => { if (['delivered', 'cancelled'].includes(t.status)) return; if (t.due && t.due < nowT) out.push({ id: 'rep:' + t.id, type: 'rep', text: `صيانة ${t.no} (${t.device}) — متأخرة عن ميعاد التسليم ${Math.max(1, Math.floor((nowT - t.due) / 864e5))} يوم`, at: 0 }); else if (t.status === 'ready' && nowT - t.date > 7 * 864e5) out.push({ id: 'rep:' + t.id, type: 'rep', text: `صيانة ${t.no} (${t.device}) — جاهز من فترة والعميل لسه ما استلمش`, at: 0 }); });
+  (state.rtabs || []).forEach((x) => { if (x.status === 'open' && nowT - x.openedAt > 5 * 36e5) out.push({ id: 'tab:' + x.id, type: 'tab', text: `${x.label} — مفتوح من ${Math.floor((nowT - x.openedAt) / 36e5)} ساعة ولسه ما اتقفلش`, at: 0 }); });
+  (state.shifts || []).forEach((x) => { if (!x.closedAt && nowT - x.openedAt > 18 * 36e5) out.push({ id: 'sho:' + x.id, type: 'shift', text: 'وردية مفتوحة من أكتر من 18 ساعة — اتأكد إنك قفلتها', at: 0 }); else if (x.closedAt && nowT - x.closedAt < 3 * 864e5 && x.countedCash !== undefined && round2(x.countedCash - (x.expectedCash || 0)) < 0) out.push({ id: 'shd:' + x.id, type: 'shift', text: `عجز ${money(round2((x.expectedCash || 0) - x.countedCash))} ج في درج وردية ${fdt(x.closedAt)}`, at: x.closedAt }); });
   stuckOrders(state, Date.now()).forEach(({ o, d }) => out.push({ id: 'stuck:' + o.id, type: 'stuck', text: `أوردر #${o.no}${o.name ? ' (' + o.name + ')' : ''} — "${SUBK[subOf(o)].label}" من ${d} يوم${o.carrier ? ' — ' + o.carrier : ''}`, at: 0 }));
   [...(state.alerts || [])].sort((a, b) => b.at - a.at).forEach((a) => out.push({ ...a, type: a.type === 'info' ? 'info' : 'rejected' }));
   return out;
@@ -1429,8 +1433,8 @@ function NotifBell({ state, setState, owner }) {
   const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, owner]);
   const cnt = (t) => items.filter((x) => x.type === t).length;
   const shown = items.filter((x) => flt === 'all' || x.type === flt);
-  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
-  const TY = { staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
+  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rep', 'صيانة', cnt('rep')], ['tab', 'طلبات مفتوحة', cnt('tab')], ['shift', 'الوردية', cnt('shift')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
+  const TY = { rep: ['صيانة متأخرة', 'pill-noanswer'], tab: ['طلب مفتوح', 'pill-noanswer'], shift: ['الوردية', 'pill-returned'], staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات، عددها ' + items.length} style={{ position: 'relative' }}>
@@ -3679,6 +3683,7 @@ function Customers({ state, setState, toast }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
+        <button className="btn" onClick={() => exportRowsXlsx(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء', 'العملاء')}>⬇ Excel العملاء</button>
         <Field id="c-search" label="بحث بالاسم أو رقم الهاتف أو المحافظة" className="flex-1">
           <input id="c-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
         </Field>
@@ -5254,7 +5259,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
         if (!j || !Array.isArray(j.products) || !Array.isArray(j.orders)) return toast('الملف ليس نسخة احتياطية صالحة.');
         const next = migrate({ ...j, demo: false });
         ask(`سيتم استبدال كل البيانات الحالية بالنسخة (${next.products.length} منتج، ${next.orders.length} أوردر، ${Object.keys(next.customers).length} عميل). متابعة؟`,
-          () => { setState(() => next); toast('تمت استعادة النسخة الاحتياطية'); }, 'استعادة');
+          () => { try { const bk = new Blob([JSON.stringify(state)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(bk); a.download = 'نسخة-قبل-الاستعادة-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch (e) {} setState(() => next); toast('تمت الاستعادة (ونزّلنا نسخة من بياناتك القديمة احتياطي)'); }, 'استعادة');
       } catch (err) { toast('تعذر قراءة الملف. تأكد أنه JSON صحيح.'); }
     };
     rd.onerror = () => toast('تعذر قراءة الملف. جرّب تختاره من تاني.');
@@ -5843,7 +5848,10 @@ function AttendanceAdmin({ state, setState, toast }) {
     if (ex) return { ...s, attendance: s.attendance.map((a) => (a.id === id ? { ...a, excused: v } : a)) };
     return { ...s, attendance: [...s.attendance, { id, uid: u, name, date, branchId: 'main', status: 'absent', inAt: 0, outAt: null, inLoc: null, outLoc: null, lastAt: 0, lastDist: 0, lastInside: null, exits: [], reason: '', excused: v }] };
   });
-  const addTx = (u, type, amount, note) => setState((s) => ({ ...s, payroll: [...s.payroll, { id: uid(), t: 'tx', uid: u, type, amount, date: Date.now(), note }] }));
+  const addTx = (u, type, amount, note) => setState((s) => { const id = uid(); const who2 = ((members || []).find((m) => m.user_id === u) || {}).name || ''; return { ...s, payroll: [...s.payroll, { id, t: 'tx', uid: u, type, amount, date: Date.now(), note }], dayExp: type === 'salary' || type === 'advance' ? [...(s.dayExp || []), { id: 'px_' + id, date: Date.now(), amount: Number(amount) || 0, cat: 'مرتبات', note: ((type === 'advance' ? 'سلفة ' : 'مرتب ') + who2).trim(), branchId: 'main' }] : (s.dayExp || []) }; });
+  const [mAtt, setMAtt] = useState({ u: '', date: dstr(Date.now()), inT: '09:00', outT: '' });
+  const saveAtt = () => { if (!mAtt.u) return toast('اختار الموظف.'); const m = (members || []).find((x) => x.user_id === mAtt.u); const [h1, m1] = mAtt.inT.split(':').map(Number); const inAt = new Date(mAtt.date + 'T00:00:00').setHours(h1, m1, 0, 0); let outAt = null; if (mAtt.outT) { const [h2, m2] = mAtt.outT.split(':').map(Number); outAt = new Date(mAtt.date + 'T00:00:00').setHours(h2, m2, 0, 0); if (outAt <= inAt) return toast('وقت الانصراف لازم يكون بعد الحضور.'); } const id = attId(mAtt.u, mAtt.date); setState((s) => { const ex = s.attendance.find((a) => a.id === id); const rec = { ...(ex || { id, uid: mAtt.u, name: m ? m.name : '', date: mAtt.date, branchId: 'main', inLoc: null, outLoc: null, lastAt: 0, lastDist: 0, lastInside: null, exits: [], reason: '', excused: false }), status: 'present', inAt, outAt, manual: true }; return { ...s, attendance: ex ? s.attendance.map((a) => (a.id === id ? rec : a)) : [...s.attendance, rec] }; }); toast('اتسجل الحضور اليدوي.'); };
+  const exportPay = () => exportRowsXlsx((members || []).filter((m) => m.active).map((m) => { const c = payCalc(state, m.user_id, ym); return { 'الموظف': m.name, 'الشهر': ym, 'المرتب': c.cfg.salary, 'مكافآت': c.bonus, 'خصم غياب': c.absDed, 'خصومات': c.ded, 'سلف': c.adv, 'اتصرف': c.paid, 'المتبقي': c.remaining }; }), 'مرتبات-' + ym, 'المرتبات');
   const saveCfg = (m) => {
     const e = edit[m.user_id] || {}; const cur = payCalc(state, m.user_id, ym).cfg; const w = (st.staffWork || {})[m.user_id] || { days: [6, 0, 1, 2, 3, 4], since: 0 };
     const salary = e.salary !== undefined ? Math.max(0, Number(e.salary) || 0) : cur.salary; const absRule = e.absRule || cur.absRule; const absAmt = e.absAmt !== undefined ? Math.max(0, Number(e.absAmt) || 0) : cur.absAmt;
@@ -5881,6 +5889,12 @@ function AttendanceAdmin({ state, setState, toast }) {
         </div>)}
       {tab === 'month' && list.length > 0 && (<>
         <div className="flex items-end gap-2"><Field id="att-m" label="الشهر"><input id="att-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field></div>
+        <div className="card p-3 flex items-end gap-2 flex-wrap"><b className="w-full text-sm">تسجيل / تعديل حضور يدوي (لو الموظف نسي يسجّل أو نسي الانصراف)</b>
+          <Field id="ma-u" label="الموظف"><select id="ma-u" className="input" value={mAtt.u} onChange={(e) => setMAtt({ ...mAtt, u: e.target.value })}><option value="">—</option>{list.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}</select></Field>
+          <Field id="ma-d" label="اليوم"><input id="ma-d" type="date" className="input" value={mAtt.date} onChange={(e) => setMAtt({ ...mAtt, date: e.target.value })} /></Field>
+          <Field id="ma-i" label="حضور"><input id="ma-i" type="time" className="input" value={mAtt.inT} onChange={(e) => setMAtt({ ...mAtt, inT: e.target.value })} /></Field>
+          <Field id="ma-o" label="انصراف"><input id="ma-o" type="time" className="input" value={mAtt.outT} onChange={(e) => setMAtt({ ...mAtt, outT: e.target.value })} /></Field>
+          <button className="btn btn-primary" onClick={saveAtt}>حفظ</button></div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))' }}>
           {list.map((m) => { const days = state.attendance.filter((a) => a.uid === m.user_id && a.status === 'present' && a.date.slice(0, 7) === ym); const ab = absentList(state, m.user_id, ym); const hrs = days.reduce((t, a) => t + (a.outAt ? (a.outAt - a.inAt) / 3600000 : 0), 0); return (
             <div key={m.user_id} className="card p-4 flex flex-col gap-2">
@@ -5893,7 +5907,7 @@ function AttendanceAdmin({ state, setState, toast }) {
             </div>); })}
         </div></>)}
       {tab === 'pay' && list.length > 0 && (<>
-        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field></div>
+        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field><button className="btn" onClick={exportPay}>⬇ Excel المرتبات</button></div>
         <div className="card scroll-x"><table className="tbl" style={{ minWidth: 880 }}>
           <thead><tr><th>الموظف</th><th>المرتب</th><th>مكافآت</th><th>خصم غياب</th><th>خصومات</th><th>سلف</th><th>اتصرف</th><th>المتبقي</th><th></th></tr></thead>
           <tbody>{list.map((m) => { const c = payCalc(state, m.user_id, ym); return (
@@ -5907,7 +5921,7 @@ function AttendanceAdmin({ state, setState, toast }) {
           <section key={m.user_id} className="card p-3 flex flex-col gap-1"><b>{m.name} — حركات الشهر</b>
             {c.tx.sort((a, b) => b.date - a.date).map((x) => (
               <div key={x.id} className="flex items-center gap-2 text-sm flex-wrap"><span className="num muted">{fmtDate(x.date)}</span><span>{{ advance: 'سلفة', salary: 'صرف', bonus: 'مكافأة', deduction: 'خصم' }[x.type]}</span><b className="num">{money(x.amount)}</b><span className="muted flex-1 min-w-0 truncate">{x.note}</span>
-                <button className="btn btn-sm btn-danger" onClick={() => ask('حذف الحركة دي؟', () => setState((s) => ({ ...s, payroll: s.payroll.filter((p) => p.id !== x.id) })))}>حذف</button></div>))}
+                <button className="btn btn-sm btn-danger" onClick={() => ask('حذف الحركة دي؟', () => setState((s) => ({ ...s, dayExp: (s.dayExp || []).filter((d) => d.id !== 'px_' + x.id), payroll: s.payroll.filter((p) => p.id !== x.id) })))}>حذف</button></div>))}
           </section>); })}
       </>)}
       {tab === 'people' && (<>
