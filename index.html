@@ -29,10 +29,10 @@
 }
 :root {
   /* أسود وأخضر */
-  --bg: #0e0f11;
-  --surface: #16181b;
-  --raised: #1e2125;
-  --line: #2a2e33;
+  --bg: #08090a;
+  --surface: #111214;
+  --raised: #191b1e;
+  --line: #26292e;
   --fg: #e8eaed;
   --muted: #9aa0a8;
   --accent: #34b27b;
@@ -148,6 +148,8 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .side-back { display: none; }
 .topbar { flex-wrap: wrap; }
 @media (min-width: 768px) { .side { width: 14rem; flex-shrink: 0; position: sticky; top: 5rem; align-self: flex-start; margin-bottom: 0; } .side.closed { display: none; } }
+/* الكمبيوتر واللابتوب: القايمة ثابتة */
+@media (min-width: 1024px) { .side { max-height: calc(100vh - 6rem); overflow-y: auto; } .side.closed { display: block; } .side-btn, .side-top { display: none !important; } }
 @media (max-width: 767px) {
   .side { position: fixed; top: 0; bottom: 0; right: 0; width: min(290px, 84vw); z-index: 70; background: var(--surface); border-left: 1px solid var(--line); padding: 14px 10px; overflow-y: auto; transform: translateX(105%); transition: transform .22s ease; box-shadow: -12px 0 32px rgba(0,0,0,.35); visibility: hidden; }
   .side.open { transform: none; visibility: visible; }
