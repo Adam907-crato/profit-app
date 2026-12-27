@@ -42,7 +42,7 @@
   --fund: #2dd4bf;
   --bad: #e5737f;
   --on-bad: #2a0710;
-  --warn: #fbbf24;
+  --warn: #e5a33d;
   --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
   color-scheme: dark;
@@ -326,6 +326,23 @@ body.has-modal .sc-fab, body.has-modal .sc-panel { display: none; }
 .ac-item.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .ac-conv { display: flex; flex-direction: column; min-height: 420px; max-height: 72vh; }
 @media (max-width: 800px) { .ac-wrap { grid-template-columns: 1fr; } .ac-wrap.sel .ac-list { display: none; } .ac-wrap:not(.sel) .ac-conv { display: none; } }
+
+/* ===== بساطة ===== */
+.nav-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nav-gap { height: .5rem; }
+.nav-btn.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.card { border-radius: 16px; box-shadow: none; }
+.stat::before { display: none; }
+.page-head { border-bottom: 0; padding-bottom: 0; } .page-head::after { display: none; }
+.dash-top { display: grid; gap: .75rem; grid-template-columns: 1.6fr 1fr 1fr; }
+.dk { padding: 1.3rem; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.dk-l { color: var(--muted); font-size: .9rem; }
+.dk-v { font-size: 1.7rem; font-weight: 800; }
+.dk-main .dk-v { font-size: 2.6rem; line-height: 1.1; }
+@media (max-width: 700px) { .dash-top { grid-template-columns: 1fr 1fr; } .dk-main { grid-column: 1 / -1; } .dk { padding: 1rem; } .dk-v { font-size: 1.35rem; } }
+.shortbox { display: flex; flex-direction: column; gap: .6rem; padding: 1rem 1.2rem; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.btn.btn-warn { background: var(--warn); border-color: var(--warn); color: #1a1204; font-weight: 700; }
+.more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); list-style: none; }
 </style>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -1150,7 +1167,7 @@ const STAT_ICONS = [[/مرتجع|رجوع/, '↩️'], [/إعلان|اعلان/,
 const statIcon = (l) => { const t = String(l || ''); const f = STAT_ICONS.find((x) => x[0].test(t)); return f ? f[1] : '📊'; };
 function Stat({ label, children, tone = '', note, action, strong, icon }) {
   const c = STAT_C[tone] || 'var(--muted)';
-  if (icon === undefined) icon = statIcon(label);
+  if (icon === undefined) icon = null;
   return (
     <div className={'card stat min-w-0' + (strong ? ' stat-hero' : '')} style={{ '--stat-c': strong ? 'var(--accent)' : c }}>
       <div className="stat-top">
@@ -1491,7 +1508,7 @@ function NotifBell({ state, setState, owner }) {
           {(cnt('rejected') + cnt('info')) > 0 && (flt === 'all' || flt === 'rejected' || flt === 'info') && (
             <div className="mt-3"><button className="btn btn-sm btn-danger" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح كل الرسائل (المرفوضة والربط)</button></div>
           )}
-          <p className="muted text-xs mt-3 mb-0">تنبيه المخزون القليل بيتحدد من قسم المخزون (تنبيه عند بقاء ... قطعة).</p>
+          
         </Modal>
       )}
     </>
@@ -1763,36 +1780,36 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
       {go && state.orders.length > 0 && Date.now() - (state.settings.lastBackupAt || 0) > 7 * DAY && (
         <div className="tip flex items-center justify-between gap-3 flex-wrap"><span>💾 مفيش نسخة احتياطية من بياناتك بقالها أكتر من أسبوع.</span><button className="btn btn-sm" onClick={() => go('settings')}>اعمل نسخة دلوقتي</button></div>
       )}
-      <section className="dsec">
-        <div className="sec-h">الخلاصة</div>
-        {openShorts.length > 0 && <div className="card p-4 mb-3 flex flex-col gap-2" style={{ borderColor: 'var(--bad)' }}>
-          <div className="font-bold k-bad">⚠ عجز في الدرج: <Money v={openShorts.reduce((t, x) => t + shortOf(x), 0)} /></div>
-          <div className="muted text-xs">مخصوم من صافي الربح لحد ما صاحب الحساب يحدد إنه اتحل.</div>
-          {openShorts.map((x) => <div key={x.id} className="flex items-center gap-2 flex-wrap text-sm"><span>{fdt(x.closedAt)}{x.cashier ? ' • ' + x.cashier : ''}</span><b className="num k-bad">{money(shortOf(x))} ج</b>{canResolve && <button className="btn btn-sm" onClick={() => ask('العجز ده (' + money(shortOf(x)) + ' ج) اتحل؟ هيرجع يتحسب في الربح.', () => { setState((st) => ({ ...st, shifts: st.shifts.map((y) => (y.id === x.id ? { ...y, fixedAt: Date.now() } : y)) })); toast('تم'); }, 'اتحل')}>✓ اتحل</button>}</div>)}
-        </div>}
-        <div className="hero-grid">
-          <Stat strong icon="💰" label={dailyTotal ? 'صافي الربح النهائي بعد الإعلانات والمصروفات' : 'صافي الربح النهائي بعد الإعلانات'} tone={finalNet < 0 ? 'k-bad' : 'k-accent'} note={dailyTotal ? 'الربح الفعلي ناقص الإعلانات والمصروفات اليومية' : 'الربح الفعلي ناقص الإعلانات'}><Money v={finalNet} /></Stat>
-          <Stat icon="🛒" label="إجمالي المبيعات" note="الأوردرات المسلّمة فقط"><Money v={agg.sales} /></Stat>
-          <Stat icon="📈" label="صافي الربح الفعلي" tone="k-good" note={agg.ship ? `بعد خصم مصاريف الشحن ${money(agg.ship)} ج` : 'قبل الإعلانات'}><Money v={agg.net} /></Stat>
-        </div>
-      </section>
-      <section className="dsec">
-        <div className="sec-h">المصروفات</div>
-        <div className="kgrid">
-          <Stat icon="📣" label="تكلفة الإعلانات" tone="k-warn" note={`${adsList.length} مصروف في الفترة`}><Money v={adsTotal} /></Stat>
-          {dailyTotal > 0 && <Stat icon="🧾" label="المصروفات اليومية" tone="k-warn" note={`${dailyList.length} مصروف في الفترة`}><Money v={dailyTotal} /></Stat>}
-        </div>
-      </section>
-      <section className="dsec">
-        <div className="sec-h">الأوردرات والمرتجعات</div>
-        <div className="kgrid">
-          <Stat icon="⏳" label="الأرباح المعلقة" tone="k-pending" note={`تتحول لربح تلقائياً بعد ${HOLD_DAYS} يوماً من التسليم`}><Money v={agg.pending} /></Stat>
-          <Stat icon="🛡️" label="رصيد صندوق تغطية المرتجعات" tone={agg.fund < 0 ? 'k-bad' : 'k-fund'} note={`كل مرتجع يخصم ${RETURN_PENALTY} ج`}><Money v={agg.fund} /></Stat>
-          <Stat icon="📦" label="إجمالي الأوردرات"><span className="num">{agg.count}</span></Stat>
-          <Stat icon="↩️" label="نسبة المرتجعات" tone={rate > 15 ? 'k-bad' : ''} note={`${agg.cnt.returned} مرتجع من ${agg.count}`}><span className="num">{fmtPct(rate)}</span></Stat>
-        </div>
-      </section>
-      <div className="sec-h">التفاصيل</div>
+      <div className="dash-top">
+        <div className="card dk dk-main"><span className="dk-l">صافي الربح</span><b className={'dk-v ' + (finalNet < 0 ? 'k-bad' : 'k-accent')}><Money v={finalNet} /></b></div>
+        <div className="card dk"><span className="dk-l">إجمالي المبيعات</span><b className="dk-v"><Money v={agg.sales} /></b></div>
+        <div className="card dk"><span className="dk-l">إعلانات ومصروفات</span><b className="dk-v"><Money v={adsTotal + dailyTotal} /></b></div>
+      </div>
+      {openShorts.length > 0 && <div className="shortbox">
+        <div className="font-bold">⚠ فيه عجز في الدرج: <Money v={openShorts.reduce((t, x) => t + shortOf(x), 0)} /></div>
+        {openShorts.map((x) => <div key={x.id} className="flex items-center justify-between gap-2 flex-wrap text-sm"><span className="muted">{fdt(x.closedAt)}{x.cashier ? ' • ' + x.cashier : ''} • <span className="num">{money(shortOf(x))} ج</span></span>{canResolve && <button className="btn btn-sm btn-warn" onClick={() => ask('العجز ده (' + money(shortOf(x)) + ' ج) اتحل؟ هيرجع يتحسب في الربح.', () => { setState((st) => ({ ...st, shifts: st.shifts.map((y) => (y.id === x.id ? { ...y, fixedAt: Date.now() } : y)) })); toast('تم'); }, 'اتحل')}>اتحل</button>}</div>)}
+      </div>}
+      <div className="card p-4 min-w-0">
+        <h3 className="font-bold mb-2">آخر الأوردرات</h3>
+        {recent.length === 0 ? <p className="muted text-sm m-0">لا توجد أوردرات في هذه الفترة.</p> : (
+          <ul className="flex flex-col m-0 p-0" style={{ listStyle: 'none' }}>
+            {recent.map((o) => { const c = calcOrder(o, now); return (
+              <li key={o.id} className="flex items-center gap-3 py-3 border-b last:border-0" style={{ borderColor: 'var(--line)' }}>
+                <span className="flex-1 min-w-0"><span className="block truncate font-semibold">{o.name || '—'}</span><span className="num muted text-xs">#{o.no}</span></span>
+                <StatusPill s={o.status} sub={subOf(o)} />
+                <Money v={c.total} cls="text-sm font-bold" />
+              </li>); })}
+          </ul>
+        )}
+      </div>
+      <div className="kgrid">
+        <Stat label="صافي الربح قبل الإعلانات"><Money v={agg.net} /></Stat>
+        <Stat label="الأرباح المعلقة"><Money v={agg.pending} /></Stat>
+        <Stat label="صندوق المرتجعات" tone={agg.fund < 0 ? 'k-bad' : ''}><Money v={agg.fund} /></Stat>
+        <Stat label="الأوردرات"><span className="num">{agg.count}</span></Stat>
+        <Stat label="نسبة المرتجعات" tone={rate > 15 ? 'k-bad' : ''}><span className="num">{fmtPct(rate)}</span></Stat>
+      </div>
+      <details className="more"><summary>تفاصيل أكتر</summary><div className="flex flex-col gap-4 mt-4">
 
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
         <div className="card p-4 min-w-0">
@@ -1808,20 +1825,6 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
                 ))}
               </ul>
             </>
-          )}
-        </div>
-        <div className="card p-4 min-w-0">
-          <h3 className="font-bold mb-3">آخر الأوردرات</h3>
-          {recent.length === 0 ? <p className="muted text-sm">لا توجد أوردرات في هذه الفترة.</p> : (
-            <ul className="flex flex-col">
-              {recent.map((o) => { const c = calcOrder(o, now); return (
-                <li key={o.id} className="flex items-center gap-3 py-2 border-b last:border-0" style={{ borderColor: 'var(--line)' }}>
-                  <span className="num muted">#{o.no}</span>
-                  <span className="truncate flex-1 min-w-0">{o.name || '—'}</span>
-                  <StatusPill s={o.status} sub={subOf(o)} />
-                  <Money v={c.total} cls="text-sm" />
-                </li>); })}
-            </ul>
           )}
         </div>
       </div>
@@ -1854,7 +1857,7 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
 
       <div className="card p-4 min-w-0">
         <h3 className="font-bold mb-1">أداء المنتجات</h3>
-        <p className="muted text-xs mt-0 mb-3">المبيعات والربح للأوردرات المسلّمة، والربح بعد مصاريف الشحن وقبل الإعلانات. نسبة المرتجع من كل أوردرات المنتج في الفترة.</p>
+        
         {agg.perf.length === 0 ? <p className="muted text-sm m-0">لا توجد بيانات في هذه الفترة.</p> : (
           <div className="scroll-x">
             <table className="tbl" style={{ minWidth: 560 }}>
@@ -1874,6 +1877,9 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
         )}
       </div>
 
+      </div></details>
+
+      <details className="more"><summary>+ مصاريف الإعلانات</summary><div className="mt-4">
       <div className="card p-4 min-w-0">
         <h3 className="font-bold mb-3">مصاريف الإعلانات</h3>
         <div className="grid gap-2 items-end" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
@@ -1898,6 +1904,7 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
           </div>
         )}
       </div>
+      </div></details>
     </div>
   );
 }
@@ -2135,7 +2142,7 @@ function Products({ state, setState, toast }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="muted text-sm m-0">كل منتج له بنود تكلفة خاصة به. الأوردرات القديمة تحتفظ بالبنود التي كانت وقت إنشائها.</p>
+        
         <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><label className="btn btn-sm" style={{ cursor: 'pointer' }}>⬆ استيراد Excel<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { importProducts(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
       </div>
       {state.products.length > 0 && <div className="flex gap-2 flex-wrap items-center"><input aria-label="بحث في المنتجات" className="input input-sm" style={{ width: 220 }} placeholder="ابحث بالاسم أو الكود…" value={pq} onChange={(e) => setPq(e.target.value)} /><select aria-label="ترتيب" className="input input-sm" style={{ width: 170 }} value={psort} onChange={(e) => setPsort(e.target.value)}><option value="new">الأحدث</option><option value="name">الاسم</option><option value="price">الأعلى سعراً</option><option value="profit">الأعلى ربحاً</option><option value="stock">الأقل مخزوناً</option></select><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />اللي قارب يخلص بس</label><span className="muted text-xs">{vis.length} من {state.products.length}</span></div>}
@@ -3676,7 +3683,7 @@ function ShippingTab({ state, setState, toast }) {
       </div>
       <div className="card p-4 flex flex-col gap-3">
         <h3 className="font-bold">أسعار الشحن للمحافظات</h3>
-        <p className="muted text-xs m-0">اكتب سعر الشحن لكل محافظة مرة واحدة، وهيتحط لوحده في الأوردر أول ما تكتب المحافظة. تقدر تعدله في أي أوردر.</p>
+        
         <Field id="sh-payer" label="الشحن بيتحسب على مين غالباً؟"><select id="sh-payer" className="input" value={st.shipPayer || 'customer'} onChange={(e) => setSt({ shipPayer: e.target.value })}><option value="customer">على العميل (بيتضاف على المطلوب منه)</option><option value="shop">عليّا أنا (بيتخصم من ربحي)</option></select></Field>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
           {GOVS.map((g) => <label key={g} className="flex items-center gap-2 text-sm"><span style={{ flex: 1 }}>{g}</span><input aria-label={'سعر شحن ' + g} className="input input-sm num" style={{ width: 70 }} type="number" min="0" placeholder="—" value={(st.shipRates || {})[g] === undefined ? '' : st.shipRates[g]} onChange={(e) => { const r = { ...(st.shipRates || {}) }; if (e.target.value === '') delete r[g]; else r[g] = Math.max(0, Number(e.target.value) || 0); setSt({ shipRates: r }); }} /></label>)}
@@ -3699,7 +3706,7 @@ function ShippingTab({ state, setState, toast }) {
               </tr>); })}
           </tbody>
         </table>
-        <p className="muted text-xs mt-2 mb-0">نسبة التسليم والمرتجع محسوبة من الأوردرات المنتهية فقط (مسلّم + مرتجع). المستحقات على كل الأوقات مش بس الفترة المختارة.</p>
+        
       </div>
 
       <div className="card p-4 flex flex-col gap-3">
@@ -4049,7 +4056,7 @@ function ExpensesPage({ state, setState, toast, who }) {
       </section>
       <section className="card p-4 flex flex-col gap-3">
         <h3 className="font-bold m-0">مصروفات ثابتة كل شهر (إيجار، مرتبات، اشتراكات…)</h3>
-        <p className="muted text-xs m-0">اكتبها مرة واحدة وهتتحسب لوحدها كل شهر في الأرباح. مش محتاج تسجلها كل شهر.</p>
+        
         <div className="flex gap-2 flex-wrap items-end">
           <Field id="fx-name" label="البند" className="flex-1"><input id="fx-name" className="input" placeholder="إيجار، مرتب، اشتراك…" value={fx.name} onChange={(e) => setFx({ ...fx, name: e.target.value })} /></Field>
           <Field id="fx-amt" label="المبلغ الشهري (ج)"><input id="fx-amt" type="number" min="0" className="input" style={{ width: 130 }} value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') addFixed(); }} /></Field>
@@ -4501,7 +4508,7 @@ function FeedbackPage({ userId, email, activity, toast }) {
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">الناس بتقول إيه</h3><p className="muted text-sm m-0">اكتب اللي محتاجه ومش لاقيه في المنصة، أو اللي مش عاجبك.</p></div>
+        <div><h3 className="font-bold">الناس بتقول إيه</h3></div>
         <div className="seg" role="group" aria-label="نوع الملاحظة" style={{ flexWrap: 'wrap' }}>{FB_KINDS.filter(([k]) => k !== 'review').map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
         <textarea className="input" rows={4} maxLength={2000} aria-label="ملاحظتك" placeholder="اكتب هنا…" value={text} onChange={(e) => setText(e.target.value)} />
         <div><button className="btn btn-primary" disabled={busy} onClick={send}>إرسال</button></div>
@@ -4568,7 +4575,7 @@ function ProfilePage({ profile, email, toast, onLogout, isMember }) {
         <div className="min-w-0"><div className="display text-xl font-extrabold truncate">{name || 'حسابي'}</div><div className="muted num" dir="ltr">{email}</div></div>
       </section>
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">بياناتي</h3><p className="muted text-sm m-0">الاسم ورقم الموبايل المسجلين في حسابك.</p></div>
+        <div><h3 className="font-bold">بياناتي</h3></div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           <Field id="ac-name" label="الاسم"><input id="ac-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field id="ac-phone" label="رقم الموبايل"><input id="ac-phone" className="input num" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
@@ -4591,7 +4598,7 @@ function ProfilePage({ profile, email, toast, onLogout, isMember }) {
         <div><button className="btn" disabled={busy === 'w' || !pw} onClick={savePw}>تغيير كلمة المرور</button></div>
       </section>
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">الأمان والخروج</h3><p className="muted text-sm m-0">لو دخلت من جهاز مش بتاعك، اخرج من كل الأجهزة مرة واحدة.</p></div>
+        <div><h3 className="font-bold">الأمان والخروج</h3></div>
         <div className="flex gap-2 flex-wrap"><button className="btn" onClick={onLogout}>تسجيل الخروج</button><button className="btn btn-danger" disabled={busy === 'o'} onClick={outAll}>خروج من كل الأجهزة</button></div>
       </section>
       {!isMember && <DeleteAccount onLogout={onLogout} toast={toast} />}
@@ -4601,7 +4608,7 @@ function ProfilePage({ profile, email, toast, onLogout, isMember }) {
 
 const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['dish', 'تكلفة الطبق', '🍽'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['branches', 'الفروع', '📍'], ['pos', 'الكاشير', '▣'], ['team', 'الفريق والأدوار', '👥'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
 function SetRow({ title, hint, children }) {
-  return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div>{hint && <div className="muted text-xs mt-1">{hint}</div>}</div><div>{children}</div></div>;
+  return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div></div><div>{children}</div></div>;
 }
 const KIND_ANS = { delivered: { sale: true }, returned: { sale: false, stock: 'back', fee: true }, cancelled: { sale: false, stock: 'back', fee: false }, shipping: { sale: false, stock: 'out', pos: 'shipping' }, noanswer: { sale: false, stock: 'out', pos: 'noanswer' }, confirmed: { sale: false, stock: 'out', pos: 'prep' } };
 const kindFrom = (a) => (a.sale ? 'delivered' : a.stock === 'back' ? (a.fee ? 'returned' : 'cancelled') : a.pos === 'shipping' ? 'shipping' : a.pos === 'noanswer' ? 'noanswer' : 'confirmed');
@@ -4645,7 +4652,7 @@ function StatusesEditor({ state, setSt, toast }) {
   const del = (x) => { if (used(x.key)) return toast('فيه ' + used(x.key) + ' أوردر على الحالة دي. أوقفها بدل ما تحذفها.'); ask('حذف الحالة "' + x.label + '"؟', () => setSt({ customStatuses: (st.customStatuses || []).filter((c) => c.key !== x.key) }), 'حذف'); };
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <div><h3 className="font-bold">حالات الأوردر</h3><p className="muted text-sm m-0">غيّر الأسماء، أو أوقف الحالة اللي مش بتستخدمها، أو أضف حالة جديدة وحدد بنفسك الأوردر عليها يتعامل إزاي (بيع؟ مخزون؟ رسوم؟).</p></div>
+      <div><h3 className="font-bold">حالات الأوردر</h3></div>
       <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
         <thead><tr><th>الاسم</th><th>النوع (الأثر المالي)</th><th>أوردرات</th><th>شغالة</th><th></th></tr></thead>
         <tbody>{all.map((x) => (
@@ -4715,7 +4722,7 @@ function CostSlotsEditor({ state, setSt }) {
         </div>))}
       {list.some((i) => i.cat === 'cond') && <Field id="cond-th" label="حد إجمالي الأوردر للبنود المشروطة (ج)"><input id="cond-th" type="number" min="1" className="input" style={{ width: 140 }} value={state.settings.condThreshold} onChange={(e) => setSt({ condThreshold: Math.max(1, Number(e.target.value) || 1) })} /></Field>}
       <div><button className="btn btn-primary" onClick={() => setSt({ costTemplate: [...list, { id: uid(), name: '', value: 0, mode: 'unit', cat: 'basic', on: true }] })}>+ إضافة بند</button></div>
-      <p className="muted text-xs m-0">التعديل هنا بيأثر على المنتجات اللي هتضيفها بعد كده. المنتجات الحالية بتتعدل من صفحة المنتج.</p>
+      
     </section>
   );
 }
@@ -5393,7 +5400,7 @@ function BranchesEditor({ state, setSt, toast }) {
   const add = () => { const n = name.trim(); if (!n) return; if (list.some((b) => b.name === n)) return toast('فيه فرع بنفس الاسم.'); { const m = planBlock('branches', list.length + 1); if (m) return toast(m); } setSt({ branchList: [...list, { id: 'b_' + uid(), name: n, on: true }] }); setName(''); };
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <div><h3 className="font-bold">الفروع</h3><p className="muted text-sm m-0">كل فرع ليه مخزونه ومبيعاته. لما تسجّل مخزون جديد بتختار هو في أنهي فرع. والكاشير بيبيع من مخزون فرعه بس.</p></div>
+      <div><h3 className="font-bold">الفروع</h3></div>
       {list.map((b) => (
         <div key={b.id} className="flex items-center gap-2 flex-wrap" style={b.on ? undefined : { opacity: .55 }}>
           <input aria-label={'اسم الفرع ' + b.name} className="input input-sm" style={{ width: 220 }} value={b.name} onChange={(e) => upd(b.id, { name: e.target.value.slice(0, 40) })} />
@@ -5415,7 +5422,7 @@ function PosSettings({ state, setSt, toast }) {
   return (
     <>
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">طرق الدفع</h3><p className="muted text-sm m-0">اللي بتظهر للكاشير وقت الدفع. غيّر الأسماء أو أوقف أو أضف طريقة جديدة.</p></div>
+        <div><h3 className="font-bold">طرق الدفع</h3></div>
         {list.map((p) => (
           <div key={p.id} className="flex items-center gap-2 flex-wrap" style={p.on ? undefined : { opacity: .55 }}>
             <input aria-label={'اسم طريقة الدفع ' + p.label} className="input input-sm" style={{ width: 200 }} value={p.label} onChange={(e) => upd(p.id, { label: e.target.value.slice(0, 30) })} />
@@ -5496,7 +5503,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
         {SET_SECS.filter(([k]) => (k !== 'dish' || isRest(st)) && (k !== 'connect' || (st.eo && st.biz !== 'shop')) && (k !== 'team' || st.staff) && (k !== 'branches' || (st.branches && st.biz !== 'online')) && (k !== 'pos' || st.biz !== 'online')).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
       </div>
-      <p className="muted text-xs m-0">أي تعديل هنا بيتحفظ تلقائياً.</p>
+      
 
       {sec === 'business' && (
         <section className="card p-4">
@@ -5836,7 +5843,7 @@ function Profit({ state, setState, toast }) {
             <tr><td>عدد الأوردرات</td><td className="num">{A.count}</td><td className="num">{P.count}</td><td><Delta a={A.count} b={P.count} /></td></tr>
           </tbody>
         </table>
-        <p className="muted text-xs mt-2">المصاريف الثابتة بتتحسب بقيمتها الحالية للشهرين.</p>
+        
       </div>
 
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
@@ -5851,7 +5858,7 @@ function Profit({ state, setState, toast }) {
         <div className="card p-4 min-w-0">
           <h3 className="font-bold mb-2">رسوم المنصة / الضريبة</h3>
           <p className="text-sm m-0">النسبة الحالية: <span className="num font-semibold">{st.platformFeePct || 0}%</span> من المبيعات المسلّمة.</p>
-          <p className="muted text-xs mt-2 mb-0">بتتغير من الإعدادات ← المحاسبة.</p>
+          
         </div>
       </div>
     </div>
@@ -6336,6 +6343,8 @@ function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }
     </div>
   );
 }
+const NAV_ICONS = {dash: 'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z', pos: 'M4 5h16v10H4z M8 19h8 M12 15v4', orders: 'M5 8h14l-1 12H6z M9 8V6a3 3 0 016 0v2', ship: 'M3 6h11v10H3z M14 10h4l3 3v3h-7 M7 19a2 2 0 100-4 2 2 0 000 4 M17 19a2 2 0 100-4 2 2 0 000 4', customers: 'M12 12a4 4 0 100-8 4 4 0 000 8 M4 20c1-4 4-6 8-6s7 2 8 6', att: 'M12 21a9 9 0 100-18 9 9 0 000 18 M12 7v5l3 2', products: 'M12 3l8 4v10l-8 4-8-4V7z M4 7l8 4 8-4 M12 11v10', inventory: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z', suppliers: 'M3 21V9l6 4V9l6 4V5h6v16z', winners: 'M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.500-.8z', rest: 'M6 3v8a2 2 0 004 0V3 M8 13v8 M17 3c-2 2-3 5-3 9h3v9', kitchen: 'M6 14a4 4 0 112-7.500 4 4 0 018 0 4 4 0 112 7.500V20H6z', repairs: 'M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5l-8 8-3-3z', expenses: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6', debts: 'M4 7h16v12H4z M4 7l12-4v4 M16 13h.01', profit: 'M3 17l6-6 4 4 8-9 M15 6h6v6', reports: 'M5 20V10 M12 20V4 M19 20v-7', sub: 'M3 6h18v12H3z M3 10h18', feedback: 'M4 5h16v11H9l-5 4z', settings: 'M12 15a3 3 0 100-6 3 3 0 000 6 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2'};
+function NavIcon({ k }) { return <svg className="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d={NAV_ICONS[k] || 'M5 12h14'} /></svg>; }
 const NAV_GROUPS = [
   ['البداية', [['dash', 'الرئيسية', '◧']]],
   ['المبيعات', [['pos', 'الكاشير', '▣'], ['orders', 'الأوردرات', '☰'], ['ship', 'الشحن والمرتجعات', '⛟'], ['customers', 'العملاء', '☺']]],
@@ -6515,10 +6524,10 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           <nav className="flex flex-col gap-1" aria-label="الأقسام">
             {navFor(state.settings, (k) => tabOk(k) && (k !== 'att' || !!member || !!state.settings.staff)).map(([gt, items]) => (
               <React.Fragment key={gt}>
-                <div className="nav-group">{gt}</div>
+                <div className="nav-gap" />
                 {items.map(([k, l, ic]) => (
                   <button key={k} className={'nav-btn ' + (tab === k ? 'on' : '')} onClick={() => { setTab(k); sidePick(); }} aria-current={tab === k ? 'page' : undefined}>
-                    <span aria-hidden="true">{ic}</span>{l}{devOn(k) ? <span className="nav-lock" aria-label="قريباً" title="قريباً">🛠</span> : lockedTab(k) && <span className="nav-lock" aria-label="مقفول" title="مقفول">🔒</span>}
+                    <NavIcon k={k} />{l}{devOn(k) ? <span className="nav-lock" aria-label="قريباً" title="قريباً">🛠</span> : lockedTab(k) && <span className="nav-lock" aria-label="مقفول" title="مقفول">🔒</span>}
                   </button>
                 ))}
               </React.Fragment>
@@ -6528,7 +6537,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         <main className="flex-1 min-w-0">
           <div className="page-head">
             <h1 className="text-2xl font-extrabold m-0 mb-1">{title}</h1>
-            {HINTS[tab] && <p className="muted text-sm m-0">{tab === 'orders' && isRest(state.settings) ? 'الطلبات اللي اتقفلت. اضغط على أي طلب تشوف فاتورته وتطبعها.' : HINTS[tab]}</p>}
+            
           </div>
           {(() => { if (!PLAN || member || tab === 'sub') return null; const chk = [['orders_month', monthOrderCount(state.orders), 'أوردرات الشهر'], ['products', (state.products || []).length, 'المنتجات']]; const hit = chk.find(([k, n]) => PLAN.limits[k] > 0 && n >= PLAN.limits[k] * 0.8); return hit ? <div className="alert-info mb-4 flex items-center justify-between gap-3 flex-wrap text-sm"><span>📈 شغلك بيكبر! استخدمت <b className="num">{hit[1]}</b> من <b className="num">{PLAN.limits[hit[0]]}</b> ({hit[2]}). رقّي باقتك قبل ما توصل للحد.</span><button className="btn btn-sm btn-primary" onClick={() => setTab('sub')}>شوف الباقات</button></div> : null; })()}
           {bill && bill.enabled && bill.active && !bill.exempt && tab !== 'sub' && !bill.member && daysLeft(bill.active.ends_at) <= 3 && <div className="alert-risk mb-4 flex items-center justify-between gap-3 flex-wrap text-sm"><span>⏰ اشتراكك {daysLeft(bill.active.ends_at) <= 0 ? 'بيخلص النهارده' : 'فاضل عليه ' + daysLeft(bill.active.ends_at) + ' يوم'}. جدّد علشان الأداة ما تقفلش.</span><button className="btn btn-sm btn-primary" onClick={() => setTab('sub')}>جدّد دلوقتي</button></div>}
@@ -7136,7 +7145,7 @@ function AdminBackup({ toast }) {
   return (
     <div className="flex flex-col gap-4" style={{ maxWidth: 720 }}>
       <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold mt-0 mb-0">1) خد نسخة احتياطية</h3>
-        <p className="muted text-sm m-0">بتنزّل ملف واحد فيه كل حساب في المنصة مقسّم لوحده: منتجاته وأوردراته وعملاؤه وإعداداته وموظفينه وكل حاجة. اعمله قبل أي تحديث كبير.</p>
+        
         <div><button className="btn btn-primary" disabled={!!busy} onClick={doBackup}>{busy === 'backup' ? 'بنسخ…' : 'نزّل نسخة احتياطية'}</button></div></section>
       <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold mt-0 mb-0">2) رجّع من نسخة</h3>
         <p className="muted text-sm m-0">ارفع ملف النسخة وكل حساب بيرجعله اللي ليه. بيدوّر على الحساب بالمعرّف أو بالإيميل. مفيش حاجة بتتمسح، السجلات بتتبدّل أو بتتضاف بس.</p>
@@ -8017,7 +8026,7 @@ function AdminPlans({ toast, onPending }) {
         <div className="card p-4 flex flex-col gap-2">
           <h3 className="m-0">منح كل العملاء الحاليين باقة</h3>
           <div className="flex flex-col gap-1"><b>ميزات قيد التطوير</b><p className="muted text-xs m-0">اللي تعلّمه هنا بيظهر للعملاء «🛠 قريباً» ومقفول. إنت (الأدمن) لسه شايفه وشغال عندك للتجربة.</p>{[['webhook', 'الربط مع المتجر'], ['ship', 'الشحن وربط شركات الشحن']].map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" className="selbox" aria-label={'قيد التطوير: ' + l} checked={(cfg.dev || []).includes(k)} onChange={(e) => run('cfg', async () => { const cur = cfg.dev || []; await billingCall('billing_set', { dev: e.target.checked ? [...new Set([...cur, k])] : cur.filter((x) => x !== k) }); await loadC(); }, 'اتحفظ')} />{l}</label>)}</div>
-          <p className="muted text-sm m-0">بيدي كل عميل مالوش أي اشتراك قبل كده باقة مجانية للمدة اللي تحددها. مش بيأثر على اللي عنده اشتراك.</p>
+          
           <div className="flex gap-2 flex-wrap items-end"><Field id="ge-p" label="الباقة"><select id="ge-p" className="input" value={ge.plan_id} onChange={(e) => setGe({ ...ge, plan_id: e.target.value })}><option value="">اختار…</option>{(plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
             <Field id="ge-d" label="عدد الأيام"><input id="ge-d" className="input" type="number" min="1" style={{ width: 100 }} value={ge.days} onChange={(e) => setGe({ ...ge, days: e.target.value })} /></Field>
             <button className="btn btn-primary" disabled={!ge.plan_id || busy === 'ge'} onClick={() => run('ge', async () => { const d = await billingCall('grant_existing', ge); toast('تم منح ' + d.granted + ' عميل'); }, '')}>منح</button></div>
