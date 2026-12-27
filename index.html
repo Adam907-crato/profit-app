@@ -2370,12 +2370,12 @@ function ReorderCard({ state, setState, reorder }) {
   return (
     <div className="card p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div><h3 className="font-bold">اقتراح إعادة الطلب {urgent > 0 && <span className="pill pill-returned" style={{ marginInlineStart: 6 }}>{urgent} مستعجل</span>}</h3><p className="muted text-xs m-0">بنحسب سرعة بيعك آخر 30 يوم ونقترح تطلب كام قطعة.</p></div>
+        <div><h3 className="font-bold">اقتراح إعادة الطلب {urgent > 0 && <span className="pill pill-returned" style={{ marginInlineStart: 6 }}>{urgent} مستعجل</span>}</h3></div>
         <button className="btn btn-sm" onClick={() => setOpen(!open)}>{open ? 'إخفاء' : 'عرض'}</button>
       </div>
       {open && (
         <>
-          <p className="muted text-xs m-0">الشحنة بتوصل في {st.leadDays} يوم، وبنغطي مبيعات {st.coverDays} يوم. (بتتغير من الإعدادات ← المخزون)</p>
+          
           {reorder.length === 0 ? <p className="muted text-sm m-0">المخزون كفاية دلوقتي، ومفيش حاجة لازم تطلبها. 👌 (بيظهر هنا بعد ما تسجّل أوردرات ومخزون.)</p> : (
             <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
               <thead><tr><th>المنتج</th><th>باقي</th><th>بيتباع/يوم</th><th>بيخلص بعد</th><th>اطلب</th></tr></thead>
@@ -2414,7 +2414,7 @@ function LabelsModal({ state, onClose }) {
   return (
     <Modal title="ملصقات باركود" onClose={onClose}>
       <div className="no-print flex flex-col gap-3">
-        <p className="muted text-xs m-0">اكتب عدد الملصقات لكل منتج ولون ومقاس، وبعدين اضغط طباعة. الباركود بيطلع من الـ SKU بتاع المنتج (والملصق مكتوب عليه اللون والمقاس).</p>
+        
         {all.length === 0 ? <p className="k-bad text-sm m-0">أضف منتجات الأول.</p> : (
           <div className="scroll-x" style={{ maxHeight: 280, overflowY: 'auto' }}><table className="tbl" style={{ minWidth: 420 }}>
             <thead><tr><th>المنتج</th><th>النوع</th><th>المتبقي</th><th>عدد الملصقات</th></tr></thead>
@@ -2578,7 +2578,7 @@ function StockView({ state, setState, toast }) {
         <select aria-label="سبب التسوية" className="input input-sm" style={{ width: 130 }} value={why} onChange={(e) => setWhy(e.target.value)}><option>جرد</option><option>تالف</option><option>فاقد</option><option>هدية</option></select>
         <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button>
       </div>
-      <p className="muted text-xs m-0">اكتب الكمية اللي عدّيتها فعلاً على الرف واضغط «تسوية» والنظام يظبط الفرق ويسجله.</p>
+      
       {vis.length === 0 ? <div className="card p-6 text-center muted">مفيش أصناف مطابقة.</div> : (
         <div className="card scroll-x"><table className="tbl" style={{ minWidth: 560 }}><thead><tr><th>المنتج</th><th>اللون / المقاس</th><th>المتاح</th><th>الجرد الفعلي</th><th></th></tr></thead><tbody>
           {shown.map((e) => <tr key={e.k}><td>{e.name} <span className="num muted text-xs">{e.sku}</span></td><td>{variantLabel(e.color, e.size) || '—'}</td><td><span className={'num font-bold ' + (e.rem <= 0 ? 'k-bad' : e.rem <= e.th ? 'k-warn' : '')}>{e.rem}</span>{e.rem <= 0 && <span className="pill pill-returned" style={{ marginInlineStart: 6 }}>خلص</span>}</td>
@@ -3679,7 +3679,7 @@ function ShippingTab({ state, setState, toast }) {
           <button className="btn btn-primary" onClick={addCarrier}>+ إضافة</button>
         </div>
         {carriers.length > 0 && <div className="flex gap-2 flex-wrap">{carriers.map((c) => <span key={c} className="pill pill-normal" style={{ gap: 6 }}>{c}<button aria-label={'حذف ' + c} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }} onClick={() => ask('تمسح شركة الشحن «' + c + '»؟ الأوردرات اللي عليها هتفضل بالاسم.', () => setSt({ carriers: carriers.filter((x) => x !== c) }), 'مسح')}>×</button></span>)}</div>}
-        <p className="muted text-xs m-0">بعد ما تضيف الشركات، اختار الشركة في تعديل أي أوردر، أو حدد كذا أوردر في صفحة الأوردرات وعيّن لهم الشركة مرة واحدة. حذف الشركة هنا مش بيمسحها من الأوردرات القديمة.</p>
+        
       </div>
       <div className="card p-4 flex flex-col gap-3">
         <h3 className="font-bold">أسعار الشحن للمحافظات</h3>
@@ -3711,7 +3711,7 @@ function ShippingTab({ state, setState, toast }) {
 
       <div className="card p-4 flex flex-col gap-3">
         <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div><h3 className="font-bold">أوردرات متأخرة في الشحن</h3><p className="muted text-xs m-0">أوردرات "قيد التوصيل" بقالها أكتر من {st.stuckDays} يوم. وبتظهر كمان في الجرس. (المدة من الإعدادات ← الشحن)</p></div>
+          <div><h3 className="font-bold">أوردرات متأخرة في الشحن</h3></div>
         </div>
         {stuck.length === 0 ? <p className="muted text-sm m-0">مفيش أوردرات متأخرة. 👌</p> : (
           <div className="scroll-x"><table className="tbl" style={{ minWidth: 560 }}>
@@ -3723,7 +3723,7 @@ function ShippingTab({ state, setState, toast }) {
       </div>
 
       <div className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">خسارة المرتجعات الكاملة</h3><p className="muted text-xs m-0">{rng.label} — الخسارة = رسوم المرتجع ({money(RETURN_PENALTY)} ج للأوردر، من إعدادات المرتجع) + فرق مصاريف الشحن المسجل على الأوردر.</p></div>
+        <div><h3 className="font-bold">خسارة المرتجعات الكاملة</h3></div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
           <Stat label="عدد المرتجعات"><span className="num">{rets.length}</span></Stat>
           <Stat label="رسوم المرتجع" tone="k-warn"><Money v={feeLoss} /></Stat>
@@ -3804,8 +3804,8 @@ function Customers({ state, setState, toast }) {
         </div>
         <button className="btn btn-sm" onClick={() => setTplOpen(true)}>✎ رسائل واتساب</button>
       </div>
-      <p className="muted text-xs m-0">يُنشأ ملف العميل تلقائياً من رقم الهاتف عند حفظ أي أوردر ويُدمج تحته كل أوردراته. يظهر تحذير المرتجعات العالية عند بلوغ الحد أو عند مرتجعين أو عدم رد مرتين فأكثر.</p>
-      {noPhone > 0 && <div className="alert-info text-sm">يوجد {noPhone} أوردر بدون رقم هاتف لا يظهر هنا. عدّل الأوردر وأضف بيانات العميل ليُربط بملفه.</div>}
+      
+      {noPhone > 0 && !isRest(state.settings) && <div className="alert-info text-sm">يوجد {noPhone} أوردر بدون رقم هاتف لا يظهر هنا. عدّل الأوردر وأضف بيانات العميل ليُربط بملفه.</div>}
 
       {list.length === 0 ? (
         <div className="card p-8 text-center muted">{Object.keys(index).length ? 'لا يوجد عميل مطابق للبحث.' : 'لا يوجد عملاء بعد. يُسجل العميل تلقائياً عند إضافة أول أوردر له.'}</div>
@@ -4686,7 +4686,7 @@ function ReasonsEditor({ state, setSt, toast }) {
   const add = () => { const t = label.trim(); if (!t) return toast('اكتب السبب.'); if ([...BASE_REASONS, ...customs.map((c) => c.label)].includes(t)) return toast('السبب ده موجود.'); setSt({ customReasons: [...customs, { label: t, cause }] }); setLabel(''); };
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <div><h3 className="font-bold">أسباب المرتجع</h3><p className="muted text-sm m-0">الأسباب اللي بتظهر وانت بتسجل مرتجع. كل سبب بينسب الخسارة لمسؤول (العميل، الشحن، المصنع…) عشان التقارير.</p></div>
+      <div><h3 className="font-bold">أسباب المرتجع</h3></div>
       <ul className="m-0 p-0 flex flex-col gap-1" style={{ listStyle: 'none' }}>
         {[...BASE_REASONS.map((r) => ({ label: r, cause: REASON_CAUSE[r] || 'other', base: true })), ...customs.map((c) => ({ ...c, base: false }))].map((r) => (
           <li key={r.label} className="flex items-center gap-3 flex-wrap" style={off.includes(r.label) ? { opacity: .55 } : undefined}>
@@ -4749,7 +4749,7 @@ function RolesEditor({ state, setSt, members }) {
   const del = (r) => { const n = (members || []).filter((m) => m.role_id === r.id).length; if (n) return; ask('حذف الدور "' + r.name + '"؟', () => setSt({ roles: roles.filter((x) => x.id !== r.id) }), 'حذف'); };
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <div><h3 className="font-bold">الأدوار والصلاحيات</h3><p className="muted text-sm m-0">كل دور بتحدد انت بالظبط إيه اللي يشوفه وإيه اللي يعدّله. أضف أدوار جديدة زي ما تحب. التعديل بيسري فوراً على كل موظف في الدور ده.</p></div>
+      <div><h3 className="font-bold">الأدوار والصلاحيات</h3></div>
       {roles.map((r) => {
         const n = (members || []).filter((m) => m.role_id === r.id).length;
         return (
@@ -4780,7 +4780,7 @@ const LOG_KIND = { order: 'أوردر', product: 'منتج', batch: 'مخزون'
 function ActivityLog() {
   const [rows, setRows] = useState(null); const [err, setErr] = useState('');
   useEffect(() => { Promise.resolve(sb.from('activity_log').select('id,actor_name,kind,action,label,at').order('at', { ascending: false }).limit(200)).then(({ data, error }) => { if (error) setErr(error.message); setRows(data || []); }); }, []);
-  return <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">سجل النشاط</h3><p className="muted text-sm m-0">آخر 200 تعديل أو حذف: مين ومتى.</p>
+  return <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">سجل النشاط</h3>
     {err && <div className="k-bad text-sm">{err}</div>}{rows === null ? <p className="muted">جاري التحميل…</p> : rows.length === 0 ? <p className="muted text-sm">لسه مفيش تعديلات متسجلة.</p> :
     <div className="scroll-x"><table className="tbl"><thead><tr><th>الوقت</th><th>مين</th><th>عمل إيه</th><th>في إيه</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td className="num text-sm">{new Date(r.at).toLocaleString('ar-EG')}</td><td>{r.actor_name}</td><td className={r.action === 'delete' ? 'k-bad' : ''}>{r.action === 'delete' ? 'حذف' : 'تعديل'}</td><td>{LOG_KIND[r.kind] || r.kind} {r.label}</td></tr>)}</tbody></table></div>}</section>;
 }
@@ -4811,7 +4811,7 @@ function TeamSection({ state, setSt, toast }) {
   return (
     <>
       <section className="card p-4 flex flex-col gap-3">
-        <div><h3 className="font-bold">الفريق</h3><p className="muted text-sm m-0">كل موظف بيدخل من رابط خاص بيه (رقم موبايله + كلمة سر) ويشوف الأقسام اللي دوره مسموح بيها بس.</p>
+        <div><h3 className="font-bold">الفريق</h3>
           <div className="flex gap-2 items-center flex-wrap mt-2"><code className="num text-xs" dir="ltr" style={{ wordBreak: 'break-all' }}>{staffLink()}</code><button className="btn btn-sm" onClick={() => { try { navigator.clipboard.writeText(staffLink()).then(() => toast('تم نسخ الرابط'), () => toast('انسخ الرابط يدوياً')); } catch (e) { toast('انسخ الرابط يدوياً'); } }}>نسخ رابط الموظفين</button></div></div>
         {err && <div className="k-bad text-sm" role="alert">تعذر تحميل الفريق: <span className="num" dir="ltr">{err}</span><br />لازم تشغّل ملف schema-v3.sql وتنشر دالة team-api في Supabase.</div>}
         {members === null ? <p className="muted m-0">جاري التحميل…</p> : members.length === 0 ? <p className="muted text-sm m-0">لسه مضفتش أي موظف.</p> : (
@@ -5740,7 +5740,7 @@ function ProfitBreakdown({ state, incP }) {
         <p className="muted text-xs mt-2 mb-0"><b>أقصى إعلان للأوردر</b> = متوسط ربحك من الأوردر قبل الإعلان. لو دفعت في الإعلان أكتر من كده عشان تجيب أوردر، المنتج بيخسّرك. و<b>تكلفة الأوردر</b> = الإعلان ÷ الأوردرات المسلّمة للمنتج. و<b>مبيعات/إعلان</b> أقل من 2× معناها الإعلان غالباً مش بيكسب. التقييم حسب المنتج بس، لأن الأوردرات مش بتتسجل باسم الحملة.</p>
       </div>
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div><h2 className="text-lg font-bold">أرباح الألوان والمقاسات</h2><p className="muted text-xs m-0">أنهي لون أو مقاس بيكسّبك أكتر في {rng.label}.</p></div>
+        <div><h2 className="text-lg font-bold">أرباح الألوان والمقاسات</h2></div>
         <Field id="bd-sku" label="المنتج"><select id="bd-sku" className="input" value={sku} onChange={(e) => setSku(e.target.value)}><option value="all">كل المنتجات</option>{state.products.map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}</select></Field>
       </div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
@@ -5853,7 +5853,7 @@ function Profit({ state, setState, toast }) {
             {expenses.length === 0 && <li className="muted text-sm">مفيش مصروفات ثابتة لسه.</li>}
             {expenses.map((e) => (<li key={e.id} className="flex items-center gap-2 card p-2" style={{ background: 'var(--bg)' }}><span className="flex-1">{e.name}</span><Money v={e.amount} /></li>))}
           </ul>
-          <p className="muted text-xs mt-2 mb-0">بتضيف أو تعدّل البنود دي من «المصروفات الشهرية».</p>
+          
         </div>
         <div className="card p-4 min-w-0">
           <h3 className="font-bold mb-2">رسوم المنصة / الضريبة</h3>
