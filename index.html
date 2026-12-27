@@ -2,14 +2,22 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>محاسب — mohaseb</title>
+<title>محاسب — برنامج حساب أرباح المتجر الأونلاين والمحل</title>
+<meta name="description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
+<link rel="canonical" href="https://adam907-crato.github.io/profit-app/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="محاسب — برنامج حساب أرباح المتجر الأونلاين والمحل">
+<meta property="og:description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
+<meta property="og:url" content="https://adam907-crato.github.io/profit-app/">
+<meta property="og:image" content="https://adam907-crato.github.io/profit-app/favicon-192.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "محاسب", "alternateName": "mohaseb", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "inLanguage": "ar", "url": "https://adam907-crato.github.io/profit-app/", "description": "محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم."}</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
-<script>try{var __t=localStorage.getItem('theme');if(!__t&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)__t='day';if(__t==='day')document.documentElement.setAttribute('data-theme','day');}catch(e){}</script>
 <style>
 /* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
 :root {
@@ -335,7 +343,15 @@ body.has-modal .sc-fab, body.has-modal .sc-panel { display: none; }
 
 </head>
 <body>
-<div id="root" dir="rtl" lang="ar"></div>
+<div id="root" dir="rtl" lang="ar"><main style="max-width:640px;margin:0 auto;padding:40px 16px;line-height:1.9">
+<h1>محاسب: اعرف صافي ربحك الحقيقي</h1>
+<p>أداة عربية لأصحاب المتاجر الأونلاين والمحلات والمطاعم في مصر، تحسب الربح بعد تكلفة المنتج والشحن والمرتجعات والإعلانات والمصروفات.</p>
+<h2>بتعمل إيه؟</h2>
+<ul><li>تسجيل الأوردرات ومتابعة حالتها والمرتجعات</li><li>تكلفة كل منتج والمخزون والموردين</li><li>كاشير للمحل ونظام طاولات للمطعم</li><li>تذاكر الصيانة والديون والأقساط</li><li>حضور ومرتبات الموظفين</li></ul>
+<h2>أسئلة شائعة</h2>
+<h3>تنفع لمين؟</h3><p>لأي مشروع بيبيع: أونلاين، محل، أو الاتنين.</p>
+<h3>محتاجة تسطيب؟</h3><p>لأ، بتشتغل من المتصفح على الموبايل والكمبيوتر.</p>
+<p>جاري التحميل…</p></main></div>
 
 <script type="text/babel">
 const { useState, useEffect, useMemo, useRef, useCallback, useContext } = React;
@@ -392,7 +408,7 @@ const DEFAULT_ROLES = (act) => act === 'restaurant' ? [
 ];
 const kindAllowed = (perms, kind, write) => {
   if (kind === 'settings') return !write;
-  const base = kind === 'alert' || kind === 'inbox' ? 'order' : kind; const sfx = write ? '_w' : '_r';
+  const base = kind === 'alert' || kind === 'inbox' || kind === 'held' ? 'order' : kind; const sfx = write ? '_w' : '_r';
   const p = perms || {};
   return !!(p[base + sfx] || (kind === 'customer' && p['order' + sfx]));
 };
@@ -672,7 +688,9 @@ function applyStatus(o, status, reason = '', cause = '', sub = '') {
   return { ...o, hist: hh(subStatus), statusAt: Date.now(), status, subStatus, deliveredAt: status === 'delivered' ? Date.now() : null, released: false, returnReason, returnCause };
 }
 
+const recipeCost = (recipe, ings) => Math.round((ings || []).reduce((t, g) => t + (Number((recipe || {})[g.id]) || 0) * (Number(g.cost) || 0), 0) * 100) / 100;
 const snapshotLine = (p, qty, opt = {}) => ({
+  ...(p.recipe ? { rc: p.recipe } : {}),
   sku: p.sku, name: p.name, color: opt.color || '', size: opt.size || '', batchId: opt.batchId || '', batchName: opt.batchName || '',
   qty: Number(qty) || 1, price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0,
   items: p.items.map((i) => ({ ...i })),
@@ -819,6 +837,7 @@ function migrate(raw) {
     warranty: !!x.warranty, depPay: String(x.depPay || ''), depAt: Number(x.depAt) || 0, backPay: String(x.backPay || ''), backAt: Number(x.backAt) || 0, backAmt: Number(x.backAmt) || 0, note: String(x.note || '').slice(0, 300), due: Number(x.due) || 0, orderNo: String(x.orderNo || ''), by: String(x.by || '').slice(0, 40), tech: String(x.tech || '').slice(0, 40), accessories: String(x.accessories || '').slice(0, 120), warrM: Math.max(0, Math.min(60, Number(x.warrM) || 0)),
     history: (Array.isArray(x.history) ? x.history : []).map((h) => ({ at: Number(h.at) || 0, st: String(h.st || '') })).slice(-30),
   }));
+  const held = [...new Map([...((s.settings && Array.isArray(s.settings.held)) ? s.settings.held : []), ...(Array.isArray(s.held) ? s.held : [])].filter((h) => h && typeof h === 'object' && h.id).map((h) => [h.id, h])).values()];
   const dayExp = (Array.isArray(s.dayExp) ? s.dayExp : []).filter((x) => x && x.id && Number(x.amount) > 0).map((x) => ({
     id: String(x.id), date: Number(x.date) || Date.now(), amount: round2(Number(x.amount) || 0), cat: String(x.cat || 'أخرى').slice(0, 40), note: String(x.note || '').slice(0, 200), branchId: String(x.branchId || 'main'), by: String(x.by || '').slice(0, 40),
   }));
@@ -847,7 +866,7 @@ function migrate(raw) {
     lines: (Array.isArray(x.lines) ? x.lines : []).map((l) => ({ sku: String(l.sku || ''), color: l.color || '', size: l.size || '', qty: Number(l.qty) || 0, batchId: String(l.batchId || '') })).filter((l) => l.qty > 0 && l.batchId),
   }));
   const suppliers = (Array.isArray(s.suppliers) ? s.suppliers : []).filter((x) => x && String(x.name || '').trim()).map((x) => ({ id: x.id || uid(), name: String(x.name).trim(), phone: String(x.phone || '').trim(), note: String(x.note || '').trim() }));
-  return reconcile({ v: 2, demo: !!s.demo, products, batches, suppliers, orders, ads, alerts, inbox, shifts, transfers, attendance, payroll, ledger, dayExp, rtabs, tickets, customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
+  return reconcile({ v: 2, demo: !!s.demo, products, batches, suppliers, orders, ads, alerts, inbox, shifts, transfers, attendance, payroll, ledger, dayExp, rtabs, tickets, held,  customers, settings: { riskThreshold: th, returnFee: fee, lowStock: ls,
     platformFeePct: Math.min(100, Math.max(0, Number(s.settings && s.settings.platformFeePct) || 0)), goal: Math.max(0, Number(s.settings && s.settings.goal) || 0),
     leadDays: Math.min(90, Math.max(1, Number(s.settings && s.settings.leadDays) || 10)), coverDays: Math.min(120, Math.max(7, Number(s.settings && s.settings.coverDays) || 30)),
     storeName: String((s.settings && s.settings.storeName) || '').trim().slice(0, 40), logo: (s.settings && typeof s.settings.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(s.settings.logo) && s.settings.logo.length < 80000) ? s.settings.logo : '', lastBackupAt: Number(s.settings && s.settings.lastBackupAt) || 0,
@@ -871,9 +890,10 @@ function migrate(raw) {
       : (products.length || orders.length || (s.settings && Object.keys(s.settings).length) ? DEFAULT_TEMPLATE() : DEFAULT_TEMPLATE().filter((i) => i.cat !== 'cond')).map((i) => ({ ...i, on: true })),
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
-    held: (Array.isArray(s.settings && s.settings.held) ? s.settings.held : []).filter((h) => h && typeof h === 'object' && h.id).slice(0, 20),
+    held: [],
     holidays: (s.settings && Array.isArray(s.settings.holidays) ? s.settings.holidays : []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-100),
-    ingredients: (s.settings && Array.isArray(s.settings.ingredients) ? s.settings.ingredients : []).filter((g) => g && g.id).map((g) => ({ id: String(g.id), name: String(g.name || '').slice(0, 40), unit: String(g.unit || '').slice(0, 15), qty: Number(g.qty) || 0, at: Number(g.at) || 0 })),
+    ingredients: (s.settings && Array.isArray(s.settings.ingredients) ? s.settings.ingredients : []).filter((g) => g && g.id).map((g) => ({ id: String(g.id), name: String(g.name || '').slice(0, 40), unit: String(g.unit || '').slice(0, 15), qty: Number(g.qty) || 0, at: Number(g.at) || 0, cost: Math.max(0, Number(g.cost) || 0) })),
+    attAuto: (() => { const x = (s.settings && s.settings.attAuto) || {}; return { on: !!x.on, start: /^\d\d:\d\d$/.test(x.start || '') ? x.start : '09:00', hours: Math.min(16, Math.max(1, Number(x.hours) || 8)), grace: Math.min(120, Math.max(0, Number(x.grace) || 0)), over: Math.max(0, Number(x.over) || 0), late: Math.max(0, Number(x.late) || 0) }; })(),
     restSvcInc: !(s.settings && s.settings.restSvcInc === false), restFeeInc: !(s.settings && s.settings.restFeeInc === false), restTaxInc: !!(s.settings && s.settings.restTaxInc === true),
     restSvc: Math.max(0, Math.min(100, Number(s.settings && s.settings.restSvc) || 0)), restTax: Math.max(0, Math.min(100, Number(s.settings && s.settings.restTax) || 0)),
     shipRates: (() => { const m = {}; const src = s.settings && s.settings.shipRates && typeof s.settings.shipRates === 'object' ? s.settings.shipRates : {}; Object.keys(src).forEach((k) => { const v = Number(src[k]); if (isFinite(v) && v >= 0) m[String(k).slice(0, 40)] = v; }); return m; })(), shipPayer: s.settings && s.settings.shipPayer === 'shop' ? 'shop' : 'customer',
@@ -931,13 +951,14 @@ function toRecords(s) {
   (s.ledger || []).forEach((x) => m.set('ledger:' + x.id, { kind: 'ledger', id: x.id, data: x }));
   (s.dayExp || []).forEach((x) => m.set('expense:' + x.id, { kind: 'expense', id: x.id, data: x }));
   (s.rtabs || []).forEach((x) => m.set('rtab:' + x.id, { kind: 'rtab', id: x.id, data: x }));
+  (s.held || []).forEach((x) => m.set('held:' + x.id, { kind: 'held', id: x.id, data: x }));
   (s.tickets || []).forEach((x) => m.set('ticket:' + x.id, { kind: 'ticket', id: x.id, data: x }));
   Object.keys(s.customers).forEach((ph) => m.set('customer:' + ph, { kind: 'customer', id: ph, data: s.customers[ph] }));
   m.set('settings:main', { kind: 'settings', id: 'main', data: s.settings });
   return m;
 }
 function fromRows(rows) {
-  const s = { products: [], batches: [], suppliers: [], orders: [], ads: [], alerts: [], inbox: [], shifts: [], transfers: [], attendance: [], payroll: [], ledger: [], dayExp: [], rtabs: [], tickets: [], customers: {}, settings: {} };
+  const s = { products: [], batches: [], suppliers: [], orders: [], ads: [], alerts: [], inbox: [], shifts: [], transfers: [], attendance: [], payroll: [], ledger: [], dayExp: [], rtabs: [], tickets: [], held: [], customers: {}, settings: {} };
   rows.forEach((r) => {
     if (r.kind === 'supplier') s.suppliers.push({ ...r.data, id: r.id });
     else if (r.kind === 'product') s.products.push(r.data);
@@ -954,6 +975,7 @@ function fromRows(rows) {
     else if (r.kind === 'expense') s.dayExp.push(r.data);
     else if (r.kind === 'rtab') s.rtabs.push(r.data);
     else if (r.kind === 'ticket') s.tickets.push(r.data);
+    else if (r.kind === 'held') s.held.push(r.data);
     else if (r.kind === 'customer') s.customers[r.id] = r.data;
     else if (r.kind === 'settings') s.settings = r.data;
   });
@@ -1935,7 +1957,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act, cats, ings
     if (!p.sku.trim()) return setErr('اكتب كود المنتج SKU.');
     if (skus.includes(p.sku.trim().toLowerCase())) return setErr('كود SKU مستخدم لمنتج آخر.');
     if (p.price === '' || Number(p.price) < 0) return setErr('اكتب سعر البيع.');
-    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), minStock: Math.max(0, Math.floor(Number(p.minStock) || 0)), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
+    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: act === 'restaurant' && p.autoCost ? recipeCost(p.recipe, ings) : Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), minStock: Math.max(0, Math.floor(Number(p.minStock) || 0)), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
       items: p.items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), value: Number(i.value) || 0 })) });
   };
 
@@ -1954,6 +1976,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act, cats, ings
         <div className="mt-3"><div className="text-sm font-semibold">الوصفة (كمية كل خامة للطبق الواحد)</div>
         {(ings || []).length === 0 && <div className="muted text-xs">ضيف الخامات الأول من صفحة «المخزون ← الخامات».</div>}
         {(ings || []).map((g) => <label key={g.id} className="flex gap-2 items-center mt-1 text-sm"><span style={{ width: 140 }}>{g.name} ({g.unit})</span><input type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} value={(p.recipe || {})[g.id] || ''} onChange={(e) => set('recipe', { ...(p.recipe || {}), [g.id]: e.target.value })} /></label>)}</div>
+        {(ings || []).length > 0 && <label className="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" className="selbox" checked={!!p.autoCost} onChange={(e) => set('autoCost', e.target.checked)} />احسب تكلفة الطبق من أسعار الخامات{p.autoCost ? <b className="num"> = {money(recipeCost(p.recipe, ings))} ج</b> : null}</label>}
         <datalist id="mcat-list">{[...new Set((cats || []).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist><label className="flex items-center gap-2 mt-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={!!p.out} onChange={(e) => set('out', e.target.checked)} />نفد النهارده (مايظهرش للاختيار في الطلبات)</label></div>}
       <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         {showColors && <TagInput id="p-colors" label="الألوان المتاحة (لون أو أكثر مفصولة بفاصلة)" values={p.colors} onChange={(v) => set('colors', v)} placeholder="مثال: أسود، أبيض، رمادي" />}
@@ -2466,10 +2489,10 @@ function Suppliers({ state, setState, toast }) {
 // المخزون حسب المنتج + الجرد والتسوية
 function Ingredients({ state, setState, toast }) {
   const list = state.settings.ingredients || []; const [f, setF] = useState({ name: '', unit: 'كجم', qty: '' }); const [cnt, setCnt] = useState({});
-  const save = (a) => setState((s) => ({ ...s, settings: { ...s.settings, ingredients: a } }));
+  const save = (a) => setState((s) => ({ ...s, settings: { ...s.settings, ingredients: a }, products: s.products.map((p) => (p.autoCost ? { ...p, baseCost: recipeCost(p.recipe, a) } : p)) }));
   const used = (g) => state.orders.reduce((t, o) => (o.status === 'cancelled' || o.createdAt < g.at ? t : t + o.lines.reduce((x, l) => x + (Number((l.rc || {})[g.id]) || 0) * l.qty, 0)), 0);
-  return <div className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">خامات المطعم</h3><p className="muted text-xs m-0">المتبقي = آخر جرد − استهلاك الفواتير حسب وصفة كل صنف. الوصفة للكميات بس، ومش بتغيّر تكلفة الطبق.</p>
-    {list.map((g) => { const rem = round3(g.qty - used(g)); return <div key={g.id} className="flex gap-2 items-center flex-wrap"><b style={{ minWidth: 130 }}>{g.name}</b><span className={'num ' + (rem <= 0 ? 'k-bad' : '')}>{rem} {g.unit}</span><input aria-label={'جرد ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} placeholder="الجرد الحالي" value={cnt[g.id] || ''} onChange={(e) => setCnt({ ...cnt, [g.id]: e.target.value })} /><button className="btn btn-sm" onClick={() => { if (!cnt[g.id]) return; save(list.map((x) => (x.id === g.id ? { ...x, qty: Number(cnt[g.id]) || 0, at: Date.now() } : x))); setCnt({ ...cnt, [g.id]: '' }); toast('تم تحديث الجرد'); }}>تحديث</button><button className="btn btn-sm btn-danger" onClick={() => save(list.filter((x) => x.id !== g.id))}>حذف</button></div>; })}
+  return <div className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">خامات المطعم</h3><p className="muted text-xs m-0">المتبقي = آخر جرد − استهلاك الفواتير حسب وصفة كل صنف. اكتب سعر كل خامة، وفي الصنف علّم «احسب تكلفة الطبق من الخامات». متسجلش شرا الخامات كمصروف تاني عشان ما يتخصمش مرتين.</p>
+    {list.map((g) => { const rem = round3(g.qty - used(g)); return <div key={g.id} className="flex gap-2 items-center flex-wrap"><b style={{ minWidth: 130 }}>{g.name}</b><span className={'num ' + (rem <= 0 ? 'k-bad' : '')}>{rem} {g.unit}</span><input aria-label={'جرد ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} placeholder="الجرد الحالي" value={cnt[g.id] || ''} onChange={(e) => setCnt({ ...cnt, [g.id]: e.target.value })} /><button className="btn btn-sm" onClick={() => { if (!cnt[g.id]) return; save(list.map((x) => (x.id === g.id ? { ...x, qty: Number(cnt[g.id]) || 0, at: Date.now() } : x))); setCnt({ ...cnt, [g.id]: '' }); toast('تم تحديث الجرد'); }}>تحديث</button><label className="text-sm flex items-center gap-1">سعر الـ{g.unit}<input aria-label={'سعر ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 90 }} value={g.cost || ''} onChange={(e) => save(list.map((x) => (x.id === g.id ? { ...x, cost: Math.max(0, Number(e.target.value) || 0) } : x)))} /> ج</label><button className="btn btn-sm btn-danger" onClick={() => save(list.filter((x) => x.id !== g.id))}>حذف</button></div>; })}
     <div className="flex gap-2 flex-wrap"><input aria-label="اسم الخامة" className="input input-sm" style={{ width: 160 }} placeholder="اسم الخامة" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><input aria-label="الوحدة" className="input input-sm" style={{ width: 80 }} placeholder="الوحدة" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /><input aria-label="الكمية الموجودة" type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} placeholder="الكمية" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /><button className="btn btn-sm btn-primary" onClick={() => { if (!f.name.trim()) return toast('اكتب اسم الخامة.'); save([...list, { id: uid(), name: f.name.trim(), unit: f.unit.trim(), qty: Number(f.qty) || 0, at: Date.now() }]); setF({ name: '', unit: f.unit, qty: '' }); }}>+ خامة</button></div></div>;
 }
 function StockView({ state, setState, toast }) {
@@ -5073,8 +5096,8 @@ function POS({ state, setState, toast, who, fixedBranch, canTotals, online }) {
   const hasW = state.products.some((p) => Number(p.wprice) > 0); const [whole, setWhole] = useState(false);
   const [cr, setCr] = useState({ deposit: '', n: 1, every: 30 });
   const [recv, setRecv] = useState(''); const [split, setSplit] = useState({ on: false, id: '', amt: '' });
-  const held = Array.isArray(state.settings.held) ? state.settings.held : [];
-  const saveHeld = (a) => setState((x) => ({ ...x, settings: { ...x.settings, held: a.slice(0, 20) } }));
+  const held = state.held || [];
+  const saveHeld = (a) => setState((x) => ({ ...x, held: a.slice(0, 50) }));
   const holdCart = () => { if (!cart.length) return toast('السلة فاضية.'); saveHeld([...held, { id: uid(), at: Date.now(), cart, cust, disc, whole }]); setCart([]); setCust({ name: '', phone: '' }); setDisc({ t: 'amt', v: '' }); setRecv(''); toast('الفاتورة اتعلّقت. هتلاقيها فوق في «معلّقة».'); };
   const resumeHeld = (h) => { if (cart.length) return toast('فرّغ السلة الحالية أو علّقها الأول.'); setCart(h.cart); setCust(h.cust || { name: '', phone: '' }); setDisc(h.disc || { t: 'amt', v: '' }); setWhole(!!h.whole); saveHeld(held.filter((x) => x.id !== h.id)); };
   const items = cart.map((c) => { const p0 = prod(c.sku); return { ...c, p: p0 && whole && Number(p0.wprice) > 0 ? { ...p0, price: Number(p0.wprice) } : p0 }; }).filter((c) => c.p);
@@ -5405,7 +5428,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
       )}
       {sec === 'general' && (
         <section className="card p-4">
-          <SetRow title="شكل الأداة" hint="اختار الثيم اللي مريح لعينك. بيتفتكر على جهازك."><ThemeToggle /></SetRow>
+          
           <SetRow title="الشرح السريع" hint="جولة قصيرة تشرح الأداة خطوة خطوة."><div className="flex gap-2 flex-wrap"><button className="btn btn-sm" onClick={onTour}>؟ افتح الشرح</button>{st.checklistHidden && <button className="btn btn-sm" onClick={() => setSt({ checklistHidden: false })}>رجّع قايمة "ابدأ من هنا"</button>}</div></SetRow>
                   <SetRow title="الخدمة تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على فواتير المطعم الجديدة."><input type="checkbox" className="selbox" aria-label="الخدمة تتحسب إيراد" checked={st.restSvcInc !== false} onChange={(e) => setSt({ restSvcInc: e.target.checked })} /></SetRow>
           <SetRow title="رسوم التوصيل تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على فواتير المطعم الجديدة."><input type="checkbox" className="selbox" aria-label="رسوم التوصيل تتحسب إيراد" checked={st.restFeeInc !== false} onChange={(e) => setSt({ restFeeInc: e.target.checked })} /></SetRow>
@@ -5788,13 +5811,22 @@ function absentList(state, u, ym) {
   }
   return out;
 }
+function autoHours(state, u, ym) {
+  const a = state.settings.attAuto; const r = { over: 0, late: 0, overH: 0, lateH: 0 }; if (!a || !a.on) return r;
+  const [h, m] = a.start.split(':').map(Number);
+  (state.attendance || []).filter((x) => x.uid === u && x.status === 'present' && x.inAt && String(x.date).slice(0, 7) === ym).forEach((x) => {
+    r.lateH += Math.max(0, x.inAt - new Date(x.inAt).setHours(h, m + a.grace, 0, 0)) / 3600000;
+    if (x.outAt) r.overH += Math.max(0, (x.outAt - x.inAt) / 3600000 - a.hours);
+  });
+  r.overH = round2(r.overH); r.lateH = round2(r.lateH); r.over = round2(r.overH * a.over); r.late = round2(r.lateH * a.late); return r;
+}
 function payCalc(state, u, ym) {
   const cfg = state.payroll.find((p) => p.t === 'cfg' && p.uid === u) || { salary: 0, absRule: 'none', absAmt: 0 };
   const ab = absentList(state, u, ym); const days = ab.filter((x) => !x.excused).length;
   const per = cfg.absRule === 'day' ? cfg.salary / 30 : cfg.absRule === 'fixed' ? cfg.absAmt : 0;
   const tx = state.payroll.filter((p) => p.t === 'tx' && p.uid === u && dstr(p.date).slice(0, 7) === ym);
   const sum = (ty) => round2(tx.filter((x) => x.type === ty).reduce((a, x) => a + x.amount, 0));
-  const r = { cfg, ab, absDays: days, absDed: round2(days * per), over: sum('overtime'), late: sum('late'), bonus: sum('bonus'), ded: sum('deduction'), adv: sum('advance'), paid: sum('salary'), tx };
+  const r = { cfg, ab, absDays: days, absDed: round2(days * per), auto: autoHours(state, u, ym), over: round2(sum('overtime') + autoHours(state, u, ym).over), late: round2(sum('late') + autoHours(state, u, ym).late), bonus: sum('bonus'), ded: sum('deduction'), adv: sum('advance'), paid: sum('salary'), tx };
   r.remaining = round2(cfg.salary + r.over - r.late + r.bonus - r.absDed - r.ded - r.adv - r.paid);
   return r;
 }
@@ -6037,6 +6069,9 @@ function AttendanceAdmin({ state, setState, toast }) {
             <div><SaveBtn className="btn btn-primary btn-sm" onClick={() => saveCfg(m)}>حفظ</SaveBtn></div>
           </section>); })}
       </>)}
+      {tab === 'people' && (() => { const a = st.attAuto || {}; const up = (k, v) => setSt({ attAuto: { ...a, [k]: v } }); return <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">حساب الأوفرتايم والتأخير لوحده</h3>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="selbox" checked={!!a.on} onChange={(e) => up('on', e.target.checked)} />احسبهم من الحضور والانصراف</label>
+        {a.on && <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>{[['start', 'ميعاد الحضور', 'time'], ['hours', 'ساعات الشغل في اليوم', 'number'], ['grace', 'سماح التأخير (دقيقة)', 'number'], ['over', 'سعر ساعة الأوفرتايم (ج)', 'number'], ['late', 'خصم ساعة التأخير (ج)', 'number']].map(([k, l, t]) => <Field key={k} id={'aa-' + k} label={l}><input id={'aa-' + k} type={t} min="0" className="input" value={a[k]} onChange={(e) => up(k, t === 'time' ? e.target.value : Number(e.target.value))} /></Field>)}</div>}</section>; })()}
       {tab === 'people' && <section className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">الإجازات الرسمية (مش بتتحسب غياب)</h3>
         <div className="flex gap-2 flex-wrap"><input aria-label="يوم الإجازة" type="date" className="input input-sm" style={{ width: 180 }} value={hol} onChange={(e) => setHol(e.target.value)} /><button className="btn btn-sm" onClick={() => { if (!hol) return; setSt({ holidays: [...new Set([...(st.holidays || []), hol])].sort() }); setHol(''); }}>إضافة</button></div>
         <div className="flex gap-1 flex-wrap">{(st.holidays || []).map((d) => <button key={d} className="btn btn-sm num" title="مسح" onClick={() => setSt({ holidays: st.holidays.filter((x) => x !== d) })}>{d} ✕</button>)}</div></section>}
@@ -6159,16 +6194,7 @@ function Onboarding({ initial, onDone }) {
     </div>
   );
 }
-function ThemeToggle({ compact }) {
-  const [t, setT] = useState(() => (document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night'));
-  const set = (n) => {
-    setT(n);
-    if (n === 'day') document.documentElement.setAttribute('data-theme', 'day'); else document.documentElement.removeAttribute('data-theme');
-    try { localStorage.setItem('theme', n); } catch (e) {}
-  };
-  if (compact) return <button className="btn" onClick={() => set(t === 'day' ? 'night' : 'day')} aria-label={t === 'day' ? 'التبديل للثيم الليلي' : 'التبديل للثيم النهاري'} title={t === 'day' ? 'ليلي' : 'نهاري'}>{t === 'day' ? '🌙' : '☀'}</button>;
-  return <div className="seg" role="group" aria-label="الثيم"><button className={t === 'day' ? 'on' : ''} aria-pressed={t === 'day'} onClick={() => set('day')}>☀ نهاري</button><button className={t === 'night' ? 'on' : ''} aria-pressed={t === 'night'} onClick={() => set('night')}>🌙 ليلي</button></div>;
-}
+function ThemeToggle() { return null; } // الوضع الليلي بس
 function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
   useEffect(() => {
@@ -6252,6 +6278,10 @@ const HINTS = {
 };
 
 function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
+  useEffect(() => { // نوع الجهاز بس (للإحصائيات)
+    const ua = navigator.userAgent || ''; const d = /iPhone|iPad|iPod/.test(ua) ? 'iphone' : /Android/i.test(ua) ? 'android' : 'computer';
+    Promise.resolve().then(() => sb.auth.getUser()).then(({ data }) => { if (data && data.user && (data.user.user_metadata || {}).device !== d) return sb.auth.updateUser({ data: { device: d } }); }).catch(() => {});
+  }, []);
   const { state, setState, phase, sync, syncErr, refresh, online } = useCloudStore(ownerId || userId, member ? member.role_id : null);
   const role = member ? (state.settings.roles || []).find((r) => r.id === member.role_id) : null;
   const perms = member ? (role ? role.perms : {}) : null;
@@ -6458,6 +6488,7 @@ function LegalModal({ onClose }) {
       <div className="text-sm flex flex-col gap-3" style={{ lineHeight: 1.9 }}>
         <p className="muted m-0">نسخة مبدئية. راجعها قانونياً قبل الإطلاق التجاري.</p>
         <div><b>إيه اللي بنخزّنه؟</b> بيانات المتجر اللي بتدخلها أو بتيجي من ربط المتجر: المنتجات والتكاليف والمخزون والأوردرات وبيانات العملاء (الاسم والتليفون والعنوان) والإعلانات والإعدادات، وإيميلك.</div>
+        <div><b>نوع الجهاز:</b> بنسجّل إنت فاتح من أندرويد ولا آيفون ولا كمبيوتر، عشان نحسّن الأداة.</div>
         <div><b>مين يشوفها؟</b> أنت بس من حسابك. إدارة الأداة تقدر تفتح بياناتك لأغراض الدعم الفني وحل المشاكل فقط، ومش بنبيعها ولا بنشاركها مع أي جهة تانية.</div>
         <div><b>مسؤوليتك:</b> أنت المسؤول عن صحة البيانات، وعن حقك في تخزين بيانات عملائك واستخدامها. الحسابات والأرباح المعروضة تقديرية بحسب اللي أنت مدخله، ومش بديل عن محاسب.</div>
         <div><b>حذف البيانات:</b> تقدر تطلب حذف حسابك وكل بياناتك في أي وقت من الدعم، وبيتم حذفها نهائياً.</div>
@@ -7020,6 +7051,12 @@ function AdminBackup({ toast }) {
     </div>
   );
 }
+function DeviceStats() {
+  const [d, setD] = useState(null);
+  useEffect(() => { sb.functions.invoke('stats-api', { body: {} }).then(({ data }) => setD((data && data.devices) || null)).catch(() => {}); }, []);
+  if (!d) return null;
+  return <section className="card p-4"><h3 className="font-bold mt-0">الأجهزة المستخدمة</h3><div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>{[['android', 'موبايل أندرويد'], ['iphone', 'آيفون / آيباد'], ['computer', 'كمبيوتر'], ['unknown', 'لسه ما فتحش']].map(([k, l]) => <Stat key={k} label={l}><span className="num">{d[k] || 0}</span></Stat>)}</div></section>;
+}
 function AdminOverview({ users, setPage, setQ }) {
   const nowT = Date.now(); const week = 7 * 86400000;
   const isBanned = (u) => u.banned_until && new Date(u.banned_until) > new Date();
@@ -7039,6 +7076,11 @@ function AdminOverview({ users, setPage, setQ }) {
         <Stat label="إجمالي أوردرات العملاء"><span className="num">{sum('order')}</span></Stat>
         <Stat label="إجمالي المنتجات"><span className="num">{sum('product')}</span></Stat>
       </div>
+      <section className="card p-4">
+        <h3 className="font-bold mt-0">نوع الشغل</h3>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>{[['online', 'أونلاين'], ['shop', 'محل'], ['both', 'الاتنين'], ['', 'لسه ما حددش']].map(([k, l]) => <Stat key={k} label={l}><span className="num">{users.filter((u) => !u.staff_of && (u.biz || '') === k).length}</span></Stat>)}</div>
+      </section>
+      <DeviceStats />
       <section className="card p-4">
         <h3 className="font-bold mt-0">العملاء حسب النشاط</h3>
         <div className="flex flex-wrap gap-2 mt-2">{Object.entries(users.filter((u) => !u.staff_of).reduce((m, u) => { const k = actLabel(u.activity, u.activity_name) || 'لم يحدد'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{k} · <span className="num">{n}</span></span>)}</div>
