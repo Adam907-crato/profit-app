@@ -2,12 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>محاسب — برنامج حساب أرباح المتجر الأونلاين والمحل</title>
+<title>محاسب mohaseb — برنامج حساب أرباح المتجر والمحل</title>
 <meta name="description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
 <link rel="canonical" href="https://adam907-crato.github.io/profit-app/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_EG">
-<meta property="og:title" content="محاسب — برنامج حساب أرباح المتجر الأونلاين والمحل">
+<meta property="og:site_name" content="محاسب mohaseb">
+<meta property="og:title" content="محاسب mohaseb — برنامج حساب أرباح المتجر الأونلاين والمحل">
 <meta property="og:description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
 <meta property="og:url" content="https://adam907-crato.github.io/profit-app/">
 <meta property="og:image" content="https://adam907-crato.github.io/profit-app/favicon-192.png">
@@ -22,18 +23,18 @@
 /* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
 :root {
   /* أسود وأخضر */
-  --bg: #000000;
-  --surface: #0a0f0b;
-  --raised: #131c15;
-  --line: #1f3325;
-  --fg: #f1f7f2;
-  --muted: #a3bcaa;
-  --accent: #22c55e;
-  --accent-ink: #03140a;
-  --good: #4ade80;
+  --bg: #0c100e;
+  --surface: #131916;
+  --raised: #1b231f;
+  --line: #2a362f;
+  --fg: #e4ebe7;
+  --muted: #9dada3;
+  --accent: #46bd7d;
+  --accent-ink: #05160d;
+  --good: #72d29c;
   --pending: #b494ff;
   --fund: #2dd4bf;
-  --bad: #ff6b7f;
+  --bad: #f27d8b;
   --on-bad: #2a0710;
   --warn: #fbbf24;
   --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -85,6 +86,10 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .nav-btn:hover { color: var(--fg); background: var(--raised); }
 .nav-btn.on { color: var(--accent-ink); background: var(--accent); }
 .nav-btn.on span { opacity: 1; }
+.rate-pop { position: fixed; z-index: 60; bottom: 90px; left: 14px; width: min(320px, calc(100vw - 28px)); box-shadow: 0 12px 32px -8px #000; }
+.ing-box { border: 1px solid var(--line); background: var(--raised); border-radius: 12px; padding: 12px; }
+.ing-f { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
+.ing-qty { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .selbox { width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
 .rbar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 60px; }
 .rbar > div { height: 100%; border-radius: 99px; }
@@ -334,7 +339,7 @@ body.has-modal .sc-fab, body.has-modal .sc-panel { display: none; }
 <h3>تنفع لمين؟</h3><p>لأي مشروع بيبيع: أونلاين، محل، أو الاتنين.</p>
 <h3>محتاجة تسطيب؟</h3><p>لأ، بتشتغل من المتصفح على الموبايل والكمبيوتر.</p>
 </main></noscript>
-<div id="root" dir="rtl" lang="ar"><div style="min-height:100vh;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center"><svg width="72" height="72" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#34d36f"/></linearGradient><linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e"/><stop offset="1" stop-color="#15803d"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16a34a"/><stop offset="1" stop-color="#14532d"/></linearGradient></defs><polygon points="32,5 56,19 32,33 8,19" fill="url(#t)"/><polygon points="8,19 32,33 32,60 8,46" fill="url(#l)"/><polygon points="56,19 32,33 32,60 56,46" fill="url(#r)"/><polygon fill="#fff" fill-opacity=".92" points="12,40.33 16,42.67 16,48.67 12,46.33"/><polygon fill="#fff" fill-opacity=".92" points="19,38.42 23,40.75 23,52.75 19,50.42"/><polygon fill="#fff" fill-opacity=".92" points="26,36.50 30,38.83 30,56.83 26,54.50"/><polyline points="38,44 44,37 49,40 54,30" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="opacity:.7">جاري التحميل…</span></div></div>
+<div id="root" dir="rtl" lang="ar"><div style="min-height:100vh;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center"><svg width="72" height="72" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#34d36f"/></linearGradient><linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46bd7d"/><stop offset="1" stop-color="#15803d"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16a34a"/><stop offset="1" stop-color="#14532d"/></linearGradient></defs><polygon points="32,5 56,19 32,33 8,19" fill="url(#t)"/><polygon points="8,19 32,33 32,60 8,46" fill="url(#l)"/><polygon points="56,19 32,33 32,60 56,46" fill="url(#r)"/><polygon fill="#fff" fill-opacity=".92" points="12,40.33 16,42.67 16,48.67 12,46.33"/><polygon fill="#fff" fill-opacity=".92" points="19,38.42 23,40.75 23,52.75 19,50.42"/><polygon fill="#fff" fill-opacity=".92" points="26,36.50 30,38.83 30,56.83 26,54.50"/><polyline points="38,44 44,37 49,40 54,30" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="opacity:.7">جاري التحميل…</span></div></div>
 
 <script type="text/babel">
 const { useState, useEffect, useMemo, useRef, useCallback, useContext } = React;
@@ -874,6 +879,7 @@ function migrate(raw) {
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
     held: [],
+    seenAl: (s.settings && Array.isArray(s.settings.seenAl) ? s.settings.seenAl : []).map(String).slice(-500),
     holidays: (s.settings && Array.isArray(s.settings.holidays) ? s.settings.holidays : []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-100),
     ingredients: (s.settings && Array.isArray(s.settings.ingredients) ? s.settings.ingredients : []).filter((g) => g && g.id).map((g) => ({ id: String(g.id), name: String(g.name || '').slice(0, 40), unit: String(g.unit || '').slice(0, 15), qty: Number(g.qty) || 0, at: Number(g.at) || 0, cost: Math.max(0, Number(g.cost) || 0) })),
     attAuto: (() => { const x = (s.settings && s.settings.attAuto) || {}; return { on: !!x.on, start: /^\d\d:\d\d$/.test(x.start || '') ? x.start : '09:00', hours: Math.min(16, Math.max(1, Number(x.hours) || 8)), grace: Math.min(120, Math.max(0, Number(x.grace) || 0)), over: Math.max(0, Number(x.over) || 0), late: Math.max(0, Number(x.late) || 0) }; })(),
@@ -1443,27 +1449,34 @@ function SelBar({ s, ids, children }) {
 function NotifBell({ state, setState, owner }) {
   const [open, setOpen] = useState(false);
   const [flt, setFlt] = useState('all');
-  const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, owner]);
+  const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, state.tickets, state.rtabs, state.shifts, owner]);
+  // صاحب الحساب بيتحفظ مع إعداداته (يظهر على كل أجهزته)، والموظف على جهازه
+  const [localSeen, setLocalSeen] = useState(() => { try { return JSON.parse(localStorage.getItem('seenAl') || '[]'); } catch (e) { return []; } });
+  const seen = new Set(owner ? state.settings.seenAl || [] : localSeen);
+  const unseen = items.filter((x) => !seen.has(x.id)).length;
+  const markSeen = (ids) => { const a = items.map((x) => x.id).filter((id) => seen.has(id) || ids.includes(id)); if (owner) setState((st) => ({ ...st, settings: { ...st.settings, seenAl: a } })); else { setLocalSeen(a); try { localStorage.setItem('seenAl', JSON.stringify(a)); } catch (e) {} } };
   const cnt = (t) => items.filter((x) => x.type === t).length;
-  const shown = items.filter((x) => flt === 'all' || x.type === flt);
+  const shown = items.filter((x) => flt === 'all' || x.type === flt).sort((a, b) => seen.has(a.id) - seen.has(b.id));
   const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rep', 'صيانة', cnt('rep')], ['tab', 'طلبات مفتوحة', cnt('tab')], ['shift', 'الوردية', cnt('shift')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
   const TY = { rep: ['صيانة متأخرة', 'pill-noanswer'], tab: ['طلب مفتوح', 'pill-noanswer'], shift: ['الوردية', 'pill-returned'], staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات، عددها ' + items.length} style={{ position: 'relative' }}>
+      <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات الجديدة: ' + unseen} style={{ position: 'relative' }}>
         <span aria-hidden="true">🔔</span>
-        {items.length > 0 && <span className="num" style={{ position: 'absolute', top: -6, insetInlineEnd: -6, background: 'var(--bad)', color: '#fff', borderRadius: 99, minWidth: 20, height: 20, fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{items.length}</span>}
+        {unseen > 0 && <span className="num" style={{ position: 'absolute', top: -6, insetInlineEnd: -6, background: 'var(--bad)', color: '#fff', borderRadius: 99, minWidth: 20, height: 20, fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{unseen}</span>}
       </button>
       {open && (
         <Modal title="الإشعارات" onClose={() => setOpen(false)}>
           <div className="seg mb-3" role="group" aria-label="فلتر الإشعارات" style={{ flexWrap: 'wrap' }}>
             {chips.map(([k, l, n]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} ({n})</button>)}
           </div>
+          {unseen > 0 && <div className="mb-2"><button className="btn btn-sm" onClick={() => markSeen(items.map((x) => x.id))}>✓ شفت الكل</button></div>}
           {shown.length === 0 ? <p className="muted text-sm">لا توجد إشعارات.</p> : (
             <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
               {shown.map((a) => (
-                <li key={a.id} className="card p-3 flex items-start justify-between gap-2" style={{ background: 'var(--bg)' }}>
+                <li key={a.id} className="card p-3 flex items-start justify-between gap-2" style={{ background: 'var(--bg)', opacity: seen.has(a.id) ? .55 : 1 }}>
                   <div className="min-w-0"><span className={'pill ' + TY[a.type][1]}>{TY[a.type][0]}</span><div className="text-sm mt-1">{a.text}</div>{a.at > 0 && <div className="num muted text-xs mt-1">{fmtDate(a.at)}</div>}</div>
+                  {seen.has(a.id) ? <span className="muted text-xs">✓ شفته</span> : <button className="btn btn-sm" onClick={() => markSeen([a.id])}>شفته</button>}
                   {(a.type === 'rejected' || a.type === 'info') && <button className="btn btn-sm" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>حذف</button>}
                 </li>))}
             </ul>
@@ -1964,8 +1977,8 @@ function ProductForm({ initial, onSave, onClose, skus, template, act, cats, ings
         {(p.addons || []).map((a, i) => <div key={i} className="flex gap-2 mt-1"><input aria-label="اسم الإضافة" className="input input-sm" placeholder="اسم الإضافة" value={a.name} onChange={(e) => set('addons', p.addons.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /><input aria-label="سعر الإضافة" type="number" min="0" className="input input-sm" style={{ width: 100 }} placeholder="السعر" value={a.price} onChange={(e) => set('addons', p.addons.map((x, k) => (k === i ? { ...x, price: e.target.value } : x)))} /><button type="button" className="btn btn-sm btn-danger" onClick={() => set('addons', p.addons.filter((_, k) => k !== i))}>✕</button></div>)}
         <button type="button" className="btn btn-sm mt-1" onClick={() => set('addons', [...(p.addons || []), { name: '', price: '' }])}>+ إضافة</button></div>
         <div className="mt-3"><div className="text-sm font-semibold">الوصفة (كمية كل خامة للطبق الواحد)</div>
-        {(ings || []).length === 0 && <div className="muted text-xs">ضيف الخامات وأسعارها من تحت في صفحة المنيو والتكاليف، وارجع للصنف.</div>}
-        {(ings || []).map((g) => <label key={g.id} className="flex gap-2 items-center mt-1 text-sm"><span style={{ width: 140 }}>{g.name} ({g.unit})</span><input type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} value={(p.recipe || {})[g.id] || ''} onChange={(e) => set('recipe', { ...(p.recipe || {}), [g.id]: e.target.value })} /></label>)}</div>
+        {(ings || []).length === 0 && <div className="muted text-xs">ضيف الخامات وأسعارها من الإعدادات ← تكلفة الطبق، وارجع للصنف.</div>}
+        {(ings || []).map((g) => <div key={g.id} className="flex gap-2 items-center flex-wrap mt-2 text-sm"><span style={{ width: 140 }}>{g.name}</span><QtyIn unit={g.unit} label={'كمية ' + g.name} value={(p.recipe || {})[g.id] || ''} onChange={(v) => set('recipe', { ...(p.recipe || {}), [g.id]: v })} /></div>)}</div>
         {(ings || []).length > 0 && <label className="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" className="selbox" checked={!!p.autoCost} onChange={(e) => set('autoCost', e.target.checked)} />احسب تكلفة الطبق من أسعار الخامات{p.autoCost ? <b className="num"> = {money(recipeCost(p.recipe, ings))} ج</b> : null}</label>}
         <datalist id="mcat-list">{[...new Set((cats || []).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist><label className="flex items-center gap-2 mt-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={!!p.out} onChange={(e) => set('out', e.target.checked)} />نفد النهارده (مايظهرش للاختيار في الطلبات)</label></div>}
       <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
@@ -2477,13 +2490,44 @@ function Suppliers({ state, setState, toast }) {
 }
 
 // المخزون حسب المنتج + الجرد والتسوية
+const ING_TYPES = { 'كيلو': ['جرام', 1000], 'لتر': ['مللي', 1000] };
+const ingUnit = (u) => (['كجم', 'كيلوجرام', 'ك'].includes(u) ? 'كيلو' : u);
+const round6 = (n) => Math.round(n * 1e6) / 1e6;
+// حقل كمية: يكتب بالجرام أو الكيلو ويتخزن بوحدة الخامة
+function QtyIn({ unit, value, onChange, label, width }) {
+  const t = ING_TYPES[ingUnit(unit)]; const [small, setSmall] = useState(!!t);
+  const f = t && small ? t[1] : 1;
+  return <span className="ing-qty"><input aria-label={label} type="number" min="0" step="any" inputMode="decimal" className="input input-sm" style={{ width: width || 100 }} value={value === '' || value === undefined || value === null ? '' : round6(value * f)} onChange={(e) => onChange(e.target.value === '' ? '' : round6((Number(e.target.value) || 0) / f))} />
+    {t ? <span className="seg" role="group" aria-label={'وحدة ' + label}>{[[true, t[0]], [false, ingUnit(unit)]].map(([v, l]) => <button type="button" key={l} className={small === v ? 'on' : ''} aria-pressed={small === v} onClick={() => setSmall(v)}>{l}</button>)}</span> : <span className="muted text-xs">{unit}</span>}</span>;
+}
+const qtyText = (n, unit) => { const u = ingUnit(unit); const t = ING_TYPES[u]; return t && Math.abs(n) < 1 && n !== 0 ? Math.round(n * t[1]) + ' ' + t[0] : round3(n) + ' ' + u; };
 function Ingredients({ state, setState, toast }) {
-  const list = state.settings.ingredients || []; const [f, setF] = useState({ name: '', unit: 'كجم', qty: '' }); const [cnt, setCnt] = useState({});
+  const ask = useContext(ConfirmCtx);
+  const list = state.settings.ingredients || []; const [f, setF] = useState({ name: '', unit: 'كيلو', qty: '', cost: '' }); const [cnt, setCnt] = useState({});
   const save = (a) => setState((s) => ({ ...s, settings: { ...s.settings, ingredients: a }, products: s.products.map((p) => (p.autoCost ? { ...p, baseCost: recipeCost(p.recipe, a) } : p)) }));
+  const patch = (id, v) => save(list.map((x) => (x.id === id ? { ...x, ...v } : x)));
   const used = (g) => state.orders.reduce((t, o) => (o.status === 'cancelled' || o.createdAt < g.at ? t : t + o.lines.reduce((x, l) => x + (Number((l.rc || {})[g.id]) || 0) * l.qty, 0)), 0);
-  return <div className="card p-4 flex flex-col gap-2"><h3 className="font-bold m-0">تكلفة الطبق: خامات المطعم</h3><p className="muted text-xs m-0">المتبقي = آخر جرد − استهلاك الفواتير حسب وصفة كل صنف. اكتب سعر كل خامة، وفي الصنف علّم «احسب تكلفة الطبق من الخامات». متسجلش شرا الخامات كمصروف تاني عشان ما يتخصمش مرتين.</p>
-    {list.map((g) => { const rem = round3(g.qty - used(g)); return <div key={g.id} className="flex gap-2 items-center flex-wrap"><b style={{ minWidth: 130 }}>{g.name}</b><span className={'num ' + (rem <= 0 ? 'k-bad' : '')}>{rem} {g.unit}</span><input aria-label={'جرد ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} placeholder="الجرد الحالي" value={cnt[g.id] || ''} onChange={(e) => setCnt({ ...cnt, [g.id]: e.target.value })} /><button className="btn btn-sm" onClick={() => { if (!cnt[g.id]) return; save(list.map((x) => (x.id === g.id ? { ...x, qty: Number(cnt[g.id]) || 0, at: Date.now() } : x))); setCnt({ ...cnt, [g.id]: '' }); toast('تم تحديث الجرد'); }}>تحديث</button><label className="text-sm flex items-center gap-1">سعر الـ{g.unit}<input aria-label={'سعر ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 90 }} value={g.cost || ''} onChange={(e) => save(list.map((x) => (x.id === g.id ? { ...x, cost: Math.max(0, Number(e.target.value) || 0) } : x)))} /> ج</label><button className="btn btn-sm btn-danger" onClick={() => save(list.filter((x) => x.id !== g.id))}>حذف</button></div>; })}
-    <div className="flex gap-2 flex-wrap"><input aria-label="اسم الخامة" className="input input-sm" style={{ width: 160 }} placeholder="اسم الخامة" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><input aria-label="الوحدة" className="input input-sm" style={{ width: 80 }} placeholder="الوحدة" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /><input aria-label="الكمية الموجودة" type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} placeholder="الكمية" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /><button className="btn btn-sm btn-primary" onClick={() => { if (!f.name.trim()) return toast('اكتب اسم الخامة.'); save([...list, { id: uid(), name: f.name.trim(), unit: f.unit.trim(), qty: Number(f.qty) || 0, at: Date.now() }]); setF({ name: '', unit: f.unit, qty: '' }); }}>+ خامة</button></div></div>;
+  const add = () => { if (!f.name.trim()) return toast('اكتب اسم الخامة.'); save([...list, { id: uid(), name: f.name.trim(), unit: f.unit, qty: Number(f.qty) || 0, cost: Math.max(0, Number(f.cost) || 0), at: Date.now() }]); setF({ name: '', unit: f.unit, qty: '', cost: '' }); toast('اتضافت الخامة'); };
+  return <section className="card p-4 flex flex-col gap-3"><div><h3 className="font-bold m-0">تكلفة الطبق: خامات المطعم</h3><p className="muted text-xs mt-1 mb-0">ضيف كل خامة وسعرها، وبعدين افتح الصنف من «المنيو والتكاليف» واكتب وصفته. متسجلش شرا الخامات كمصروف تاني عشان ما يتخصمش مرتين.</p></div>
+    <div className="ing-box flex flex-col gap-3">
+      <div className="font-semibold text-sm">+ خامة جديدة</div>
+      <div className="flex gap-3 flex-wrap items-end">
+        <label className="ing-f">الاسم<input className="input input-sm" style={{ width: 170 }} placeholder="مثال: جبنة موتزاريلا" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+        <label className="ing-f">بتتحسب بـ<select className="input input-sm" style={{ width: 130 }} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value, qty: '' })}><option value="كيلو">كيلو / جرام</option><option value="لتر">لتر / مللي</option><option value="قطعة">قطعة</option></select></label>
+        <div className="ing-f">الكمية اللي عندك<QtyIn key={f.unit} unit={f.unit} label="الكمية" value={f.qty} onChange={(v) => setF({ ...f, qty: v })} /></div>
+        <label className="ing-f">سعر الـ{f.unit} (ج)<input type="number" min="0" step="any" className="input input-sm" style={{ width: 110 }} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} /></label>
+        <button type="button" className="btn btn-sm btn-primary" onClick={add}>إضافة</button>
+      </div>
+    </div>
+    {list.length === 0 && <p className="muted text-sm m-0 text-center">لسه مفيش خامات.</p>}
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+      {list.map((g) => { const rem = g.qty - used(g); return <div key={g.id} className="ing-box flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2"><b>{g.name}</b><button type="button" className="btn btn-sm btn-danger" aria-label={'حذف ' + g.name} onClick={() => ask('تحذف خامة «' + g.name + '»؟', () => save(list.filter((x) => x.id !== g.id)), 'حذف')}>حذف</button></div>
+        <div className="flex items-baseline justify-between gap-2"><span className="muted text-xs">المتبقي</span><b className={'num text-xl ' + (rem <= 0 ? 'k-bad' : 'k-accent')}>{qtyText(rem, g.unit)}</b></div>
+        <label className="flex items-center justify-between gap-2 text-sm">سعر الـ{ingUnit(g.unit)}<span><input aria-label={'سعر ' + g.name} type="number" min="0" step="any" className="input input-sm" style={{ width: 100 }} value={g.cost || ''} onChange={(e) => patch(g.id, { cost: Math.max(0, Number(e.target.value) || 0) })} /> ج</span></label>
+        <div className="ing-f">جرد: الموجود فعلاً دلوقتي<span className="flex gap-2 flex-wrap items-center"><QtyIn unit={g.unit} label={'جرد ' + g.name} value={cnt[g.id]} onChange={(v) => setCnt((c) => ({ ...c, [g.id]: v }))} width={90} /><button type="button" className="btn btn-sm" onClick={() => { if (cnt[g.id] === undefined || cnt[g.id] === '') return toast('اكتب الكمية الأول.'); patch(g.id, { qty: Number(cnt[g.id]) || 0, at: Date.now() }); setCnt((c) => ({ ...c, [g.id]: '' })); toast('تم تحديث الجرد'); }}>تحديث</button></span></div>
+      </div>; })}
+    </div></section>;
 }
 function StockView({ state, setState, toast }) {
   const ask = useContext(ConfirmCtx);
@@ -4407,7 +4451,34 @@ function DeliverModal({ t, state, setState, toast, who, onClose }) {
     </Modal>
   );
 }
-const FB_KINDS = [['missing', 'محتاج حاجة ومش لاقيها'], ['dislike', 'حاجة مش عاجباني'], ['idea', 'فكرة'], ['problem', 'مشكلة']];
+const FB_KINDS = [['missing', 'محتاج حاجة ومش لاقيها'], ['dislike', 'حاجة مش عاجباني'], ['idea', 'فكرة'], ['problem', 'مشكلة'], ['review', 'رأيه في الأداة']];
+// سؤال «الأداة ماشية معاك؟»: من تاني يوم استخدام، بعد 3 دقايق، ومرة كل شهر بالكتير
+function RatePrompt({ userId, email, activity, toast }) {
+  const [show, setShow] = useState(false); const [bad, setBad] = useState(false); const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
+  const key = 'rate:' + userId;
+  const put = (v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
+  useEffect(() => {
+    let v; try { v = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return; }
+    if (!v) return put({ first: Date.now(), asked: 0 });
+    if (Date.now() - v.first < 864e5 || Date.now() - v.asked < 30 * 864e5) return;
+    const t = setTimeout(() => setShow(true), 180000); return () => clearTimeout(t);
+  }, [userId]);
+  const close = () => { put({ first: Date.now() - 864e5, asked: Date.now() }); setShow(false); };
+  const send = async (msg) => {
+    setBusy(true);
+    const { error } = await sb.from('feedback').insert({ user_id: userId, email: email || '', kind: 'review', text: msg.slice(0, 2000), activity: activity || '' });
+    setBusy(false);
+    if (error) return toast('تعذر الإرسال: ' + error.message);
+    close(); toast('شكراً ليك 🙏');
+  };
+  if (!show) return null;
+  return <div className="card p-4 flex flex-col gap-2 no-print rate-pop" role="dialog" aria-label="رأيك في محاسب">
+    <b>محاسب ماشي معاك كويس؟</b>
+    {bad ? <><textarea className="input" rows={3} maxLength={1900} aria-label="إيه اللي مضايقك" placeholder="قولنا إيه اللي مش عاجبك…" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex gap-2"><button className="btn btn-sm btn-primary" disabled={busy || text.trim().length < 3} onClick={() => send('👎 ' + text.trim())}>إرسال</button><button className="btn btn-sm" onClick={close}>إلغاء</button></div></>
+      : <div className="flex gap-2 flex-wrap"><button className="btn btn-sm btn-primary" disabled={busy} onClick={() => send('👍 الأداة تمام')}>تمام 👍</button><button className="btn btn-sm" onClick={() => setBad(true)}>فيه حاجة مضايقاني</button><button className="btn btn-sm" onClick={close}>بعدين</button></div>}
+  </div>;
+}
 function FeedbackPage({ userId, email, activity, toast }) {
   const [kind, setKind] = useState('missing'); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [mine, setMine] = useState([]);
   const load = async () => { try { const { data } = await sb.from('feedback').select('id,kind,text,status,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(20); setMine(data || []); } catch (e) {} };
@@ -4424,7 +4495,7 @@ function FeedbackPage({ userId, email, activity, toast }) {
     <div className="flex flex-col gap-4 max-w-3xl">
       <section className="card p-4 flex flex-col gap-3">
         <div><h3 className="font-bold">الناس بتقول إيه</h3><p className="muted text-sm m-0">اكتب اللي محتاجه ومش لاقيه في المنصة، أو اللي مش عاجبك.</p></div>
-        <div className="seg" role="group" aria-label="نوع الملاحظة" style={{ flexWrap: 'wrap' }}>{FB_KINDS.map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
+        <div className="seg" role="group" aria-label="نوع الملاحظة" style={{ flexWrap: 'wrap' }}>{FB_KINDS.filter(([k]) => k !== 'review').map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
         <textarea className="input" rows={4} maxLength={2000} aria-label="ملاحظتك" placeholder="اكتب هنا…" value={text} onChange={(e) => setText(e.target.value)} />
         <div><button className="btn btn-primary" disabled={busy} onClick={send}>إرسال</button></div>
       </section>
@@ -4521,7 +4592,7 @@ function ProfilePage({ profile, email, toast, onLogout, isMember }) {
   );
 }
 
-const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['branches', 'الفروع', '📍'], ['pos', 'الكاشير', '▣'], ['team', 'الفريق والأدوار', '👥'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
+const SET_SECS = [['business', 'نشاطي', '🏪'], ['general', 'عام', '🎨'], ['dish', 'تكلفة الطبق', '🍽'], ['accounting', 'المحاسبة', '＄'], ['statuses', 'الحالات', '🏷'], ['costs', 'خانات المصاريف', '🧾'], ['inventory', 'المخزون', '▦'], ['branches', 'الفروع', '📍'], ['pos', 'الكاشير', '▣'], ['team', 'الفريق والأدوار', '👥'], ['shipping', 'الشحن والتواصل', '⛟'], ['connect', 'ربط المتجر', '🔗'], ['data', 'النسخ والبيانات', '🗄']];
 function SetRow({ title, hint, children }) {
   return <div className="row-set"><div className="min-w-0" style={{ flex: '1 1 240px' }}><div className="font-semibold">{title}</div>{hint && <div className="muted text-xs mt-1">{hint}</div>}</div><div>{children}</div></div>;
 }
@@ -5358,7 +5429,7 @@ function PosSettings({ state, setSt, toast }) {
 
 function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const ask = useContext(ConfirmCtx);
-  const [sec, setSec] = useState('business');
+  const [sec, setSec] = useState(() => { const w = window.__sec; window.__sec = ''; return w || 'business'; });
   const [waOpen, setWaOpen] = useState(false);
   const fileRef = useRef(null);
   const st = state.settings; const setSt = (p) => setState((x) => ({ ...x, settings: { ...x.settings, ...p } }));
@@ -5417,7 +5488,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
-        {SET_SECS.filter(([k]) => (k !== 'connect' || (st.eo && st.biz !== 'shop')) && (k !== 'team' || st.staff) && (k !== 'branches' || (st.branches && st.biz !== 'online')) && (k !== 'pos' || st.biz !== 'online')).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
+        {SET_SECS.filter(([k]) => (k !== 'dish' || isRest(st)) && (k !== 'connect' || (st.eo && st.biz !== 'shop')) && (k !== 'team' || st.staff) && (k !== 'branches' || (st.branches && st.biz !== 'online')) && (k !== 'pos' || st.biz !== 'online')).map(([k, l, ic]) => <button key={k} role="tab" aria-selected={sec === k} className={'sec-btn ' + (sec === k ? 'on' : '')} onClick={() => setSec(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
       </div>
       <p className="muted text-xs m-0">أي تعديل هنا بيتحفظ تلقائياً.</p>
 
@@ -5442,6 +5513,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="بشتري من موردين / مصانع" hint="بيظهر قسم الموردين."><input type="checkbox" className="selbox" aria-label="بشتري من موردين" checked={st.suppliers} onChange={(e) => setSt({ suppliers: e.target.checked })} /></SetRow>
         </section>
       )}
+      {sec === 'dish' && isRest(st) && <Ingredients state={state} setState={setState} toast={toast} />}
       {sec === 'general' && (
         <section className="card p-4">
           
@@ -5788,7 +5860,7 @@ const TOUR = [
   ['جاهز؟ 🚀', 'ابدأ بإضافة أول منتج. ولو احتجت الشرح تاني، اضغط "؟ شرح سريع" من القايمة.'],
 ];
 function TourModal({ onClose, onFinish, rest }) {
-  const tour = rest ? TOUR.map((x, k) => (k === 2 ? ['2) احسب تكلفة الطبق', 'من "المنيو والتكاليف" سجّل خامات المطعم وأسعارها، وضيف وصفة لكل طبق، والتكلفة تتحسب لوحدها.'] : k === 3 ? ['3) سجّل طلباتك', 'من "الطاولات والطلبات" افتح طلب، ضيف الأصناف، وحاسب. وكل الطلبات المقفولة هتلاقيها في "الأوردرات".'] : x)) : TOUR;
+  const tour = rest ? TOUR.map((x, k) => (k === 2 ? ['2) احسب تكلفة الطبق', 'من "الإعدادات ← تكلفة الطبق" سجّل الخامات وأسعارها، وبعدين ضيف وصفة لكل طبق من "المنيو والتكاليف"، والتكلفة تتحسب لوحدها.'] : k === 3 ? ['3) سجّل طلباتك', 'من "الطاولات والطلبات" افتح طلب، ضيف الأصناف، وحاسب. وكل الطلبات المقفولة هتلاقيها في "الأوردرات".'] : x)) : TOUR;
   const [i, setI] = useState(0); const last = i === tour.length - 1;
   return (
     <Modal title="شرح سريع" onClose={onClose} narrow>
@@ -6108,7 +6180,7 @@ function StartCard({ state, setState, go }) {
   const st = state.settings;
   const steps = [
     [state.products.length > 0, 'أضف أول منتج', 'اكتب سعر البيع والتكلفة', 'products'],
-    isRest(st) ? [(st.ingredients || []).length > 0, 'سجّل خامات المطعم', 'سعر كل خامة عشان تكلفة الطبق تتحسب', 'products'] : [state.batches.length > 0, 'سجّل مخزونك', 'الكميات اللي اشتريتها وسعر القطعة', 'inventory'],
+    isRest(st) ? [(st.ingredients || []).length > 0, 'سجّل خامات المطعم', 'سعر كل خامة عشان تكلفة الطبق تتحسب', 'settings'] : [state.batches.length > 0, 'سجّل مخزونك', 'الكميات اللي اشتريتها وسعر القطعة', 'inventory'],
     isRest(st) ? [state.orders.length > 0, 'اقفل أول طلب', 'من الطاولات أو التيك أواي', 'rest'] : [state.orders.length > 0, 'أضف أول أوردر', 'بإيدك، أو من Excel، أو اربط متجرك', 'orders'],
     [state.ads.length > 0 || (st.expenses || []).length > 0, 'سجّل إعلان أو مصروف ثابت', 'عشان ربحك النهائي يبقى حقيقي', 'profit'],
     ...(st.biz !== 'online' && !isRest(st) ? [[state.orders.some((o) => o.channel === 'pos'), 'جرّب الكاشير', 'افتح وردية وبيع أول فاتورة', 'pos']] : []),
@@ -6135,7 +6207,7 @@ function StartCard({ state, setState, go }) {
           <li key={t} className="flex items-center gap-3 flex-wrap">
             <span aria-hidden="true" className={ok ? 'k-good' : 'muted'} style={{ fontSize: 20 }}>{ok ? '✔' : '○'}</span>
             <span className="flex-1 min-w-0"><span className={'font-semibold ' + (ok ? 'muted' : '')} style={ok ? { textDecoration: 'line-through' } : undefined}>{t}</span><span className="muted text-xs block">{d}</span></span>
-            {!ok && <button className="btn btn-sm btn-primary" onClick={() => go(to)}>ابدأ</button>}
+            {!ok && <button className="btn btn-sm btn-primary" onClick={() => { if (to === 'settings' && t.includes('خامات')) window.__sec = 'dish'; go(to); }}>ابدأ</button>}
           </li>))}
       </ul>
     </div>
@@ -6451,7 +6523,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
           {rtab === '__dev' && <DevNotice title={((NAV.find((n) => n[0] === tab) || [])[1]) || 'الميزة دي'} />}
           {rtab === '__lock' && <FeaturePreview k={tab} bill={bill} go={setTab} />}
           {rtab === 'dash' && <Dashboard state={state} setState={setState} toast={toast} per={per} setPer={setPer} go={member ? null : setTab} canResolve={!member} />}
-          {rtab === 'products' && <><Products state={state} setState={setState} toast={toast} />{isRest(state.settings) && !member && <Ingredients state={state} setState={setState} toast={toast} />}</>}
+          {rtab === 'products' && <><Products state={state} setState={setState} toast={toast} /></>}
           {rtab === 'att' && (member ? <AttendanceMe state={state} setState={setState} toast={toast} userId={userId} name={(profile && profile.name) || member.name || ''} branchId={(state.settings.memberBranch || {})[userId] || 'main'} /> : <AttendanceAdmin state={state} setState={setState} toast={toast} />)}
           {rtab === 'inventory' && <Inventory state={state} setState={setState} toast={toast} who={(profile && profile.name) || ''} canTransfer={!member || !!perms.transfer_w} />}
           {rtab === 'profit' && <Profit state={state} setState={setState} toast={toast} />}
@@ -6480,6 +6552,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         {!member && tour && state.settings.onboarded && <TourModal rest={isRest(state.settings)} onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className={'toast' + (/فشل|تعذر|خطأ|غلط/.test(msg) ? ' toast-bad' : '')} role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
         {savedMsg && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
+        {!member && state.settings.onboarded && !tour && <RatePrompt userId={userId} email={email} activity={state.settings.activity} toast={toast} />}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
     </SaveCtx.Provider></ConfirmCtx.Provider>
@@ -6562,7 +6635,7 @@ function LogoMark({ size = 40 }) {
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="mohaseb" style={{ display: 'block', filter: 'drop-shadow(0 5px 6px rgba(0,0,0,.35))' }}>
       <defs>
         <linearGradient id="lm-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#86efac" /><stop offset="1" stopColor="#34d36f" /></linearGradient>
-        <linearGradient id="lm-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#22c55e" /><stop offset="1" stopColor="#15803d" /></linearGradient>
+        <linearGradient id="lm-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#46bd7d" /><stop offset="1" stopColor="#15803d" /></linearGradient>
         <linearGradient id="lm-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16a34a" /><stop offset="1" stopColor="#14532d" /></linearGradient>
       </defs>
       <polygon points="32,5 56,19 32,33 8,19" fill="url(#lm-top)" />
@@ -6914,7 +6987,7 @@ function AdminUser({ u, myId, onClose, onChanged, toast, staff, onOpen }) {
     </Modal>
   );
 }
-const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'ملاحظات العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦'], ['chat', 'الدعم والشات', '🎧'], ['staff', 'موظفو الدعم', '👥'], ['plans', 'الباقات', '💳']];
+const AD_NAV = [['over', 'نظرة عامة', '◧'], ['users', 'العملاء', '☺'], ['acts', 'الأنشطة الجديدة', '🏷'], ['feedback', 'آراء العملاء', '💬'], ['deletions', 'حذف الحسابات', '🗑'], ['backup', 'نسخ احتياطي', '💾'], ['suppliers', 'الموردين', '▦'], ['chat', 'الدعم والشات', '🎧'], ['staff', 'موظفو الدعم', '👥'], ['plans', 'الباقات', '💳']];
 function AdminActs({ users, toast }) {
   const [f, setF] = useState('open'); const [mk, setMk] = useMarks('act'); const [hideDup, setHideDup] = useState(false);
   const owners = users.filter((u) => !u.staff_of);
