@@ -13,28 +13,34 @@
 <meta property="og:url" content="https://adam907-crato.github.io/profit-app/">
 <meta property="og:image" content="https://adam907-crato.github.io/profit-app/favicon-192.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "محاسب", "alternateName": "mohaseb", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "inLanguage": "ar", "url": "https://adam907-crato.github.io/profit-app/", "description": "محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم."}</script>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3">
-<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=3">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>try{if(localStorage.getItem('theme')==='day')document.documentElement.setAttribute('data-theme','day')}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <style>
-/* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Single dark look by request. */
+/* Layout: right-hand sidebar (RTL) + content column; sections switch in place. Dark (default) and day themes. */
+:root[data-theme="day"] {
+  --bg: #f7f8f7; --surface: #ffffff; --raised: #f0f2f1; --line: #e0e4e2; --fg: #16201b; --muted: #5a665f;
+  --accent: #12795a; --accent-ink: #ffffff; --good: #12795a; --pending: #6d4bd0; --fund: #0f766e; --bad: #c2374a; --on-bad: #ffffff; --warn: #955d00;
+  color-scheme: light;
+}
 :root {
   /* أسود وأخضر */
-  --bg: #0c100e;
-  --surface: #131916;
-  --raised: #1b231f;
-  --line: #2a362f;
-  --fg: #e4ebe7;
-  --muted: #9dada3;
-  --accent: #46bd7d;
-  --accent-ink: #05160d;
-  --good: #72d29c;
+  --bg: #0e0f11;
+  --surface: #16181b;
+  --raised: #1e2125;
+  --line: #2a2e33;
+  --fg: #e8eaed;
+  --muted: #9aa0a8;
+  --accent: #34b27b;
+  --accent-ink: #06140e;
+  --good: #4cc38a;
   --pending: #b494ff;
   --fund: #2dd4bf;
-  --bad: #f27d8b;
+  --bad: #e5737f;
   --on-bad: #2a0710;
   --warn: #fbbf24;
   --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -178,7 +184,7 @@ label.lbl { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .stat-label { font-size: .86rem; color: var(--muted); font-weight: 600; line-height: 1.35; }
 .stat-val { font-size: 1.65rem; font-weight: 800; line-height: 1.15; }
 .stat-note { font-size: .75rem; color: var(--muted); line-height: 1.4; }
-.stat-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface)) 0%, var(--surface) 75%); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.stat-hero { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .stat-hero .stat-val { font-size: 2.15rem; }
 .dsec { display: flex; flex-direction: column; gap: .7rem; }
 .sec-h { display: flex; align-items: center; gap: .6rem; font-size: .82rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
@@ -195,7 +201,6 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .card.p-3, .card.p-4 { transition: border-color .15s; }
 .topbar { box-shadow: 0 6px 20px -16px rgba(0,0,0,.5); }
 .nav-btn { border-radius: 10px; transition: background .15s, color .15s; }
-.nav-btn.on { box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
 .tbl tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .btn { border-radius: 10px; transition: border-color .15s, filter .15s, transform .05s; }
 .btn:active { transform: translateY(1px); }
@@ -289,9 +294,9 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 
 /* ===== شات الدعم ===== */
 .sc-fab { position: fixed; z-index: 45; width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff; touch-action: none; user-select: none;
-  background: linear-gradient(150deg, #34d36f, #15803d); box-shadow: 0 5px 0 #14532d, 0 12px 22px rgba(0,0,0,.4); transition: transform .12s, box-shadow .12s; }
-.sc-fab:hover { transform: translateY(2px); box-shadow: 0 3px 0 #14532d, 0 8px 16px rgba(0,0,0,.35); }
-.sc-fab:active { transform: translateY(5px); box-shadow: 0 0 0 #14532d; }
+  background: var(--accent); box-shadow: 0 8px 18px rgba(0,0,0,.3); transition: transform .12s, box-shadow .12s; }
+.sc-fab:hover { transform: translateY(2px); box-shadow: 0 5px 12px rgba(0,0,0,.3); }
+.sc-fab:active { transform: translateY(4px); box-shadow: none; }
 .sc-fab.drag { transition: none; transform: scale(1.08); }
 .sc-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; border-radius: 8px; background: #e5484d; border: 2px solid var(--bg); }
 .sc-panel { position: fixed; z-index: 46; width: min(380px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,.45); }
@@ -339,7 +344,7 @@ body.has-modal .sc-fab, body.has-modal .sc-panel { display: none; }
 <h3>تنفع لمين؟</h3><p>لأي مشروع بيبيع: أونلاين، محل، أو الاتنين.</p>
 <h3>محتاجة تسطيب؟</h3><p>لأ، بتشتغل من المتصفح على الموبايل والكمبيوتر.</p>
 </main></noscript>
-<div id="root" dir="rtl" lang="ar"><div style="min-height:100vh;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center"><svg width="72" height="72" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#34d36f"/></linearGradient><linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46bd7d"/><stop offset="1" stop-color="#15803d"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16a34a"/><stop offset="1" stop-color="#14532d"/></linearGradient></defs><polygon points="32,5 56,19 32,33 8,19" fill="url(#t)"/><polygon points="8,19 32,33 32,60 8,46" fill="url(#l)"/><polygon points="56,19 32,33 32,60 56,46" fill="url(#r)"/><polygon fill="#fff" fill-opacity=".92" points="12,40.33 16,42.67 16,48.67 12,46.33"/><polygon fill="#fff" fill-opacity=".92" points="19,38.42 23,40.75 23,52.75 19,50.42"/><polygon fill="#fff" fill-opacity=".92" points="26,36.50 30,38.83 30,56.83 26,54.50"/><polyline points="38,44 44,37 49,40 54,30" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="opacity:.7">جاري التحميل…</span></div></div>
+<div id="root" dir="rtl" lang="ar"><div style="min-height:100vh;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center"><svg width="72" height="72" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#34b27b"/><path d="M22 72V46c0-18 28-18 28 0v26M50 46c0-18 28-18 28 0v26" fill="none" stroke="#0e0f11" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="opacity:.7">جاري التحميل…</span><div style="font-weight:700">مع محاسب.. احسبها صح</div></div></div>
 
 <script type="text/babel">
 const { useState, useEffect, useMemo, useRef, useCallback, useContext } = React;
@@ -5484,7 +5489,6 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
   const hookUrl = tok ? SUPABASE_URL + '/functions/v1/easyorders-webhook?t=' + tok : '';
   const copy = (txt) => { try { navigator.clipboard.writeText(txt).then(() => toast('تم النسخ'), () => toast('تعذر النسخ، انسخ يدوياً')); } catch (e) { toast('تعذر النسخ، انسخ يدوياً'); } };
   const eoCount = state.orders.filter((o) => o.source === 'easyorders').length;
-  const th = document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night';
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
@@ -5517,6 +5521,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
       {sec === 'general' && (
         <section className="card p-4">
           
+          <SetRow title="المظهر" hint="ليلي أو نهاري، بيتحفظ على الجهاز ده."><ThemeToggle /></SetRow>
           <SetRow title="الشرح السريع" hint="جولة قصيرة تشرح الأداة خطوة خطوة."><div className="flex gap-2 flex-wrap"><button className="btn btn-sm" onClick={onTour}>؟ افتح الشرح</button>{st.checklistHidden && <button className="btn btn-sm" onClick={() => setSt({ checklistHidden: false })}>رجّع قايمة "ابدأ من هنا"</button>}</div></SetRow>
                   <SetRow title="الخدمة تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على فواتير المطعم الجديدة."><input type="checkbox" className="selbox" aria-label="الخدمة تتحسب إيراد" checked={st.restSvcInc !== false} onChange={(e) => setSt({ restSvcInc: e.target.checked })} /></SetRow>
           <SetRow title="رسوم التوصيل تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على فواتير المطعم الجديدة."><input type="checkbox" className="selbox" aria-label="رسوم التوصيل تتحسب إيراد" checked={st.restFeeInc !== false} onChange={(e) => setSt({ restFeeInc: e.target.checked })} /></SetRow>
@@ -6286,7 +6291,18 @@ function Onboarding({ initial, onDone }) {
     </div>
   );
 }
-function ThemeToggle() { return null; } // الوضع الليلي بس
+function ThemeToggle({ compact }) {
+  const read = () => (document.documentElement.getAttribute('data-theme') === 'day' ? 'day' : 'night');
+  const [t, setT] = useState(read);
+  useEffect(() => { const f = () => setT(read()); window.addEventListener('themechange', f); return () => window.removeEventListener('themechange', f); }, []);
+  const set = (n) => {
+    if (n === 'day') document.documentElement.setAttribute('data-theme', 'day'); else document.documentElement.removeAttribute('data-theme');
+    try { localStorage.setItem('theme', n); } catch (e) {}
+    window.dispatchEvent(new Event('themechange'));
+  };
+  if (compact) return <button type="button" className="btn" onClick={() => set(t === 'day' ? 'night' : 'day')} aria-label={t === 'day' ? 'التبديل للوضع الليلي' : 'التبديل للوضع النهاري'} title={t === 'day' ? 'ليلي' : 'نهاري'}>{t === 'day' ? '🌙' : '☀'}</button>;
+  return <div className="seg" role="group" aria-label="المظهر">{[['day', '☀ نهاري'], ['night', '🌙 ليلي']].map(([k, l]) => <button type="button" key={k} className={t === k ? 'on' : ''} aria-pressed={t === k} onClick={() => set(k)}>{l}</button>)}</div>;
+}
 function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
   useEffect(() => {
@@ -6606,7 +6622,8 @@ function useSide() {
   return [open, toggle, pick];
 }
 /* ===== شعار محاسب + صفحة الهبوط ===== */
-const BRAND_TAG = 'إدارة شغلك كله في مكان واحد';
+const BRAND_TAG = 'مع محاسب.. احسبها صح';
+const BRAND_DESC = 'برنامج حسابات وأرباح للأونلاين والمحلات والمطاعم';
 
 function pickLogo(file, done, toast) {
   const rd = new FileReader();
@@ -6627,22 +6644,10 @@ function StoreAvatar({ st, size = 36 }) {
   return <span style={{ ...box, fontWeight: 800, fontSize: size * 0.42, color: 'var(--accent)' }} aria-hidden="true">{n ? n.charAt(0).toUpperCase() : '★'}</span>;
 }
 function LogoMark({ size = 40 }) {
-  const bars = [[12, 16, 8], [19, 23, 14], [26, 30, 20]].map(([x1, x2, h], i) => {
-    const b = (x) => 46 + (x - 8) * 14 / 24;
-    return <polygon key={i} fill="#fff" fillOpacity={0.92} points={`${x1},${b(x1) - h} ${x2},${b(x2) - h} ${x2},${b(x2) - 2} ${x1},${b(x1) - 2}`} />;
-  });
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="mohaseb" style={{ display: 'block', filter: 'drop-shadow(0 5px 6px rgba(0,0,0,.35))' }}>
-      <defs>
-        <linearGradient id="lm-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#86efac" /><stop offset="1" stopColor="#34d36f" /></linearGradient>
-        <linearGradient id="lm-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#46bd7d" /><stop offset="1" stopColor="#15803d" /></linearGradient>
-        <linearGradient id="lm-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16a34a" /><stop offset="1" stopColor="#14532d" /></linearGradient>
-      </defs>
-      <polygon points="32,5 56,19 32,33 8,19" fill="url(#lm-top)" />
-      <polygon points="8,19 32,33 32,60 8,46" fill="url(#lm-l)" />
-      <polygon points="56,19 32,33 32,60 56,46" fill="url(#lm-r)" />
-      {bars}
-      <polyline points="38,48 44,41 49,44 54,34" fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 -4)" />
+    <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="mohaseb" style={{ display: 'block', flex: 'none' }}>
+      <rect width="100" height="100" rx="24" fill="#34b27b" />
+      <path d="M22 72V46c0-18 28-18 28 0v26M50 46c0-18 28-18 28 0v26" fill="none" stroke="#0e0f11" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -6698,6 +6703,7 @@ function Landing({ onLogin, onSignup }) {
         <div className="lp-wrap lp-hero">
           <div>
             <Logo size={64} tagline />
+            <p className="muted text-sm m-0 mt-2">{BRAND_DESC}</p>
             <h1 className="lp-h1" style={{ marginTop: 22 }}>اعرف <em>ربحك الحقيقي</em> وشغلك ماشي إزاي، من مكان واحد</h1>
             <p className="lp-p">محاسب أداة عربية بسيطة لأصحاب المحلات والمشاريع الصغيرة: كاشير، مخزون، ديون، موظفين وتقارير أرباح — مظبوطة على نشاطك، وبتظهرلك اللي تحتاجه بس.</p>
             <div className="lp-cta">
@@ -6809,7 +6815,7 @@ function AuthScreen({ initialMode, onBack }) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 400 }}>
         <div>
-          <div className="flex items-center justify-between mb-2"><Logo size={34} onClick={onBack} /><ThemeToggle /></div>{onBack && <button type="button" id="auth-back" className="btn btn-sm mb-2" onClick={onBack}>→ الصفحة الرئيسية</button>}
+          <div className="flex items-center justify-between mb-2"><Logo size={34} onClick={onBack} /><ThemeToggle /></div><div className="mb-3"><div className="font-bold">{BRAND_TAG}</div><div className="muted text-xs">{BRAND_DESC}</div></div>{onBack && <button type="button" id="auth-back" className="btn btn-sm mb-2" onClick={onBack}>→ الصفحة الرئيسية</button>}
           <h1 className="text-2xl font-extrabold m-0">{title}</h1>
           <p className="muted text-sm mt-1 mb-0">{sub}</p>
         </div>
