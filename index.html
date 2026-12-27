@@ -562,7 +562,7 @@ function calcOrder(o, now = Date.now()) {
   const gross = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
   const cdisc = Math.min(gross, Math.max(0, Number(o.cdisc) || 0)); const dk = gross > 0 ? (gross - cdisc) / gross : 1;
   const total = gross - cdisc;
-  const pass = Math.min(total, Math.max(0, Number(o.pass) || 0)); const pk = total > 0 ? (total - pass) / total : 1; // ضريبة مبيعات: أمانة مش إيراد
+  const pass = Math.min(total, Math.max(0, Number(o.pass) || 0)); const pk = total > 0 ? (total - pass) / total : 1; // مبالغ أمانة (ضريبة/خدمة/توصيل حسب الإعدادات) مش إيراد
   const parts = o.lines.map((l) => {
     let basic = 0, pending = 0, fund = 0, cond = 0;
     l.items.forEach((it) => {
@@ -871,6 +871,7 @@ function migrate(raw) {
     tourDone: !!(s.settings && s.settings.tourDone), checklistHidden: !!(s.settings && s.settings.checklistHidden),
     carriers: [...new Set((s.settings && Array.isArray(s.settings.carriers) ? s.settings.carriers : []).map((x) => String(x || '').trim()).filter(Boolean))],
     held: (Array.isArray(s.settings && s.settings.held) ? s.settings.held : []).filter((h) => h && typeof h === 'object' && h.id).slice(0, 20),
+    restSvcInc: !(s.settings && s.settings.restSvcInc === false), restFeeInc: !(s.settings && s.settings.restFeeInc === false), restTaxInc: !!(s.settings && s.settings.restTaxInc === true),
     restSvc: Math.max(0, Math.min(100, Number(s.settings && s.settings.restSvc) || 0)), restTax: Math.max(0, Math.min(100, Number(s.settings && s.settings.restTax) || 0)),
     shipRates: (() => { const m = {}; const src = s.settings && s.settings.shipRates && typeof s.settings.shipRates === 'object' ? s.settings.shipRates : {}; Object.keys(src).forEach((k) => { const v = Number(src[k]); if (isFinite(v) && v >= 0) m[String(k).slice(0, 40)] = v; }); return m; })(), shipPayer: s.settings && s.settings.shipPayer === 'shop' ? 'shop' : 'customer',
     stuckDays: Math.min(60, Math.max(1, Number(s.settings && s.settings.stuckDays) || 7)),
@@ -3279,7 +3280,7 @@ function Orders({ state, setState, toast, per, setPer }) {
   const ask = useContext(ConfirmCtx);
   const [form, setForm] = useState(null); // null | {order|null}
   const [printOs, setPrintOs] = useState(null); const [osort, setOsort] = useState('new');
-  const [reasonFor, setReasonFor] = useState(null);
+  const [reasonFor, setReasonFor] = useState(null); const [retO, setRetO] = useState(null);
   const [filter, setFilter] = useState('all');
   const [chan, setChan] = useState('all');
   const [q, setQ] = useState('');
@@ -3466,6 +3467,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                         <SelBox s={sel} id={o.id} label={'الأوردر ' + o.no} />
                         <WaBtn st={state} o={o} />
                         <button className="btn btn-sm" aria-label={'طباعة الأوردر ' + o.no} title="طباعة بوليصة / فاتورة" onClick={() => setPrintOs([o])}>🖨</button>
+                        {o.status === 'delivered' && o.channel !== 'pos' && <button className="btn btn-sm" onClick={() => setRetO(o)}>مرتجع جزئي</button>}
                         <button className="btn btn-sm" onClick={() => setForm({ order: o })}>تعديل</button>
                         <button className="btn btn-sm btn-danger" onClick={() => del(o)} aria-label="حذف الأوردر">حذف</button>
                       </div>
@@ -3483,6 +3485,7 @@ function Orders({ state, setState, toast, per, setPer }) {
         <button className="btn btn-sm" onClick={exportTemplate}>تحميل نموذج ملف الاستيراد</button>
       </div>
       {printOs && <OrderDocs orders={printOs} state={state} onClose={() => setPrintOs(null)} />}
+      {retO && <ReturnModal online order={retO} state={state} setState={setState} toast={toast} onClose={() => setRetO(null)} />}
       {form && <OrderForm state={state} initial={form.order} onClose={() => setForm(null)} onSave={saveOrder} onReject={rejectAlert} />}
       {reasonFor && <ReasonModal no={reasonFor.no} onClose={() => setReasonFor(null)} onConfirm={confirmReturn} />}
     </div>
@@ -4047,7 +4050,7 @@ function RCheck({ state, setState, toast, who, t, onBack }) {
     const noteTxt = [t.label, t.note, ...t.items.filter((i) => i.note).map((i) => i.name + ': ' + i.note)].filter(Boolean).join(' • ').slice(0, 200);
     const order = { id: uid(), no, createdAt: now, name: t.name.trim() || 'عميل ' + t.label, phone: normPhone(t.phone), governorate: '', city: '', address: t.address.trim(), note: noteTxt,
       lines, status: 'delivered', subStatus: DEFAULT_SUB.delivered, deliveredAt: now, released: true, returnReason: '', returnCause: '', shipDiff: 0, statusAt: now,
-      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, pass: tt.tax || 0, discount: Math.max(0, round2(tt.sub - tt.total)), cashier: who || t.waiter || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(tt.total - sp2) }, { id: rsplit.id, amount: round2(sp2) }] } : {}) };
+      channel: 'pos', branchId: t.branchId || 'main', payMethod: payId, pass: round2((st.restTaxInc === true ? 0 : tt.tax) + (st.restSvcInc === false ? tt.svc : 0) + (st.restFeeInc === false ? tt.fee : 0)), discount: Math.max(0, round2(tt.sub - tt.total)), cashier: who || t.waiter || '', ...(sp2 > 0 ? { payments: [{ id: payId, amount: round2(tt.total - sp2) }, { id: rsplit.id, amount: round2(sp2) }] } : {}) };
     setState((s) => ({ ...s, orders: [...s.orders, order],
       rtabs: s.rtabs.map((x) => (x.id === t.id ? { ...x, status: 'paid', closedAt: now, payMethod: payId, orderNo: no, items: x.items.map((i) => ({ ...i, st: 'served' })) } : x)),
       ...(payId === 'credit' ? { ledger: [...(s.ledger || []), { id: uid(), party: 'c', name: t.name.trim(), phone: normPhone(t.phone), type: 'debt', amount: tt.total, date: now, due: 0, note: t.label, orderNo: no }] } : {}) }));
@@ -4909,23 +4912,27 @@ function BranchReport({ state, per }) {
 }
 
 
-function ReturnModal({ order, state, setState, toast, who, onClose, onExchange }) {
-  const [q, setQ] = useState({}); const [sel, setSel] = useState({}); const [method, setMethod] = useState('cash'); const [reason, setReason] = useState('');
+function ReturnModal({ order, state, setState, toast, who, onClose, onExchange, online }) {
+  const [q, setQ] = useState({}); const [sel, setSel] = useState({}); const [method, setMethod] = useState(online ? 'courier' : 'cash'); const [reason, setReason] = useState('');
   const lines = order.lines.map((l, i) => ({ l, i }));
   const picked = (l, i) => (l.serials && l.serials.length ? (sel[i] || []).length : Number(q[i]) || 0);
-  const amount = round2(lines.reduce((t, { l, i }) => t + l.price * picked(l, i), 0));
+  const gross = order.lines.reduce((t, l) => t + l.price * l.qty, 0);
+  const dk = gross > 0 ? Math.max(0, gross - (Number(order.cdisc) || 0)) / gross : 1; // نصيب القطع من خصم الأوردر
+  const pickedGross = lines.reduce((t, { l, i }) => t + l.price * picked(l, i), 0);
+  const amount = round2(pickedGross * dk);
   const any = lines.some(({ l, i }) => picked(l, i) > 0);
   const all = lines.every(({ l, i }) => picked(l, i) >= l.qty - 0.0001);
   const credit = order.payMethod === 'credit';
   const go = () => {
     if (!any) return toast('اختار اللي هيترجع.');
+    if (online && all) return toast('لو الأوردر كله رجع، غيّر حالته لـ"مرتجع" عشان تتحسب رسوم المرتجع.');
     const now = Date.now(); const items = lines.filter(({ l, i }) => picked(l, i) > 0).map(({ l, i }) => ({ name: l.name, qty: picked(l, i) }));
     const refund = { id: uid(), at: now, amount, method, by: who || '', reason: reason.trim(), items };
     setState((s) => {
       const orders = s.orders.map((x) => {
         if (x.id !== order.id) return x;
         if (all) return { ...applyStatus(x, 'cancelled', '', '', ''), note: ((x.note ? x.note + ' • ' : '') + 'مرتجع كامل').slice(0, 200), refunds: [...(x.refunds || []), refund] };
-        return { ...x, refunds: [...(x.refunds || []), refund], lines: x.lines.map((l, i) => { const n = picked(l, i); if (!n) return l; return { ...l, qty: round3(l.qty - n), ...(l.serials ? { serials: l.serials.filter((z) => !(sel[i] || []).includes(z)) } : {}) }; }).filter((l) => l.qty > 0.0004) };
+        return { ...x, ...(Number(x.cdisc) > 0 && gross > 0 ? { cdisc: round2(x.cdisc * Math.max(0, gross - pickedGross) / gross) } : {}), refunds: [...(x.refunds || []), refund], lines: x.lines.map((l, i) => { const n = picked(l, i); if (!n) return l; return { ...l, qty: round3(l.qty - n), ...(l.serials ? { serials: l.serials.filter((z) => !(sel[i] || []).includes(z)) } : {}) }; }).filter((l) => l.qty > 0.0004) };
       });
       const ledger = method === 'debt' ? [...(s.ledger || []), { id: uid(), party: 'c', name: order.name, phone: order.phone, type: 'pay', amount, date: now, due: 0, note: 'مرتجع فاتورة ' + order.no, orderNo: order.no }] : s.ledger;
       return { ...s, orders, ledger };
@@ -4943,7 +4950,7 @@ function ReturnModal({ order, state, setState, toast, who, onClose, onExchange }
           </div>))}
         <div className="flex justify-between font-bold"><span>قيمة المرتجع</span><Money v={amount} cls="k-warn" /></div>
         <div className="seg" role="group" aria-label="طريقة الرد" style={{ flexWrap: 'wrap' }}>
-          {[['cash', 'نقدي من الدرج'], ['same', 'نفس طريقة الدفع'], ...(credit ? [['debt', 'خصم من الدين']] : []), ['exchange', 'استبدال (رصيد للعميل)']].map(([k, l]) => <button key={k} className={method === k ? 'on' : ''} aria-pressed={method === k} onClick={() => setMethod(k)}>{l}</button>)}
+          {(online ? [['courier', 'خصم من تحصيل شركة الشحن'], ['same', 'رد للعميل (محفظة / تحويل)']] : [['cash', 'نقدي من الدرج'], ['same', 'نفس طريقة الدفع'], ...(credit ? [['debt', 'خصم من الدين']] : []), ['exchange', 'استبدال (رصيد للعميل)']]).map(([k, l]) => <button key={k} className={method === k ? 'on' : ''} aria-pressed={method === k} onClick={() => setMethod(k)}>{l}</button>)}
         </div>
         <input aria-label="سبب المرتجع" className="input" placeholder="السبب (اختياري)" value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="flex gap-2 justify-end"><button className="btn" onClick={onClose}>إلغاء</button><button className="btn btn-primary" onClick={go}>{method === 'exchange' ? 'سجّل واختار البديل' : 'تأكيد المرتجع'}</button></div>
@@ -5325,6 +5332,9 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           {isRest(st) && <SetRow title="طباعة تذكرة المطبخ" hint="بتفتح تذكرة جاهزة للطباعة بعد ما تبعت الأصناف للمطبخ."><input type="checkbox" className="selbox" aria-label="طباعة تذكرة المطبخ" checked={st.kitchenPrint !== false} onChange={(e) => setSt({ kitchenPrint: e.target.checked })} /></SetRow>}
           {isRest(st) && <SetRow title="نسبة الخدمة الافتراضية %" hint="بتتحط لوحدها في كل طلب جديد (تقدر تغيرها في الطلب)."><input id="set-svc" type="number" min="0" max="100" className="input" style={{ width: 100 }} value={st.restSvc || ''} onChange={(e) => setSt({ restSvc: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></SetRow>}
           {isRest(st) && <SetRow title="ضريبة المبيعات %" hint="مثلاً 14. بتتحسب على الفاتورة بعد الخصم. سيبها 0 لو مش بتحسب ضريبة."><input id="set-tax" type="number" min="0" max="100" className="input" style={{ width: 100 }} value={st.restTax || ''} onChange={(e) => setSt({ restTax: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></SetRow>}
+          {isRest(st) && <SetRow title="الخدمة تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على الفواتير الجديدة."><input type="checkbox" className="selbox" aria-label="الخدمة تتحسب إيراد" checked={st.restSvcInc !== false} onChange={(e) => setSt({ restSvcInc: e.target.checked })} /></SetRow>}
+          {isRest(st) && <SetRow title="رسوم التوصيل تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على الفواتير الجديدة."><input type="checkbox" className="selbox" aria-label="رسوم التوصيل تتحسب إيراد" checked={st.restFeeInc !== false} onChange={(e) => setSt({ restFeeInc: e.target.checked })} /></SetRow>}
+          {isRest(st) && <SetRow title="الضريبة تتحسب إيراد" hint="لو مقفولة بتتحصّل من العميل بس مش بتدخل في الربح. بتأثر على الفواتير الجديدة."><input type="checkbox" className="selbox" aria-label="الضريبة تتحسب إيراد" checked={st.restTaxInc === true} onChange={(e) => setSt({ restTaxInc: e.target.checked })} /></SetRow>}
           {isRest(st) && <SetRow title="عدد الطاولات" hint="بتظهر في صفحة الطاولات."><input type="number" min="0" max="60" className="input" style={{ width: 100 }} value={st.tables} onChange={(e) => setSt({ tables: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })} /></SetRow>}
           {st.biz !== 'online' && <SetRow title="عندي أكتر من فرع"><input type="checkbox" className="selbox" aria-label="عندي أكتر من فرع" checked={st.branches} onChange={(e) => { if (e.target.checked) { const m = planBlock('branches', 1); if (m) return toast(m); } setSt({ branches: e.target.checked }); }} /></SetRow>}
           {st.biz !== 'shop' && <SetRow title="بستقبل أوردرات من متجر إلكتروني" hint="بيظهر قسم الربط والشحن."><input type="checkbox" className="selbox" aria-label="بستقبل أوردرات من متجر إلكتروني" checked={st.eo} onChange={(e) => setSt({ eo: e.target.checked })} /></SetRow>}
@@ -7143,8 +7153,8 @@ const FAQ = [
   { t: 'إضافة أوردر', k: ['اضيف اوردر', 'اوردر جديد', 'اضافه اوردر', 'سجل اوردر', 'اعمل اوردر', 'ضيف اوردر', 'طلب جديد', 'اضيف طلب'], a: 'من قسم "الأوردرات" اضغط "+ أوردر جديد"، اكتب بيانات العميل واختار المنتجات والكميات والمحافظة، واحفظ. الحالة بتبدأ "مؤكد" وانت بتغيّرها لما الأوردر يتحرك.' },
   { t: 'حالات الأوردر', k: ['حالات الاوردر', 'حاله الاوردر', 'غير الحاله', 'تغيير الحاله', 'مؤكد', 'تم التسليم', 'مرتجع', 'لا يرد', 'مبيردش'], a: 'الأوردر بيمر بحالات: مؤكد، في الشحن، تم التسليم، مرتجع، ولا يرد. غيّر الحالة من صف الأوردر. الربح بيتحسب فعلياً لما الأوردر يتسلّم. ممكن تضيف حالات فرعية خاصة بيك من الإعدادات.' },
   { t: 'الأرباح المعلقة', k: ['المعلقه', 'ارباح معلقه', 'الربح المعلق', 'ايام الانتظار'], a: 'بعد تسليم الأوردر الربح بيفضل "معلق" مدة (بتحددها من الإعدادات) عشان يغطي احتمال المرتجع، وبعدها يتحول لربح فعلي تلقائياً.' },
-  { t: 'المرتجعات', k: ['المرتجع', 'ارجاع', 'مرتجعات', 'رجع الاوردر', 'عميل رجع', 'return'], a: 'غيّر حالة الأوردر لـ"مرتجع" واختار السبب. الأداة بتخصم قيمة المرتجع من صندوق تغطية المرتجعات (القيمة بتتحدد من الإعدادات)، وبتظهر نسبة مرتجعات كل منتج وعميل في التقارير. وتقدر تعمل مرتجع جزئي لو العميل رجّع بعض القطع بس.' },
-  { t: 'مرتجع جزئي أو استبدال', k: ['مرتجع جزئي', 'استبدال', 'بدل', 'ارجع قطعه', 'قطعه واحده', 'تبديل'], a: 'افتح الأوردر واختار "مرتجع جزئي" أو "استبدال"، حدد القطع والكميات، والأداة بتحسب الفرق وبتحدّث المخزون.' },
+  { t: 'المرتجعات', k: ['المرتجع', 'ارجاع', 'مرتجعات', 'رجع الاوردر', 'عميل رجع', 'return'], a: 'غيّر حالة الأوردر لـ"مرتجع" واختار السبب. الأداة بتخصم قيمة المرتجع من صندوق تغطية المرتجعات (القيمة بتتحدد من الإعدادات)، وبتظهر نسبة مرتجعات كل منتج وعميل في التقارير. ولو العميل رجّع بعض القطع بس، اضغط "مرتجع جزئي" على الأوردر المسلّم.' },
+  { t: 'مرتجع جزئي أو استبدال', k: ['مرتجع جزئي', 'استبدال', 'بدل', 'ارجع قطعه', 'قطعه واحده', 'تبديل'], a: 'للأوردر الأونلاين المسلّم اضغط "مرتجع جزئي" وحدد القطع، والمخزون بيتحدث. ولو استبدال سجّل أوردر جديد بالبديل. في الكاشير اضغط "مرتجع / استبدال" من مبيعات اليوم.' },
   { t: 'صندوق تغطية المرتجعات', k: ['صندوق', 'الصندوق', 'تغطيه المرتجعات', 'رصيد الصندوق'], a: 'ده رصيد بيتجمّع من أرباحك ويتخصم منه كل مرتجع، عشان الخسارة ما تضرش أرباحك الفعلية فجأة. القيم بتتظبط من الإعدادات.' },
   { t: 'الإعلانات', k: ['اعلان', 'اعلانات', 'ميزانيه الاعلان', 'مصروف اعلان', 'فيسبوك', 'ads'], a: 'من الداشبورد (أو صفحة الإعلانات) سجّل كل مبلغ صرفته على إعلان مع التاريخ. إجمالي الإعلانات بيتخصم من صافي الربح عشان تشوف ربحك النهائي الحقيقي.' },
   { t: 'المصروفات اليومية', k: ['مصروفات يوميه', 'مصاريف', 'مصروف', 'كهرباء', 'ايجار', 'مواصلات', 'بوفيه'], a: 'من قسم "المصروفات اليومية" سجّل أي مبلغ بتصرفه (كهرباء، مواصلات، بوفيه…). بيتخصم من الربح النهائي ويظهر كارت لوحده في الداشبورد.' },
