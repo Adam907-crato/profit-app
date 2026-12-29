@@ -482,6 +482,18 @@ const kindAllowed = (perms, kind, write) => {
   const p = perms || {};
   return !!(p[base + sfx] || (kind === 'customer' && p['order' + sfx]));
 };
+/* تغيير المجال: يشيل أدوار المجال القديم (اللي محدش عدّلها) ويحط أدوار الجديد */
+function switchActivity(state, next) {
+  const st = state.settings; const prev = st.activity || '';
+  const sig = (r) => r.name + '|' + FEATURES.map(([k]) => { const f = (r.features || {})[k] || {}; return (f.v ? 1 : 0) + '' + (f.e ? 1 : 0); }).join('');
+  const old = new Map(DEFAULT_ROLES(prev).map((r) => [r.id, sig(r)]));
+  const custom = (st.roles || []).filter((r) => old.get(r.id) !== sig(r));
+  const roles = [...DEFAULT_ROLES(next).filter((r) => !custom.some((c) => c.id === r.id)), ...custom];
+  const wasRest = prev === 'restaurant' && next !== 'restaurant';
+  return { ...state,
+    products: wasRest ? state.products.map((p) => (p.noStock ? { ...p, noStock: false } : p)) : state.products,
+    settings: { ...st, activity: next, roles, repairs: undefined, debts: undefined, ...(next === 'restaurant' ? { biz: 'shop' } : {}) } };
+}
 const cleanRoles = (st) => {
   if (!st || !Array.isArray(st.roles)) return DEFAULT_ROLES(st && st.activity);
   const seen = new Set();
@@ -768,8 +780,9 @@ const snapshotLine = (p, qty, opt = {}) => ({
 
 const findProduct = (products, sku, name) => products.find((x) => sku && x.sku.toLowerCase() === String(sku).toLowerCase()) || products.find((x) => name && arNorm(x.name) === arNorm(name));
 /* منتج مش متسجل في الأداة: الأوردر بيتسجل، بس من غير تكاليف ولا خصم مخزون */
-const unknownLine = (sku, name, qty, price, color, size) => ({ unknown: true, sku: sku || ('NA-' + (name || '')), name: name || sku || 'منتج غير مسجل', color: color || '', size: size || '', batchId: '', batchName: '', qty: Number(qty) || 1, price: Number(price) || 0, baseCost: 0, items: [] });
-const hasUnknown = (o) => (o.lines || []).some((l) => l.unknown);
+const unknownLine = (sku, name, qty, price, color, size, cost) => ({ unknown: true, sku: sku || ('NA-' + (name || '')), name: name || sku || 'منتج غير مسجل', color: color || '', size: size || '', batchId: '', batchName: '', qty: Number(qty) || 1, price: Number(price) || 0, baseCost: Math.max(0, Number(cost) || 0), items: [] });
+const storeCost = (...objs) => { for (const o of objs) for (const k of ['cost_price', 'buying_price', 'purchase_price', 'unit_cost']) if (o && Number(o[k]) > 0) return Number(o[k]); return 0; };
+const hasUnknown = (o) => (o.lines || []).some((l) => l.unknown && !(l.baseCost > 0));
 
 /* ---------- inventory helpers ---------- */
 const vKey = (sku, color, size) => sku + '|' + (color || '') + '|' + (size || '');
@@ -1511,7 +1524,13 @@ function jsonRows(j) {
     const flat = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.join('، ') : v]));
     const cu = o.customer && typeof o.customer === 'object' ? o.customer : {};
     const head = flat({ ...cu, ...o }); delete head.lines; delete head.items; delete head.line_items; delete head.cart_items; delete head.customer;
-    if (kids) kids.forEach((l, i) => { const lf = flat(l || {}); out.push({ ...head, ...lf, 'المنتج': lf['المنتج'] || lf.name || lf.title || '', ...(head.name ? { name: head.name } : {}), ...(i ? { 'مصاريف الشحن': '', shipDiff: '' } : {}) }); });
+    if (kids) kids.forEach((l, i) => { const lf = flat(l || {}); const pr = lf.product && typeof lf.product === 'object' ? lf.product : {};
+      const first = (...v) => v.find((x) => x !== undefined && x !== null && x !== '') || '';
+      out.push({ ...head, ...lf,
+        'رقم الأوردر': first(head['رقم الأوردر'], head.order_no, head.no, head.short_id, head.order_number, head.number, head.id),
+        'الاسم': first(head['الاسم'], head.full_name, head.name), 'المحافظة': first(head['المحافظة'], head.governorate, head.government),
+        'المنتج': first(lf['المنتج'], pr.name, lf.name, lf.title), SKU: first(lf.SKU, lf.sku, pr.sku),
+        ...(i ? { 'مصاريف الشحن': '', shipDiff: '' } : {}) }); });
     else out.push(head);
   });
   return out;
@@ -1529,7 +1548,8 @@ function readRowsFile(file, ok, bad) {
   };
   if (isJson) rd.readAsText(file); else rd.readAsArrayBuffer(file);
 }
-const FILE_ACCEPT = '.xlsx,.xls,.csv,.json,application/json';
+const JSON_ACCEPT = '.json,application/json,text/plain';
+const ImportBtn = ({ label, accept, onFile, cls = 'btn btn-sm' }) => <label className={cls} style={{ cursor: 'pointer' }}>{label}<input type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onFile(f); }} /></label>;
 const exportRowsJson = (rows, name, toast) => saveFile(name + '-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(rows, null, 2), toast || (() => {}));
 // تصدير جدول لملف Excel
 function exportRowsXlsx(rows, name, sheet) {
@@ -1811,11 +1831,11 @@ function processInbox(st) {
     const lines = []; const missing = []; const noStock = [];
     (Array.isArray(items) ? items : []).forEach((it) => {
       const pr = it.product || {};
-      const sku = String(pr.sku || it.sku || '').trim();
+      const sku = String(pr.sku || it.sku || (it.variant && (it.variant.sku || it.variant.taager_code)) || '').trim();
       const nm = String(pr.name || it.name || it.title || '').trim();
       const p = findProduct(st.products, sku, nm);
       const qty = Math.max(1, parseInt(it.quantity != null ? it.quantity : it.qty, 10) || 1);
-      if (!p) { missing.push(nm || sku || '؟'); lines.push(unknownLine(sku, nm, qty, Number(it.price) || 0)); return; }
+      if (!p) { missing.push(nm || sku || '؟'); lines.push(unknownLine(sku, nm, qty, Number(it.price) || 0, '', '', storeCost(it, pr))); return; }
       const strs = []; eoCollect(it.variant && it.variant.variation_props != null ? it.variant.variation_props : (it.variation_props || it.options || null), strs);
       const color = (p.colors || []).find((c) => strs.includes(c)) || '';
       const size = (p.sizes || []).find((z) => strs.includes(z)) || '';
@@ -1829,7 +1849,7 @@ function processInbox(st) {
       lines.push(ln);
     });
     if (!lines.length) lines.push(unknownLine('', 'أوردر من غير تفاصيل منتجات', 1, Number(raw.total_cost || raw.total_price || raw.total) || 0));
-    if (missing.length) note(`أوردر #${no} من متجرك اتسجل، بس فيه منتج مش موجود في الأداة (${missing.join('، ')}) فتكلفته مش هتتحسب.`);
+    if (missing.length) note(`أوردر #${no} من متجرك اتسجل، بس فيه منتج مش موجود في الأداة (${missing.join('، ')}) فلو المتجر ما بعتش تكلفته، سعره كله هيتحسب ربح.`);
     if (noStock.length) note(`أوردر #${no} من متجرك اتسجل بدون مخزون كافٍ لـ: ${noStock.join('، ')}.`);
     const t = Date.parse(raw.created_at) || Date.now();
     const gov = String(cu.government || cu.governorate || cu.province || cu.state || '').trim();
@@ -2262,7 +2282,7 @@ function Products({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         
-        <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(productRows(), 'المنتجات', toast)}>⬇ JSON</button><label className="btn btn-sm" style={{ cursor: 'pointer' }}>⬆ استيراد<input type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { importProducts(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
+        <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(productRows(), 'المنتجات', toast)}>⬇ تصدير JSON</button><ImportBtn label="⬆ استيراد Excel" accept=".xlsx,.xls,.csv" onFile={importProducts} /><ImportBtn label="⬆ استيراد JSON" accept={JSON_ACCEPT} onFile={importProducts} /><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
       </div>
       {state.products.length > 0 && <div className="flex gap-2 flex-wrap items-center"><input aria-label="بحث في المنتجات" className="input input-sm" style={{ width: 220 }} placeholder="ابحث بالاسم أو الكود…" value={pq} onChange={(e) => setPq(e.target.value)} /><select aria-label="ترتيب" className="input input-sm" style={{ width: 170 }} value={psort} onChange={(e) => setPsort(e.target.value)}><option value="new">الأحدث</option><option value="name">الاسم</option><option value="price">الأعلى سعراً</option><option value="profit">الأعلى ربحاً</option><option value="stock">الأقل مخزوناً</option></select><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />اللي قارب يخلص بس</label><span className="muted text-xs">{vis.length} من {state.products.length}</span></div>}
       <SelBar s={sel} ids={allIds}>
@@ -2696,7 +2716,7 @@ function StockView({ state, setState, toast }) {
         <input aria-label="بحث في المخزون" className="input input-sm" style={{ width: 220 }} placeholder="ابحث باسم المنتج أو الكود…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg" role="group" aria-label="فلتر">{[['all', 'الكل'], ['low', 'قارب يخلص'], ['out', 'خلص']].map(([k, l]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l}</button>)}</div>
         <select aria-label="سبب التسوية" className="input input-sm" style={{ width: 130 }} value={why} onChange={(e) => setWhy(e.target.value)}><option>جرد</option><option>تالف</option><option>فاقد</option><option>هدية</option></select>
-        <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(stockRows(), 'المخزون')}>⬇ JSON</button>
+        <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(stockRows(), 'المخزون')}>⬇ تصدير JSON</button>
       </div>
       
       {vis.length === 0 ? <div className="card p-6 text-center muted">مفيش أصناف مطابقة.</div> : (
@@ -3371,7 +3391,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
                     : avail !== null && need > avail ? <span className="k-bad">الكمية المطلوبة ({need}) أكبر من المتاح ({avail}) في هذا المخزون.</span>
                     : avail !== null ? <span className="muted">المتاح بعد هذا الأوردر: <span className="num">{avail - need}</span></span>
                     : r.batchId ? <span className="k-warn">هذا المخزون لا يحتوي هذا اللون والمقاس.</span>
-                    : r.sku === '__custom' ? <span className="k-warn">مش موجود في الأداة: الأوردر هيتسجل من غير ما تتحسب تكلفته.</span>
+                    : r.sku === '__custom' ? <span className="k-warn">مش موجود في الأداة: سعره كله هيتحسب ربح.</span>
                     : <span className="muted">لن تُخصم تكاليف مخزون على هذا المنتج.</span>}
                 </div>
                 <div className="flex gap-1">
@@ -3461,7 +3481,7 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
     }
     const color = String(pick(r, ['اللون', 'color'])).trim();
     const size = String(pick(r, ['المقاس', 'size'])).trim();
-    if (!p) { groups.get(no).lines.push(unknownLine(sku, pname, qty, price, color, size)); return; }
+    if (!p) { groups.get(no).lines.push(unknownLine(sku, pname, qty, price, color, size, pick(r, ['تكلفة القطعة', 'التكلفة', 'cost_price', 'buying_price', 'purchase_price', 'unit_cost']))); return; }
     const bname = String(pick(r, ['المخزون', 'batch'])).trim();
     let bt = bname ? batches.find((x) => x.name === bname) : null;
     if (!bt) bt = pickBatch(batches, used, p.sku, color, size, qty);
@@ -3572,7 +3592,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       o.lines.forEach((l, i) => data.push({
         'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
         'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
-        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'سعر القطعة': l.price, 'الحالة': SUBK[subOf(o)].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
+        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'سعر القطعة': l.price, 'تكلفة القطعة': l.unknown && l.baseCost ? l.baseCost : '', 'الحالة': SUBK[subOf(o)].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
         'مصاريف الشحن': i === 0 ? (o.shipDiff || 0) : '',
         'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
         'أثر الصندوق': i === 0 ? c.fundDelta : '',
@@ -3584,7 +3604,7 @@ function Orders({ state, setState, toast, per, setPer }) {
   const exportXlsx = async () => {
     if (!rows.length) return toast('لا توجد أوردرات للتصدير');
     const ws = XLSX.utils.json_to_sheet(orderRows());
-    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 10, 8, 16, 8, 10, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
+    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 10, 8, 16, 8, 10, 10, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
     const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
     XLSX.utils.book_append_sheet(wb, ws, 'الأوردرات');
     await saveFile('orders.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
@@ -3600,7 +3620,7 @@ function Orders({ state, setState, toast, per, setPer }) {
       const { orders, unknown, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
       if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
       if (noStock.length) rejectAlert(`استيراد ملف: اترفضت ${noStock.length} أوردر لعدم توفر مخزون (${noStock.slice(0, 8).join('، ')}${noStock.length > 8 ? '…' : ''})`);
-      toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • منتجات مش في الأداة (تكلفتها مش محسوبة): ${unknown.slice(0, 3).join('، ')}` : ''));
+      toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • منتجات مش في الأداة (سعرها كله ربح): ${unknown.slice(0, 3).join('، ')}` : ''));
     }, toast);
     e.target.value = '';
   };
@@ -3624,9 +3644,10 @@ function Orders({ state, setState, toast, per, setPer }) {
         <div className="flex gap-2 flex-wrap items-center">
           <select aria-label="ترتيب الأوردرات" className="input input-sm" style={{ width: 150 }} value={osort} onChange={(e) => setOsort(e.target.value)}><option value="new">الأحدث أولاً</option><option value="old">الأقدم أولاً</option><option value="total">الأعلى إجمالي</option><option value="name">اسم العميل</option></select>
           <button className="btn btn-sm" onClick={exportXlsx}>⬇ تصدير Excel</button>
-          <button className="btn btn-sm" onClick={exportJson}>⬇ JSON</button>
-          <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد</button>
-          <input ref={fileRef} id="import-file" type="file" accept={FILE_ACCEPT} className="hidden" onChange={importXlsx} />
+          <button className="btn btn-sm" onClick={exportJson}>⬇ تصدير JSON</button>
+          <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد Excel</button>
+          <ImportBtn label="⬆ استيراد JSON" accept={JSON_ACCEPT} onFile={(f) => importXlsx({ target: { files: [f], value: '' } })} />
+          <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importXlsx} />
           <SelToggle s={sel} />
           <button className="btn btn-primary" onClick={() => setForm({ order: null })}>+ أوردر جديد</button>
         </div>
@@ -3658,7 +3679,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td className="num">{o.no}</td>
                     <td className="num muted text-sm">{fmtDate(o.createdAt)}</td>
                     <td>
-                      <div className="flex items-center gap-2 flex-wrap">{o.name || <span className="muted">—</span>}{ix && ix.st.risk && <RiskBadge />}{(o.source === 'easyorders' || o.source === 'store') && <span className="pill pill-delivered" title="وصل تلقائياً">من المتجر</span>}{hasUnknown(o) && <span className="pill pill-noanswer" title="فيه منتج مش متسجل في الأداة، فتكلفته مش داخلة في الربح">تكلفة ناقصة</span>}</div>
+                      <div className="flex items-center gap-2 flex-wrap">{o.name || <span className="muted">—</span>}{ix && ix.st.risk && <RiskBadge />}{(o.source === 'easyorders' || o.source === 'store') && <span className="pill pill-delivered" title="وصل تلقائياً">من المتجر</span>}{hasUnknown(o) && <span className="pill pill-noanswer" title="منتج مش متسجل في الأداة: سعره كله محسوب ربح">من غير تكلفة</span>}</div>
                       <div className="num muted text-xs">{o.phone || 'بدون هاتف'}</div>
                       {(o.governorate || o.city) && <div className="muted text-xs">{[o.governorate, o.city].filter(Boolean).join(' - ')}</div>}
                     </td>
@@ -3912,6 +3933,14 @@ function Customers({ state, setState, toast }) {
   }, [index, state.customers, q, seg]);
 
   const [cshown, cmore] = usePager(list, 30, q + seg);
+  const importC = (file) => readRowsFile(file, (rows) => {
+    const get = (r, ks) => String(ks.map((k) => r[k]).find((v) => v !== undefined && v !== null && v !== '') || '').trim();
+    const have = new Set(Object.keys(state.customers).filter((p) => state.customers[p].manual).concat(Object.keys(index))); const add = {}; let skip = 0;
+    rows.forEach((r) => { const ph = normPhone(get(r, ['الموبايل', 'رقم الهاتف', 'الهاتف', 'phone', 'mobile'])); if (!validPhone(ph) || have.has(ph) || add[ph]) { skip++; return; }
+      add[ph] = { ...(state.customers[ph] || {}), phone: ph, name: get(r, ['الاسم', 'name', 'full_name']), governorate: get(r, ['المحافظة', 'governorate']), city: get(r, ['المدينة', 'city']), address: get(r, ['العنوان', 'address']), tag: 'auto', manual: true }; });
+    const n = Object.keys(add).length; if (n) setState((s) => ({ ...s, customers: { ...s.customers, ...add } }));
+    toast('تم استيراد ' + n + ' عميل' + (skip ? ' وتجاهل ' + skip + ' (مكرر أو من غير رقم صحيح)' : ''));
+  }, toast);
   const setTag = (phone, tag) => setState((s) => ({ ...s, customers: { ...s.customers, [phone]: { ...s.customers[phone], tag } } }));
   const lastNote = (ix) => { const o = [...ix.orders].sort((a, b) => b.createdAt - a.createdAt).find((x) => x.note); return o ? o.note : ''; };
 
@@ -3919,7 +3948,7 @@ function Customers({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <button className="btn btn-primary" onClick={() => setAddC({ name: '', phone: '', address: '' })}>+ عميل</button>
-        <button className="btn" onClick={() => exportRowsXlsx(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء', 'العملاء')}>⬇ Excel العملاء</button><button className="btn" onClick={() => exportRowsJson(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء')}>⬇ JSON العملاء</button>
+        <button className="btn" onClick={() => exportRowsXlsx(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء', 'العملاء')}>⬇ Excel العملاء</button><button className="btn" onClick={() => exportRowsJson(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء')}>⬇ تصدير JSON</button><ImportBtn cls="btn" label="⬆ استيراد Excel" accept=".xlsx,.xls,.csv" onFile={importC} /><ImportBtn cls="btn" label="⬆ استيراد JSON" accept={JSON_ACCEPT} onFile={importC} />
         <Field id="c-search" label="بحث بالاسم أو رقم الهاتف أو المحافظة" className="flex-1">
           <input id="c-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
         </Field>
@@ -4152,8 +4181,17 @@ function ExpensesPage({ state, setState, toast, who }) {
   const list = all.filter((e) => e.date >= rng[0] && e.date < rng[1] && (!catF || e.cat === catF) && (!q.trim() || (e.note + ' ' + e.cat).includes(q.trim()))).sort((a2, b2) => b2.date - a2.date);
   const total = round2(list.reduce((t, e) => t + e.amount, 0));
   const [eshown, emore] = usePager(list, 40, per + catF + q);
-  const expRows = () => list.map((e) => ({ 'التاريخ': new Date(e.date).toLocaleDateString('ar-EG'), 'النوع': e.cat, 'ملاحظة': e.note || '', 'المبلغ': e.amount }));
+  const expRows = () => list.map((e) => ({ 'التاريخ': fmtDate(e.date), 'النوع': e.cat, 'ملاحظة': e.note || '', 'المبلغ': e.amount }));
   const exportExp = () => { if (!exportRowsXlsx(expRows(), 'المصروفات', 'المصروفات')) toast('مكتبة Excel لسه محمّلتش.'); };
+  const importE = (file) => readRowsFile(file, (rows) => {
+    const get = (r, ks) => ks.map((k) => r[k]).find((v) => v !== undefined && v !== null && v !== '');
+    const key = (e) => dstr(e.date) + '|' + e.cat + '|' + e.amount + '|' + (e.note || ''); const have = new Set(all.map(key)); const add = []; let skip = 0;
+    rows.forEach((r) => { const amount = Number(get(r, ['المبلغ', 'amount'])); const d = parseAnyDate(get(r, ['التاريخ', 'date']));
+      const e = { id: uid(), date: d == null ? Date.now() : d + 43200000, amount, cat: String(get(r, ['النوع', 'category', 'cat']) || 'أخرى').trim(), note: String(get(r, ['ملاحظة', 'note']) || '').trim() };
+      if (!(amount > 0) || have.has(key(e))) { skip++; return; } add.push(e); });
+    if (add.length) setState((s) => ({ ...s, dayExp: [...(s.dayExp || []), ...add] }));
+    toast('تم استيراد ' + add.length + ' مصروف' + (skip ? ' وتجاهل ' + skip + ' (مكرر أو من غير مبلغ)' : ''));
+  }, toast);
   const byCat = Object.entries(list.reduce((m, e) => { m[e.cat] = (m[e.cat] || 0) + e.amount; return m; }, {})).sort((a2, b2) => b2[1] - a2[1]);
   const cats = [...new Set([...EXP_CATS, ...all.map((e) => e.cat)])];
   const save = () => {
@@ -4206,7 +4244,7 @@ function ExpensesPage({ state, setState, toast, who }) {
       <div className="flex items-center gap-3 flex-wrap"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر ده'], ['prev', 'الشهر اللي فات']].map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} aria-pressed={per === k} onClick={() => setPer(k)}>{l}</button>)}</div>
         <select aria-label="فلتر النوع" className="input input-sm" style={{ width: 150 }} value={catF} onChange={(e) => setCatF(e.target.value)}><option value="">كل الأنواع</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <input aria-label="بحث" className="input input-sm" style={{ width: 150 }} placeholder="بحث…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn btn-sm" onClick={exportExp}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(expRows(), 'المصروفات')}>⬇ JSON</button><span className="font-bold">الإجمالي: <Money v={total} /></span></div>
+        <button className="btn btn-sm" onClick={exportExp}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(expRows(), 'المصروفات')}>⬇ تصدير JSON</button><ImportBtn label="⬆ استيراد Excel" accept=".xlsx,.xls,.csv" onFile={importE} /><ImportBtn label="⬆ استيراد JSON" accept={JSON_ACCEPT} onFile={importE} /><span className="font-bold">الإجمالي: <Money v={total} /></span></div>
       {byCat.length > 0 && <div className="flex gap-2 flex-wrap">{byCat.map(([c, v]) => <span key={c} className="pill">{c} • <span className="num">{money(v)}</span></span>)}</div>}
       {list.length === 0 ? <div className="card p-6 text-center muted">مفيش مصروفات في الفترة دي.</div> : (
         <div className="card p-2 overflow-x-auto"><table className="tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr></thead><tbody>
@@ -5638,12 +5676,12 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
 
       {sec === 'business' && (
         <section className="card p-4">
-          <SetRow title="اسم المتجر" hint="بيظهر في أعلى الصفحة."><input id="set-store" className="input" style={{ width: 240 }} maxLength={40} placeholder="مثال: متجر نيرو" value={st.storeName} onChange={(e) => setSt({ storeName: e.target.value })} /></SetRow>
+          <SetRow title="اسم المتجر" hint="بيظهر في أعلى الصفحة."><input id="set-store" className="input" style={{ width: 240 }} maxLength={40} placeholder="مثال: متجر الأمل" value={st.storeName} onChange={(e) => setSt({ storeName: e.target.value })} /></SetRow>
           <SetRow title="لوجو المتجر (اختياري)" hint="بيظهر جنب اسم متجرك فوق. لو مش عايز، سيبه فاضي."><span className="flex items-center gap-2"><StoreAvatar st={st} size={40} />
             <label className="btn btn-sm" style={{ cursor: 'pointer' }}>{st.logo ? 'تغيير' : 'اختار صورة'}<input id="set-logo" type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) pickLogo(f, (d) => setSt({ logo: d }), toast); }} /></label>
             {st.logo && <button type="button" className="btn btn-sm btn-danger" onClick={() => setSt({ logo: '' })}>شيل</button>}</span></SetRow>
-          <SetRow title="نشاطي" hint="بيظهر للإدارة عشان نطوّر المنصة على قد شغلك."><select id="set-act" className="input" style={{ width: 240 }} value={st.activity || ''} onChange={(e) => setSt({ activity: e.target.value, ...(e.target.value === 'restaurant' ? { biz: 'shop' } : {}) })}><option value="">اختار نشاطك</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></SetRow>
-          {st.activity === 'other' && <SetRow title="اسم نشاطك"><input className="input" style={{ width: 240 }} maxLength={40} value={st.activityName || ''} onChange={(e) => setSt({ activityName: e.target.value })} /></SetRow>}
+          <SetRow title="مجال الشغل" hint="الأقسام بتتغير على حسبه."><select id="set-act" className="input" style={{ width: 240 }} value={st.activity || ''} onChange={(e) => { const v = e.target.value; setState((x) => switchActivity(x, v)); toast('الأداة اتظبطت على المجال الجديد'); }}><option value="">اختار المجال</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></SetRow>
+          {st.activity === 'other' && <SetRow title="اسم المجال"><input className="input" style={{ width: 240 }} maxLength={40} value={st.activityName || ''} onChange={(e) => setSt({ activityName: e.target.value })} /></SetRow>}
           <SetRow title="نوع الشغل" hint="الأقسام اللي مش محتاجها بتختفي من القايمة."><div className="seg" role="group" aria-label="نوع الشغل">{[['online', 'أونلاين'], ['shop', 'محل'], ['both', 'الاتنين']].map(([k, l]) => <button key={k} className={st.biz === k ? 'on' : ''} aria-pressed={st.biz === k} onClick={() => setSt({ biz: k })}>{l}</button>)}</div></SetRow>
           <SetRow title="ديون وأقساط (بيع آجل ومستحقات موردين)" hint="بتظهر صفحة الديون وخيار الدفع الآجل في الكاشير."><input type="checkbox" className="selbox" aria-label="ديون وأقساط" checked={debtsOn(st)} onChange={(e) => setSt({ debts: e.target.checked })} /></SetRow>
           <SetRow title="الصيانة والضمان (تذاكر صيانة وفحص سيريال)"><input type="checkbox" className="selbox" aria-label="الصيانة والضمان" checked={repairsOn(st)} onChange={(e) => setSt({ repairs: e.target.checked })} /></SetRow>
@@ -5724,7 +5762,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
             <span className="muted">أوردرات وصلت من متجرك: <span className="num font-semibold">{eoCount}</span></span>
             <span className="muted">في الانتظار: <span className="num font-semibold">{state.inbox.length}</span></span>
           </div>
-          <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، أو بالاسم، واللون والمقاس بنفس الكتابة اللي عندك. منتج مش متسجل؟ الأوردر بيتسجل وتكلفته مش بتتحسب.</p>
+          <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، أو بالاسم، واللون والمقاس بنفس الكتابة اللي عندك. منتج مش متسجل؟ سعره كله بيتحسب ربح.</p>
         </section>
       )}
 
@@ -6259,7 +6297,7 @@ function AttendanceAdmin({ state, setState, toast }) {
             </div>); })}
         </div></>)}
       {tab === 'pay' && list.length > 0 && (<>
-        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field><button className="btn" onClick={exportPay}>⬇ Excel المرتبات</button><button className="btn" onClick={() => exportRowsJson(payRows(), 'مرتبات-' + ym)}>⬇ JSON</button></div>
+        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field><button className="btn" onClick={exportPay}>⬇ Excel المرتبات</button><button className="btn" onClick={() => exportRowsJson(payRows(), 'مرتبات-' + ym)}>⬇ تصدير JSON</button></div>
         <div className="card scroll-x"><table className="tbl" style={{ minWidth: 880 }}>
           <thead><tr><th>الموظف</th><th>المرتب</th><th>أوفرتايم</th><th>تأخير</th><th>مكافآت</th><th>خصم غياب</th><th>خصومات</th><th>سلف</th><th>اتصرف</th><th>المتبقي</th><th></th></tr></thead>
           <tbody>{list.map((m) => { const c = payCalc(state, m.user_id, ym); return (
@@ -6385,19 +6423,17 @@ function Onboarding({ initial, onDone }) {
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const resto = a.activity === 'restaurant'; const bizV = resto ? 'shop' : a.biz;
   const shop = bizV === 'shop' || bizV === 'both'; const online = bizV === 'online' || bizV === 'both';
-  const steps = ['name', ...(initial.activity ? [] : ['activity']), ...(resto ? [] : ['biz']), ...(shop ? ['branches'] : []), ...(online ? ['eo'] : []), 'staff', 'suppliers'];
+  const steps = ['name', ...(initial.activity ? [] : ['activity']), ...(resto ? [] : ['biz']), ...(shop ? ['branches'] : []), 'staff'];
   const cur = steps[Math.min(i, steps.length - 1)];
-  const ready = { name: a.storeName.trim().length >= 2, activity: !!a.activity && (a.activity !== 'other' || a.activityName.trim().length >= 2), biz: !!a.biz, branches: a.branches !== null, eo: a.eo !== null, staff: a.staff !== null, suppliers: a.suppliers !== null }[cur];
+  const ready = { name: a.storeName.trim().length >= 2, activity: !!a.activity && (a.activity !== 'other' || a.activityName.trim().length >= 2), biz: !!a.biz, branches: a.branches !== null, staff: a.staff !== null }[cur];
   const last = i >= steps.length - 1;
-  const finish = () => onDone({ storeName: a.storeName.trim(), activity: a.activity, activityName: a.activity === 'other' ? a.activityName.trim() : '', biz: bizV, branches: shop && !!a.branches, eo: online && !!a.eo, staff: !!a.staff, suppliers: !!a.suppliers });
+  const finish = () => onDone({ storeName: a.storeName.trim(), activity: a.activity, activityName: a.activity === 'other' ? a.activityName.trim() : '', biz: bizV, branches: shop && !!a.branches, eo: online, staff: !!a.staff, suppliers: true });
   const Q = {
-    name: ['اسم متجرك أو مشروعك إيه؟', 'هيظهر فوق في الأداة، وتقدر تغيّره بعدين.'],
-    activity: ['شغلك في إيه؟', 'اختار أقرب نشاط لشغلك، وهنظهرلك اللي تحتاجه بس.'],
-    biz: ['شغلك عامل إزاي؟', 'عشان نظبطلك الأداة على قد احتياجك.'],
-    branches: ['عندك أكتر من فرع؟', 'لو عندك فرع واحد بس اختار "لأ".'],
-    eo: ['بتستقبل أوردرات من متجر إلكتروني؟', 'بنربطه بالأداة وأوردراتك توصل لوحدها.'],
-    staff: ['فيه ناس بتشتغل معاك؟', 'زي كاشير أو موظفين أو ناس بتغلف الأوردرات.'],
-    suppliers: ['بتشتري بضاعتك من مصانع أو موردين؟', 'لو آه هنفعّلك متابعة الموردين وأسعارهم.'],
+    name: ['اسم مشروعك إيه؟', 'هيظهر في الأداة، وتقدر تغيّره بعدين.'],
+    activity: ['بتشتغل في أنهي مجال؟', 'هنظهرلك الأقسام اللي تخص مجالك.'],
+    biz: ['بتبيع فين؟', ''],
+    branches: ['عندك كام فرع؟', ''],
+    staff: ['بتشتغل لوحدك ولا معاك ناس؟', 'لو معاك ناس، تقدر تعمل لكل واحد حساب بصلاحياته.'],
   }[cur];
   return (
     <div className="modal-back" style={{ zIndex: 90, background: 'var(--bg)', alignItems: 'center' }} role="dialog" aria-modal="true" aria-label="إعداد الأداة">
@@ -6405,8 +6441,8 @@ function Onboarding({ initial, onDone }) {
         <div className="text-center"><div className="display font-extrabold k-accent text-xl">أهلاً بيك 👋</div><p className="muted text-sm m-0">كام سؤال سريع ونظبطلك الأداة. الخطوة {Math.min(i + 1, steps.length)} من {steps.length}</p></div>
         <Bar pct={((Math.min(i, steps.length - 1) + 1) / steps.length) * 100} />
         <div className="card p-5 flex flex-col gap-3">
-          <div><h2 className="text-xl font-extrabold m-0">{Q[0]}</h2><p className="muted text-sm mt-1 mb-0">{Q[1]}</p></div>
-          {cur === 'name' && <input id="ob-name" autoFocus className="input" style={{ fontSize: 18, padding: '.8rem 1rem' }} placeholder="مثال: متجر نيرو" maxLength={40} value={a.storeName} onChange={(e) => set({ storeName: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && ready) setI(i + 1); }} />}
+          <div><h2 className="text-xl font-extrabold m-0">{Q[0]}</h2>{Q[1] && <p className="muted text-sm mt-1 mb-0">{Q[1]}</p>}</div>
+          {cur === 'name' && <input id="ob-name" autoFocus className="input" style={{ fontSize: 18, padding: '.8rem 1rem' }} placeholder="مثال: متجر الأمل" maxLength={40} value={a.storeName} onChange={(e) => set({ storeName: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && ready) setI(i + 1); }} />}
           {cur === 'activity' && (<>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
               {ACTIVITIES.map(([k, l, ic]) => <button key={k} type="button" className={'btn ' + (a.activity === k ? 'btn-primary' : '')} aria-pressed={a.activity === k} onClick={() => set({ activity: k })}><span aria-hidden="true">{ic}</span> {l}</button>)}
@@ -6415,13 +6451,13 @@ function Onboarding({ initial, onDone }) {
             <p className="muted text-xs m-0">جاي قريباً: {ACT_SOON.join('، ')}.</p>
           </>)}
           {cur === 'biz' && (<>
-            <Choice on={a.biz === 'online'} onClick={() => set({ biz: 'online' })} icon="🛒" title="أونلاين بس" sub="بشتغل من البيت أو من مخزن، وبيع على النت" />
-            <Choice on={a.biz === 'shop'} onClick={() => set({ biz: 'shop' })} icon="🏪" title="محل" sub="عندي محل أو أكتر وبيع للناس مباشرة" />
-            <Choice on={a.biz === 'both'} onClick={() => set({ biz: 'both' })} icon="🏬" title="الاتنين" sub="محل وكمان بيع أونلاين" />
+            <Choice on={a.biz === 'online'} onClick={() => set({ biz: 'online' })} icon="🛒" title="على النت" sub="صفحة أو متجر إلكتروني" />
+            <Choice on={a.biz === 'shop'} onClick={() => set({ biz: 'shop' })} icon="🏪" title="في محل" sub="الزبون بيشتري من المكان" />
+            <Choice on={a.biz === 'both'} onClick={() => set({ biz: 'both' })} icon="🏬" title="الاتنين" />
           </>)}
-          {['branches', 'eo', 'staff', 'suppliers'].includes(cur) && (<>
-            <Choice on={a[cur] === true} onClick={() => set({ [cur]: true })} icon="👍" title="أيوه" />
-            <Choice on={a[cur] === false} onClick={() => set({ [cur]: false })} icon="🙅" title="لأ" />
+          {(cur === 'branches' || cur === 'staff') && (<>
+            <Choice on={a[cur] === false} onClick={() => set({ [cur]: false })} icon={cur === 'staff' ? '🧍' : '🏪'} title={cur === 'staff' ? 'لوحدي' : 'فرع واحد'} />
+            <Choice on={a[cur] === true} onClick={() => set({ [cur]: true })} icon={cur === 'staff' ? '👥' : '🏬'} title={cur === 'staff' ? 'معايا ناس' : 'أكتر من فرع'} />
           </>)}
         </div>
         <div className="flex justify-between gap-2">
@@ -6943,7 +6979,7 @@ function Landing({ onLogin, onSignup }) {
           </div>
         </div></section>
       </main>
-      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>© {new Date().getFullYear()} mohaseb</div></footer>
+      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>© {new Date().getFullYear()} محاسب · جميع الحقوق محفوظة</div></footer>
     </div>
   );
 }
@@ -6962,7 +6998,7 @@ function AuthScreen({ initialMode, onBack }) {
     if (mode === 'signup') {
       if (fname.trim().length < 2) return setErr('اكتب اسمك.');
       if (!/^01[0125]\d{8}$/.test(normPhone(phone))) return setErr('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).');
-      if (!act) return setErr('اختار نشاطك.');
+      if (!act) return setErr('اختار مجال شغلك.');
       if (act === 'other' && actName.trim().length < 2) return setErr('اكتب اسم نشاطك.');
       if (pw.length < 8) return setErr('كلمة المرور لازم تكون 8 حروف أو أرقام على الأقل.');
       if (pw !== pw2) return setErr('كلمتا المرور غير متطابقتين.');
@@ -6995,7 +7031,7 @@ function AuthScreen({ initialMode, onBack }) {
         <div><h1>{title}</h1>{sub && <p className="muted text-sm mt-1 mb-0 text-center">{sub}</p>}</div>
         {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
-        {mode === 'signup' && <Field id="su-act" label="نشاطك"><select id="su-act" className="input" value={act} onChange={(e) => setAct(e.target.value)} required><option value="">اختار نشاطك</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
+        {mode === 'signup' && <Field id="su-act" label="مجال شغلك"><select id="su-act" className="input" value={act} onChange={(e) => setAct(e.target.value)} required><option value="">اختار المجال</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
         {mode === 'signup' && act === 'other' && <Field id="su-actn" label="اسم نشاطك"><input id="su-actn" className="input" maxLength={40} value={actName} onChange={(e) => setActName(e.target.value)} /></Field>}
         <Field id="login-email" label={mode === 'login' ? (staffMode ? 'رقم الموبايل' : 'البريد الإلكتروني') : 'البريد الإلكتروني'}><input id="login-email" type={mode === 'login' ? 'text' : 'email'} autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
