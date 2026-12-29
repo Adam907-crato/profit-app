@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <title>محاسب mohaseb — برنامج حساب أرباح المتجر والمحل</title>
 <meta name="description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
-<link rel="canonical" href="https://adam907-crato.github.io/profit-app/">
+<link rel="canonical" href="https://mohaseb-eg.com/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_EG">
 <meta property="og:site_name" content="محاسب mohaseb">
 <meta property="og:title" content="محاسب mohaseb — برنامج حساب أرباح المتجر الأونلاين والمحل">
 <meta property="og:description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
-<meta property="og:url" content="https://adam907-crato.github.io/profit-app/">
-<meta property="og:image" content="https://adam907-crato.github.io/profit-app/favicon-192.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "محاسب", "alternateName": "mohaseb", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "inLanguage": "ar", "url": "https://adam907-crato.github.io/profit-app/", "description": "محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم."}</script>
+<meta property="og:url" content="https://mohaseb-eg.com/">
+<meta property="og:image" content="https://mohaseb-eg.com/favicon-192.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "محاسب", "alternateName": "mohaseb", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "inLanguage": "ar", "url": "https://mohaseb-eg.com/", "description": "محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم."}</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=4">
@@ -225,74 +225,124 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .toast-save { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } }
-/* ===== Landing page (3D) ===== */
-.lp { min-height: 100vh; background: var(--bg); color: var(--fg); overflow-x: hidden; position: relative; }
+/* ===== Landing ===== */
+.lp { --bg: #f1ecdf; --surface: #fbf9f2; --raised: #e9e3d3; --line: #d8d1bd; --fg: #18201b; --muted: #59615a; --accent: #0f7a54; --accent-ink: #ffffff; --good: #0f7a54; --bad: #b3283d; color-scheme: light;
+  min-height: 100vh; overflow-x: hidden; color: var(--fg); background: var(--bg) repeating-linear-gradient(transparent 0 31px, rgba(24,32,27,.055) 31px 32px);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); }
+.lp .btn { background: var(--surface); color: var(--fg); border-color: var(--line); } .lp .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .lp .btn.lp-ink { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
 .lp * { box-sizing: border-box; }
 .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-.lp-bar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--line); }
+.lp-bar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--line); }
 .lp-bar .lp-wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 62px; }
 .lp-act { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
-.lp-links { display: flex; gap: 18px; font-size: .92rem; }
+.lp-links { display: flex; gap: 20px; font-size: .92rem; }
 .lp-links a { color: var(--muted); text-decoration: none; } .lp-links a:hover { color: var(--fg); }
-@media (max-width: 760px) { .lp-links { display: none; } }
-.lp-hero { padding: 48px 0 28px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: center; }
-@media (max-width: 860px) { .lp-hero { grid-template-columns: 1fr; text-align: center; } .lp-cta { justify-content: center; } }
-.lp-h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 5.4vw, 3.4rem); line-height: 1.25; margin: 0 0 14px; text-wrap: balance; }
+.lp-hero { padding-top: 44px; padding-bottom: 30px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 30px; }
+.lp-tag { color: var(--accent); font-weight: 700; margin: 0 0 8px; }
+.lp-h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.3; margin: 0 0 16px; }
 .lp-h1 em { font-style: normal; color: var(--accent); }
-.lp-p { color: var(--muted); font-size: 1.08rem; line-height: 1.9; margin: 0 0 22px; max-width: 34rem; }
-@media (max-width: 860px) { .lp-p { margin-inline: auto; } }
-.lp-cta { display: flex; gap: 10px; flex-wrap: wrap; }
-.lp-btn { padding: .8rem 1.5rem; font-size: 1.05rem; border-radius: 12px; }
-.lp-btn-3d { box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 24px rgba(0,0,0,.35); transform: translateY(0); transition: transform .12s, box-shadow .12s; }
-.lp-btn-3d:hover { transform: translateY(2px); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 10px 18px rgba(0,0,0,.3); filter: none; }
-.lp-btn-3d:active { transform: translateY(6px); box-shadow: 0 0 0 color-mix(in srgb, var(--accent) 55%, #000); }
-.lp-stage { perspective: 1100px; height: 380px; position: relative; display: flex; align-items: center; justify-content: center; }
-.lp-scene { position: relative; width: 340px; height: 320px; transform-style: preserve-3d; transform: rotateX(var(--rx, 12deg)) rotateY(var(--ry, -18deg)); transition: transform .15s ease-out; animation: lp-float 7s ease-in-out infinite; }
-@keyframes lp-float { 0%,100% { translate: 0 0; } 50% { translate: 0 -10px; } }
-.lp-layer { position: absolute; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 30px 50px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.03) inset; padding: 14px; }
-.lp-l1 { inset: 20px 0 0 0; transform: translateZ(0); background: linear-gradient(160deg, var(--raised), var(--surface)); }
-.lp-l2 { top: -34px; right: -18px; width: 150px; transform: translateZ(60px); }
-.lp-l3 { bottom: 28px; left: -22px; width: 170px; transform: translateZ(90px); }
-.lp-l4 { bottom: -14px; right: 26px; width: 120px; transform: translateZ(40px); padding: 10px; }
-.lp-mini { font-size: .74rem; color: var(--muted); } .lp-big { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; }
-.lp-bars { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin-top: 18px; }
-.lp-bars i { flex: 1; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #000)); box-shadow: 0 8px 14px rgba(0,0,0,.3); transform-origin: bottom; animation: lp-grow 1.2s ease-out both; }
-@keyframes lp-grow { from { transform: scaleY(.05); } }
-.lp-sec { padding: 52px 0; }
-.lp-sec h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 3.6vw, 2.1rem); margin: 0 0 8px; text-align: center; text-wrap: balance; }
+.lp-p { color: var(--muted); font-size: 1.1rem; line-height: 1.9; margin: 0 auto 22px; max-width: 34rem; }
+.lp-cta { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.lp-btn { padding: .8rem 1.6rem; font-size: 1.05rem; border-radius: 12px; text-decoration: none; text-align: center; }
+/* ورقة الفاتورة: نفس الشكل في الليلي والنهاري */
+.rc { --ink: #1c211e; --dim: #6a736d; background: #fffdf7; color: var(--ink); position: relative; filter: drop-shadow(0 18px 24px rgba(0,0,0,.28)); margin-block: 10px; }
+.rc::before, .rc::after { content: ''; position: absolute; inset-inline: 0; height: 10px; background: linear-gradient(135deg, transparent 50%, #fffdf7 50%) 0 0 / 14px 10px, linear-gradient(225deg, transparent 50%, #fffdf7 50%) 0 0 / 14px 10px; }
+.rc::before { bottom: 100%; }
+.rc::after { top: 100%; transform: scaleY(-1); }
+.rc-in { padding: 14px 18px; }
+.rc-head { font-family: var(--font-display); font-weight: 800; text-align: center; font-size: 1.1rem; margin-bottom: 10px; }
+.rc-cut { border-top: 2px dashed #c9c4b4; margin: 10px 0; }
+.rc-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+.rc-total { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; align-items: baseline; }
+.rc-total.pos b { color: #0f7a54; font-size: 1.9rem; } .rc-total.neg b { color: #b3283d; font-size: 1.9rem; }
+.rc-note { background: #fdecc8; border-radius: 8px; padding: 8px 10px; font-size: .9rem; margin-top: 8px; line-height: 1.7; }
+.rc-fine { color: var(--dim); font-size: .75rem; margin-top: 8px; }
+.lp-ins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lp-in { display: flex; flex-direction: column; font-size: .8rem; color: var(--dim); gap: 2px; }
+.lp-in > span:last-child { display: flex; align-items: center; gap: 6px; border-bottom: 2px solid #c9c4b4; }
+.lp-in:focus-within > span:last-child { border-color: #0f7a54; }
+.lp-in input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; outline: none; color: var(--ink); font-size: 1.15rem; font-weight: 700; padding: 2px 0; font-family: inherit; }
+.lp-in i { font-style: normal; }
+.lp-sec { padding: 52px 0; scroll-margin-top: 62px; }
+.lp-sec h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3.8vw, 2.3rem); margin: 0 0 8px; text-align: center; text-wrap: balance; }
 .lp-sub { color: var(--muted); text-align: center; margin: 0 auto 30px; max-width: 38rem; line-height: 1.8; }
-.lp-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); perspective: 1000px; }
-.lp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; transform-style: preserve-3d; transition: transform .25s, box-shadow .25s, border-color .25s; box-shadow: 0 10px 0 -6px var(--line), 0 18px 28px rgba(0,0,0,.22); }
-.lp-card:hover { transform: rotateX(6deg) rotateY(-6deg) translateY(-6px); border-color: var(--accent); box-shadow: 0 16px 0 -8px color-mix(in srgb, var(--accent) 50%, var(--line)), 0 26px 40px rgba(0,0,0,.3); }
-.lp-ico { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; margin-bottom: 12px; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 35%, var(--raised)), var(--raised)); box-shadow: 0 6px 0 var(--line), 0 10px 16px rgba(0,0,0,.3); transform: translateZ(30px); }
-.lp-card h3 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.1rem; } .lp-card p { margin: 0; color: var(--muted); line-height: 1.8; font-size: .94rem; }
-.lp-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.lp-chip { padding: .5rem 1rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 4px 0 var(--line); font-size: .95rem; transition: transform .15s, box-shadow .15s; }
-.lp-chip:hover { transform: translateY(-3px); box-shadow: 0 7px 0 var(--accent); }
-.lp-steps { counter-reset: s; }
-.lp-step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; margin-bottom: 10px; font-weight: 800; font-family: var(--font-display); background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+.lp-soon { margin: 22px auto 0; }
+.lp-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 36px; margin-top: 20px; }
+.lp-group { border-top: 2px solid var(--fg); padding: 14px 0 22px; }
+.lp-group h3 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.lp-group ul { list-style: none; margin: 0; padding: 0; }
+.lp-group li { padding: 7px 0; border-bottom: 1px dashed var(--line); color: var(--muted); line-height: 1.7; }
+.lp-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.lp-chip { padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: .92rem; }
+.lp-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 16px; align-items: start; }
+.lp-plan ul { list-style: none; margin: 0 0 14px; padding: 0; font-size: .92rem; }
+.lp-plan li { padding: 4px 0; display: flex; gap: 8px; } .lp-plan li::before { content: '✓'; color: #0f7a54; font-weight: 800; }
+.lp-plan li.no { color: #9a9f99; text-decoration: line-through; } .lp-plan li.no::before { content: '—'; color: #9a9f99; }
+.lp-plan.hot .rc-in { border-top: 6px solid var(--accent); }
+.lp-price { text-align: center; } .lp-price b { font-family: var(--font-display); font-size: 2.3rem; line-height: 1.2; } .lp-price small { display: block; color: var(--dim); }
+.btn.lp-ink { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
+.lp-who { max-width: 820px; text-align: center; } .lp-who p { color: var(--muted); line-height: 2; font-size: 1.05rem; margin: 10px 0 0; }
+.lp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 30px; }
+.lp-steps > div { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: var(--surface); }
+.lp-steps b { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.lp-steps h3 { margin: 8px 0 2px; font-weight: 800; } .lp-steps span { color: var(--muted); font-size: .92rem; }
 .lp-faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
 .lp-faq summary { cursor: pointer; font-weight: 700; } .lp-faq p { color: var(--muted); line-height: 1.9; margin: 10px 0 0; }
-.lp-final { text-align: center; padding: 40px 16px; border-radius: 22px; background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 28%, var(--raised)), var(--surface)); border: 1px solid var(--line); box-shadow: 0 12px 0 -4px var(--line), 0 28px 40px rgba(0,0,0,.3); }
+.lp-final { text-align: center; padding: 40px 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
 .lp-foot { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: .9rem; text-align: center; }
-.lp-glow { position: absolute; top: -120px; left: 50%; width: 700px; height: 420px; margin-left: -350px; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent); pointer-events: none; opacity: .55; }
 .lp-brand { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
 .lp-word { font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; letter-spacing: .02em; line-height: 1; }
-@media (prefers-reduced-motion: reduce) { .lp-scene, .lp-bars i { animation: none; } .lp-card, .lp-chip, .lp-btn-3d { transition: none; } }
+.lp-calc { text-align: start; width: 100%; max-width: 760px; }
+.lp-calc .rc-in { padding: 20px 24px; }
+.lp-calc .lp-ins { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .lp-links { display: none; } .lp-hero { padding-top: 26px; } }
+@media (max-width: 600px) { .lp-calc .lp-ins { grid-template-columns: 1fr 1fr; } .lp-calc .rc-in { padding: 16px; } }
 @media (max-width: 520px) {
-  .lp-bar .lp-wrap { height: 54px; padding-inline: 6px; gap: 4px; flex-wrap: nowrap; }
+  .lp-bar .lp-wrap { height: 54px; padding-inline: 6px; gap: 4px; }
   .lp-bar .lp-word { font-size: 15px !important; letter-spacing: 0; }
   .lp-bar .lp-brand { gap: 5px; min-width: 0; }
   .lp-bar .lp-brand svg { width: 28px !important; height: 28px !important; }
   .lp-act { gap: .25rem; }
   .lp-bar .btn { padding: .32rem .5rem; font-size: .74rem; white-space: nowrap; min-width: 0; min-height: 0; }
   .lp-bar .theme-btn, .lp-bar .btn-icon { padding: .32rem .42rem; }
-  .lp-stage { height: 330px; overflow: hidden; margin-inline: -4px; }
-  .lp-scene { width: 232px; height: 250px; }
-  .lp-l1 { inset: 28px 0 0 0; } .lp-l2 { top: 0; right: -4px; width: 104px; padding: 10px; } .lp-l3 { left: -6px; bottom: 22px; width: 128px; padding: 10px; } .lp-l4 { right: 14px; bottom: -6px; width: 92px; }
-  .lp-hero { padding-top: 22px; } .lp-cta .btn { width: 100%; }
-  .lp-h1 { font-size: 1.9rem; }
 }
+
+/* ===== كبسولة محاسب (ربح النهارده + الإشعارات) ===== */
+.pulse { flex: 0 1 340px; min-width: 0; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 6px 0 14px; padding-inline: 14px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
+.pulse:hover { border-color: var(--accent); }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: pdot 2.4s ease-out infinite; }
+@keyframes pdot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+.pulse-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; font-size: .9rem; animation: pin .35s ease-out; }
+@keyframes pin { from { opacity: 0; transform: translateY(8px); } }
+.pulse-n { flex: none; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: var(--raised); color: var(--muted); }
+.pulse-n.on { background: var(--warn); color: #1c1204; }
+.topbar .hd-gap { flex: 1; min-width: 0; }
+.hd-me { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; flex: none; }
+.rc-back { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.6); display: flex; justify-content: center; align-items: flex-start; padding: 62px 12px 24px; overflow-y: auto; }
+.rc-pop { width: 100%; max-width: 420px; animation: rcprint .45s ease-out; transform-origin: top; }
+@keyframes rcprint { from { clip-path: inset(0 -40px 100% -40px); } to { clip-path: inset(-20px -40px -40px -40px); } }
+.rc-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #c9c4b4; font-size: .9rem; }
+.rc-item small { display: block; font-weight: 700; color: var(--dim); }
+.rc-item.seen { opacity: .55; }
+.rc-btn { flex: none; border: 1.5px solid #1c211e; background: transparent; color: #1c211e; border-radius: 8px; padding: 3px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.rc-stamp { flex: none; border: 2px solid #0f7a54; color: #0f7a54; border-radius: 8px; padding: 1px 8px; font-weight: 800; font-size: .78rem; transform: rotate(-8deg); animation: stamp .25s ease-out; }
+@keyframes stamp { from { transform: rotate(-8deg) scale(1.8); opacity: 0; } }
+.rc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.rc-chips button { border: 1px solid #c9c4b4; background: transparent; color: #1c211e; border-radius: 999px; padding: 2px 10px; font: inherit; font-size: .8rem; cursor: pointer; }
+.rc-chips button.on { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
+@media (max-width: 767px) { .pulse { flex: 1 1 auto; height: 38px; gap: 7px; padding-inline: 10px 4px; } .pulse-t { font-size: .8rem; } .pulse-n { height: 28px; min-width: 28px; } .topbar .hd-gap { display: none; } .topbar .hd-logo { flex: 0 0 auto !important; } .topbar .hd-logo .lp-word { display: none; } .pulse .pulse-long { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pulse-dot, .pulse-t, .rc-pop, .rc-stamp { animation: none; } }
+
+/* ===== المعادلة في الرئيسية ===== */
+.eq { display: flex; align-items: stretch; flex-wrap: wrap; gap: .5rem; padding: 1.2rem; }
+.eq-t { flex: 1 1 130px; display: flex; flex-direction: column; gap: .3rem; min-width: 0; justify-content: center; }
+.eq-t > span { color: var(--muted); font-size: .9rem; } .eq-t b { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.3; }
+.eq-op { align-self: center; font-size: 1.6rem; color: var(--muted); font-weight: 800; }
+.eq-res { flex: 1.5 1 200px; border-radius: 14px; padding: .8rem 1.1rem; border: 2px dashed var(--accent); }
+.eq-res.neg { border-color: var(--bad); }
+.eq-res b { font-size: 2.3rem; }
+.eq .eq-t b .num { font-size: 1.6rem; font-weight: 800; } .eq .eq-res b .num { font-size: 2.4rem; }
+@media (max-width: 700px) { .eq { flex-direction: column; gap: .2rem; padding: 1rem; } .eq-t { flex: none; flex-direction: row; justify-content: space-between; align-items: baseline; } .eq-t b { font-size: 1.2rem; } .eq .eq-t b .num { font-size: 1.25rem; } .eq .eq-res b .num { font-size: 2.1rem; } .eq-op { display: none; } .eq-res { margin-top: .5rem; flex-direction: column; align-items: flex-start; } .eq-res b { font-size: 2rem; } }
 
 /* ===== شات الدعم ===== */
 .sc-fab { position: fixed; z-index: 45; width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff; touch-action: none; user-select: none;
@@ -462,7 +512,7 @@ const STATUS = {
   noanswer: { label: 'عدم الرد', cls: 'pill-noanswer', color: 'var(--warn)' },
   cancelled: { label: 'ملغي / فشل', cls: 'pill-noanswer', color: 'var(--muted)' },
 };
-/* حالات الأوردر (زي إيزي أوردرز) وكل حالة ليها "نوع مالي" بيحدد أثرها على الأرباح والمخزون */
+/* حالات الأوردر وكل حالة ليها "نوع مالي" بيحدد أثرها على الأرباح والمخزون */
 const SUB = [
   { key: 'review', label: 'تحت المراجعة', kind: 'confirmed' },
   { key: 'confirmed', label: 'تم التأكيد', kind: 'confirmed' },
@@ -708,6 +758,11 @@ const snapshotLine = (p, qty, opt = {}) => ({
   items: p.items.map((i) => ({ ...i })),
 });
 
+const findProduct = (products, sku, name) => products.find((x) => sku && x.sku.toLowerCase() === String(sku).toLowerCase()) || products.find((x) => name && arNorm(x.name) === arNorm(name));
+/* منتج مش متسجل في الأداة: الأوردر بيتسجل، بس من غير تكاليف ولا خصم مخزون */
+const unknownLine = (sku, name, qty, price, color, size) => ({ unknown: true, sku: sku || ('NA-' + (name || '')), name: name || sku || 'منتج غير مسجل', color: color || '', size: size || '', batchId: '', batchName: '', qty: Number(qty) || 1, price: Number(price) || 0, baseCost: 0, items: [] });
+const hasUnknown = (o) => (o.lines || []).some((l) => l.unknown);
+
 /* ---------- inventory helpers ---------- */
 const vKey = (sku, color, size) => sku + '|' + (color || '') + '|' + (size || '');
 const variantLabel = (c, s) => [c, s].filter(Boolean).join(' - ') || 'بدون تحديد';
@@ -752,7 +807,7 @@ function blankRow(state) {
   const size = p && p.sizes && p.sizes.length === 1 ? p.sizes[0] : '';
   const ready = p && (!(p.colors && p.colors.length) || color) && (!(p.sizes && p.sizes.length) || size);
   const b = ready ? pickBatch(state.batches, usedMap(state.orders, null), p.sku, color, size, 1) : null;
-  return { id: uid(), sku: p ? p.sku : '', color, size, batchId: b ? b.id : '', manualBatch: false, qty: 1, snap: null };
+  return { id: uid(), sku: p ? p.sku : '__custom', cname: '', cprice: '', color, size, batchId: b ? b.id : '', manualBatch: false, qty: 1, snap: null };
 }
 
 /* ---------- customers ---------- */
@@ -820,7 +875,7 @@ function migrate(raw) {
     lines: (Array.isArray(o.lines) ? o.lines : []).map((l) => ({ ...l, baseCost: Number(l.baseCost) || 0, items: Array.isArray(l.items) ? l.items : [] })), status: STATUS[o.status] ? o.status : 'shipping', deliveredAt: o.deliveredAt || null, released: !!o.released,
     returnReason: o.returnReason || '', returnCause: o.status === 'returned' ? causeOf(o) : '', shipDiff: Number(o.shipDiff) || 0,
     ...(Number(o.pass) > 0 ? { pass: round2(Number(o.pass)) } : {}), ...(Number(o.cdisc) > 0 ? { cdisc: round2(Number(o.cdisc)) } : {}), ...(Number(o.deposit) > 0 ? { deposit: round2(Number(o.deposit)) } : {}), ...(Number(o.shipFee) > 0 ? { shipFee: round2(Number(o.shipFee)), shipBy: o.shipBy === 'customer' ? 'customer' : 'shop' } : {}),
-    ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'easyorders' } : {}),
+    ...(o.eoId ? { eoId: String(o.eoId), source: o.source || 'store' } : {}),
     ...(o.carrier ? { carrier: String(o.carrier) } : {}), ...(o.track ? { track: String(o.track).slice(0, 40) } : {}), ...(Array.isArray(o.hist) && o.hist.length ? { hist: o.hist.filter((h) => h && h.at).map((h) => ({ at: Number(h.at), st: String(h.st || '').slice(0, 30) })).slice(-20) } : {}), ...(o.collected ? { collected: true } : {}), ...(o.settle && o.settle.id ? { settle: { id: String(o.settle.id), at: Number(o.settle.at) || 0, received: round2(Number(o.settle.received) || 0), fees: round2(Number(o.settle.fees) || 0) } } : {}), ...(o.statusAt ? { statusAt: Number(o.statusAt) } : {}),
     ...(o.subStatus && SUBK[o.subStatus] ? { subStatus: o.subStatus } : {}), ...(o.costPending ? { costPending: true } : {}),
     ...(Array.isArray(o.refunds) && o.refunds.length ? { refunds: o.refunds.map((r) => ({ id: String(r.id || uid()), at: Number(r.at) || Date.now(), amount: round2(Number(r.amount) || 0), method: String(r.method || 'cash'), by: String(r.by || ''), reason: String(r.reason || '').slice(0, 200), items: (Array.isArray(r.items) ? r.items : []).map((i) => ({ name: String(i.name || ''), qty: Number(i.qty) || 0 })) })) } : {}),
@@ -1374,6 +1429,7 @@ function stockProblem(state, rows, initial) {
   const used = usedMap(state.orders, initial ? initial.id : null);
   const need = {};
   for (const r of rows) {
+    if (r.sku === '__custom') continue;
     const pr = state.products.find((x) => x.sku === r.sku);
     const label = `${pr ? pr.name : r.sku} (${variantLabel(r.color, r.size)})`;
     const same = (l) => l.sku === r.sku && (l.color || '') === (r.color || '') && (l.size || '') === (r.size || '') && (l.batchId || '') === (r.batchId || '');
@@ -1388,7 +1444,7 @@ function stockProblem(state, rows, initial) {
   }
   return '';
 }
-const refreshCosts = (o, products) => ({ ...o, lines: o.lines.map((l) => { const p = products.find((x) => x.sku === l.sku); return p ? { ...l, baseCost: Number(p.baseCost) || 0, items: p.items.map((i) => ({ ...i })) } : l; }) });
+const refreshCosts = (o, products) => ({ ...o, lines: o.lines.map((l) => { const p = l.unknown ? findProduct(products, l.sku, l.name) : products.find((x) => x.sku === l.sku); return p ? { ...l, sku: p.sku, unknown: false, baseCost: Number(p.baseCost) || 0, items: p.items.map((i) => ({ ...i })) } : l; }) });
 
 function productStats(state, sku) {
   const now = Date.now();
@@ -1436,6 +1492,37 @@ function stockBySku(state) {
   state.batches.forEach((b) => (b.stock || []).forEach((r) => { m.set(r.sku, (m.get(r.sku) || 0) + remaining(b, r, used)); }));
   return m;
 }
+/* استيراد: Excel / CSV / JSON */
+function jsonRows(j) {
+  let list = Array.isArray(j) ? j : null;
+  if (!list && j && typeof j === 'object') list = ['orders', 'products', 'rows', 'data', 'items'].map((k) => j[k]).find(Array.isArray) || [j];
+  const out = [];
+  (list || []).forEach((o) => {
+    if (!o || typeof o !== 'object') return;
+    const kids = [o.lines, o.items, o.line_items, o.cart_items].find((x) => Array.isArray(x) && x.length);
+    const flat = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.join('، ') : v]));
+    const cu = o.customer && typeof o.customer === 'object' ? o.customer : {};
+    const head = flat({ ...cu, ...o }); delete head.lines; delete head.items; delete head.line_items; delete head.cart_items; delete head.customer;
+    if (kids) kids.forEach((l, i) => { const lf = flat(l || {}); out.push({ ...head, ...lf, 'المنتج': lf['المنتج'] || lf.name || lf.title || '', ...(head.name ? { name: head.name } : {}), ...(i ? { 'مصاريف الشحن': '', shipDiff: '' } : {}) }); });
+    else out.push(head);
+  });
+  return out;
+}
+function readRowsFile(file, ok, bad) {
+  const rd = new FileReader(); const isJson = /\.json$/i.test(file.name || '') || file.type === 'application/json';
+  if (!isJson && typeof XLSX === 'undefined') return bad('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.');
+  rd.onload = () => {
+    try {
+      let rows;
+      if (isJson) rows = jsonRows(JSON.parse(String(rd.result).replace(/^\uFEFF/, '')));
+      else { const wb = XLSX.read(rd.result, { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }); }
+      ok(rows);
+    } catch (e) { bad('الملف مش مفهوم. استخدم نفس شكل ملف التصدير (Excel أو JSON).'); }
+  };
+  if (isJson) rd.readAsText(file); else rd.readAsArrayBuffer(file);
+}
+const FILE_ACCEPT = '.xlsx,.xls,.csv,.json,application/json';
+const exportRowsJson = (rows, name, toast) => saveFile(name + '-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(rows, null, 2), toast || (() => {}));
 // تصدير جدول لملف Excel
 function exportRowsXlsx(rows, name, sheet) {
   if (typeof XLSX === 'undefined') return false;
@@ -1470,7 +1557,7 @@ function SelBar({ s, ids, children }) {
   );
 }
 
-function NotifBell({ state, setState, owner }) {
+function PulseBar({ state, setState, owner }) {
   const [open, setOpen] = useState(false);
   const [flt, setFlt] = useState('all');
   const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, state.tickets, state.rtabs, state.shifts, owner]);
@@ -1481,38 +1568,56 @@ function NotifBell({ state, setState, owner }) {
   const markSeen = (ids) => { const a = items.map((x) => x.id).filter((id) => seen.has(id) || ids.includes(id)); if (owner) setState((st) => ({ ...st, settings: { ...st.settings, seenAl: a } })); else { setLocalSeen(a); try { localStorage.setItem('seenAl', JSON.stringify(a)); } catch (e) {} } };
   const cnt = (t) => items.filter((x) => x.type === t).length;
   const shown = items.filter((x) => flt === 'all' || x.type === flt).sort((a, b) => seen.has(a.id) - seen.has(b.id));
-  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rep', 'صيانة', cnt('rep')], ['tab', 'طلبات مفتوحة', cnt('tab')], ['shift', 'الوردية', cnt('shift')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'إيزي أوردرز', cnt('info')]];
-  const TY = { rep: ['صيانة متأخرة', 'pill-noanswer'], tab: ['طلب مفتوح', 'pill-noanswer'], shift: ['الوردية', 'pill-returned'], staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من إيزي أوردرز', 'pill-delivered'] };
+  const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rep', 'صيانة', cnt('rep')], ['tab', 'طلبات مفتوحة', cnt('tab')], ['shift', 'الوردية', cnt('shift')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'من المتجر', cnt('info')]];
+  const TY = { rep: ['صيانة متأخرة', 'pill-noanswer'], tab: ['طلب مفتوح', 'pill-noanswer'], shift: ['الوردية', 'pill-returned'], staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من المتجر', 'pill-delivered'] };
+  const t = owner ? todayMoney(state) : null;
+  const first = items.find((x) => !seen.has(x.id));
+  const [tick, setTick] = useState(0);
+  useEffect(() => { if (!first) return; const h = setInterval(() => setTick((v) => v + 1), 4500); return () => clearInterval(h); }, [!!first]);
+  useEffect(() => { if (!open) return; const k = (e) => { if (e.key === 'Escape') setOpen(false); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
+  const showAlert = first && (tick % 2 === 1 || !t);
+  const row = (l, x, cls) => <div className={'rc-row ' + (cls || '')}><span>{l}</span><b dir="ltr">{x < 0 ? '−' : ''}{money(Math.abs(x))}</b></div>;
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)} aria-label={'الإشعارات الجديدة: ' + unseen} style={{ position: 'relative' }}>
-        <span aria-hidden="true">🔔</span>
-        {unseen > 0 && <span className="num" style={{ position: 'absolute', top: -6, insetInlineEnd: -6, background: 'var(--bad)', color: '#fff', borderRadius: 99, minWidth: 20, height: 20, fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 5px' }}>{unseen}</span>}
+      <button type="button" className="pulse" onClick={() => setOpen(true)} aria-label={'الإشعارات الجديدة: ' + unseen}>
+        <span className="pulse-dot" aria-hidden="true" />
+        <span className="pulse-t" key={showAlert ? 'a' : 'p'}>{showAlert ? first.text : t ? <><span className="pulse-long">ربح </span>النهارده <b className={t.net < 0 ? 'k-bad' : 'k-accent'}>{money(t.net)} ج</b></> : unseen ? 'عندك إشعارات' : 'كله تمام'}</span>
+        <span className={'pulse-n num' + (unseen ? ' on' : '')}>{unseen || '✓'}</span>
       </button>
-      {open && (
-        <Modal title="الإشعارات" onClose={() => setOpen(false)}>
-          <div className="seg mb-3" role="group" aria-label="فلتر الإشعارات" style={{ flexWrap: 'wrap' }}>
-            {chips.map(([k, l, n]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} ({n})</button>)}
+      {open && ReactDOM.createPortal(
+        <div className="rc-back" role="dialog" aria-modal="true" aria-label="الإشعارات" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="rc-pop">
+            <Paper>
+              <div className="rc-head">محاسب · {new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+              {t && <>{row('مبيعات النهارده', t.sales)}{row('تكاليف', -t.cost)}{row('إعلانات ومصروفات', -t.exp)}<div className="rc-cut" />{row('صافي الربح', t.net, 'rc-total ' + (t.net < 0 ? 'neg' : 'pos'))}<div className="rc-cut" /></>}
+              {items.length > 0 && <div className="rc-chips" role="group" aria-label="فلتر الإشعارات">{chips.filter(([k, , n]) => k === 'all' || n > 0).map(([k, l, n]) => <button type="button" key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} {n}</button>)}</div>}
+              {shown.length === 0 ? <p className="text-center text-sm m-0 py-3">مفيش إشعارات. كله تمام ✓</p> : shown.map((a) => (
+                <div key={a.id} className={'rc-item' + (seen.has(a.id) ? ' seen' : '')}>
+                  <div className="min-w-0"><small>{TY[a.type][0]}{a.at > 0 ? ' · ' + fmtDate(a.at) : ''}</small>{a.text}</div>
+                  <div className="flex gap-1 items-center">
+                    {seen.has(a.id) ? <span className="rc-stamp">شفته</span> : <button type="button" className="rc-btn" onClick={() => markSeen([a.id])}>شفته</button>}
+                    {(a.type === 'rejected' || a.type === 'info') && <button type="button" className="rc-btn" aria-label="حذف" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>✕</button>}
+                  </div>
+                </div>))}
+              <div className="flex gap-2 flex-wrap justify-center mt-3">
+                {unseen > 0 && <button type="button" className="rc-btn" onClick={() => markSeen(items.map((x) => x.id))}>✓ شفت الكل</button>}
+                {(cnt('rejected') + cnt('info')) > 0 && <button type="button" className="rc-btn" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح الرسائل</button>}
+                <button type="button" className="rc-btn" onClick={() => setOpen(false)}>إغلاق</button>
+              </div>
+            </Paper>
           </div>
-          {unseen > 0 && <div className="mb-2"><button className="btn btn-sm" onClick={() => markSeen(items.map((x) => x.id))}>✓ شفت الكل</button></div>}
-          {shown.length === 0 ? <p className="muted text-sm">لا توجد إشعارات.</p> : (
-            <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }}>
-              {shown.map((a) => (
-                <li key={a.id} className="card p-3 flex items-start justify-between gap-2" style={{ background: 'var(--bg)', opacity: seen.has(a.id) ? .55 : 1 }}>
-                  <div className="min-w-0"><span className={'pill ' + TY[a.type][1]}>{TY[a.type][0]}</span><div className="text-sm mt-1">{a.text}</div>{a.at > 0 && <div className="num muted text-xs mt-1">{fmtDate(a.at)}</div>}</div>
-                  {seen.has(a.id) ? <span className="muted text-xs">✓ شفته</span> : <button className="btn btn-sm" onClick={() => markSeen([a.id])}>شفته</button>}
-                  {(a.type === 'rejected' || a.type === 'info') && <button className="btn btn-sm" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>حذف</button>}
-                </li>))}
-            </ul>
-          )}
-          {(cnt('rejected') + cnt('info')) > 0 && (flt === 'all' || flt === 'rejected' || flt === 'info') && (
-            <div className="mt-3"><button className="btn btn-sm btn-danger" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح كل الرسائل (المرفوضة والربط)</button></div>
-          )}
-          
-        </Modal>
-      )}
+        </div>, document.body)}
     </>
   );
+}
+
+/* أرقام النهارده بنفس حسبة الرئيسية */
+function todayMoney(state) {
+  const day = startOfDay(Date.now()); const today = (x) => !!x && x >= day;
+  let sales = 0, net = 0;
+  state.orders.forEach((o) => { if (!today(o.createdAt)) return; const c = calcOrder(o); if (o.status === 'delivered') { sales += c.revenue; net += c.immediate; } else if (o.status === 'returned') net += c.immediate; });
+  const exp = state.ads.filter((a) => today(a.date)).reduce((t, a) => t + a.amount, 0) + (state.dayExp || []).filter((e) => today(e.date)).reduce((t, e) => t + (Number(e.amount) || 0), 0) + shortSum(state, (x) => today(x.closedAt));
+  return { sales, cost: sales - net, exp, net: net - exp };
 }
 
 function ProductDetail({ state, sku, onClose }) {
@@ -1620,7 +1725,7 @@ function Winners({ state }) {
 }
 
 
-/* ---------- EasyOrders inbox ---------- */
+/* ---------- store orders inbox ---------- */
 const arNorm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ابداع/g, 'ارجاع').replace(/\s+/g, ' ').trim();
 function eoSub(x) { return eoSubStrict(x) || 'review'; }
 function eoSubStrict(x) {
@@ -1629,7 +1734,7 @@ function eoSubStrict(x) {
   const hit = SUB.find((z) => arNorm(z.label) === n);
   if (hit) return hit.key;
   const t = String(x || '').toLowerCase().replace(/[\s-]/g, '_');
-  const EO_EXACT = { pending: 'review', confirmed: 'confirmed', pending_payment: 'awaiting_payment', paid: 'paid', paid_failed: 'payment_failed', processing: 'preparing', waiting_for_pickup: 'awaiting_shipping', in_delivery: 'shipping', delivered: 'delivered', canceled: 'cancelled', cancelled: 'cancelled', returning_from_delivery: 'returned', request_refund: 'return_requested', refund_in_progress: 'returning', refunded: 'return_done' };
+  const EO_EXACT = { pending: 'review', confirmed: 'confirmed', pending_payment: 'awaiting_payment', paid: 'paid', paid_failed: 'payment_failed', processing: 'preparing', waiting_for_pickup: 'awaiting_shipping', in_delivery: 'shipping', delivered: 'delivered', canceled: 'cancelled', cancelled: 'cancelled', completed: 'delivered', returning_from_delivery: 'returned', request_refund: 'return_requested', refund_in_progress: 'returning', refunded: 'return_done' };
   if (EO_EXACT[t]) return EO_EXACT[t];
   if (/return_request|request(ed)?_return|customer_return|return_asked/.test(t)) return 'return_requested';
   if (/returning|return_in_progress|return_progress|in_return|return_processing/.test(t)) return 'returning';
@@ -1673,35 +1778,35 @@ function processInbox(st) {
       if (!o) { if (Date.now() - (item.at || 0) < 3 * DAY) keep.push(item); else changed = true; return; }
       changed = true;
       const nsub = eoSubStrict(raw.new_status); 
-      if (!nsub) { note(`أوردر #${o.no}: وصلت حالة غير معروفة من إيزي أوردرز ("${raw.new_status}"). ابعتها للمطوّر عشان تتضاف.`); return; }
+      if (!nsub) { note(`أوردر #${o.no}: وصلت حالة غير معروفة من متجرك ("${raw.new_status}"). ابعتها للمطوّر عشان تتضاف.`); return; }
       const ns = SUBK[nsub].kind;
-      if (subOf(o) !== nsub) orders = orders.map((x) => (x.id === o.id ? applyStatus(x, ns, ns === 'returned' ? 'مرتجع من الشحن (إيزي أوردرز)' : '', 'other', nsub) : x));
+      if (subOf(o) !== nsub) orders = orders.map((x) => (x.id === o.id ? applyStatus(x, ns, ns === 'returned' ? 'مرتجع من الشحن (المتجر)' : '', 'other', nsub) : x));
       return;
     }
     // new order
     changed = true;
-    const eoId = String(raw.id || '');
+    const eoId = String(raw.id || raw.order_id || raw.number || '');
     if (!eoId) return;
     const prev = orders.find((x) => x.eoId === eoId);
-    if (prev) { // إيزي أوردرز بعت الأوردر كامل تاني (تحديث) -> نحدّث الحالة بس
+    if (prev) { // المتجر بعت الأوردر كامل تاني (تحديث) -> نحدّث الحالة بس
       const ps = eoSubStrict(raw.status);
-      if (ps && subOf(prev) !== ps) { const pk = SUBK[ps].kind; orders = orders.map((x) => (x.id === prev.id ? applyStatus(x, pk, pk === 'returned' ? 'مرتجع من الشحن (إيزي أوردرز)' : '', 'other', ps) : x)); }
+      if (ps && subOf(prev) !== ps) { const pk = SUBK[ps].kind; orders = orders.map((x) => (x.id === prev.id ? applyStatus(x, pk, pk === 'returned' ? 'مرتجع من الشحن (المتجر)' : '', 'other', ps) : x)); }
       return;
     }
-    const cu = raw.customer || raw.customer_info || raw;
-    const items = raw.cart_items || raw.items || raw.cart || raw.products || [];
+    const cu = { ...raw, ...(raw.shipping_address || {}), ...(raw.billing || {}), ...(raw.customer || raw.customer_info || {}) };
+    const items = raw.cart_items || raw.line_items || raw.items || raw.cart || raw.products || [];
     const sub0 = eoSub(raw.status); const st0 = SUBK[sub0].kind; const consumes = !freesStock(st0);
     const shortNo = raw.short_id || raw.order_number || raw.number;
-    let no = shortNo ? String(shortNo) : 'EO-' + eoId.slice(0, 8);
-    if (orders.some((x) => x.no === no)) no = no + '-EO';
+    let no = shortNo ? String(shortNo) : 'W-' + eoId.slice(0, 8);
+    if (orders.some((x) => x.no === no)) no = no + '-W';
     const lines = []; const missing = []; const noStock = [];
     (Array.isArray(items) ? items : []).forEach((it) => {
       const pr = it.product || {};
       const sku = String(pr.sku || it.sku || '').trim();
-      const nm = String(pr.name || it.name || '').trim();
-      const p = st.products.find((x) => sku && x.sku.toLowerCase() === sku.toLowerCase()) || st.products.find((x) => nm && x.name === nm);
-      if (!p) { missing.push(sku || nm || '؟'); return; }
+      const nm = String(pr.name || it.name || it.title || '').trim();
+      const p = findProduct(st.products, sku, nm);
       const qty = Math.max(1, parseInt(it.quantity != null ? it.quantity : it.qty, 10) || 1);
+      if (!p) { missing.push(nm || sku || '؟'); lines.push(unknownLine(sku, nm, qty, Number(it.price) || 0)); return; }
       const strs = []; eoCollect(it.variant && it.variant.variation_props != null ? it.variant.variation_props : (it.variation_props || it.options || null), strs);
       const color = (p.colors || []).find((c) => strs.includes(c)) || '';
       const size = (p.sizes || []).find((z) => strs.includes(z)) || '';
@@ -1714,13 +1819,13 @@ function processInbox(st) {
       if (Number(it.price) > 0) ln.price = Number(it.price);
       lines.push(ln);
     });
-    if (!lines.length) { note(`أوردر #${no} من إيزي أوردرز اتتجاهل: المنتج غير موجود عندك (SKU: ${missing.join('، ') || 'غير معروف'}). أضف المنتج بنفس الـ SKU.`); return; }
-    if (missing.length) note(`أوردر #${no} من إيزي أوردرز: منتجات غير معروفة (${missing.join('، ')}) لم تُضف للأوردر.`);
-    if (noStock.length) note(`أوردر #${no} من إيزي أوردرز اتسجل بدون مخزون كافٍ لـ: ${noStock.join('، ')}.`);
+    if (!lines.length) lines.push(unknownLine('', 'أوردر من غير تفاصيل منتجات', 1, Number(raw.total_cost || raw.total_price || raw.total) || 0));
+    if (missing.length) note(`أوردر #${no} من متجرك اتسجل، بس فيه منتج مش موجود في الأداة (${missing.join('، ')}) فتكلفته مش هتتحسب.`);
+    if (noStock.length) note(`أوردر #${no} من متجرك اتسجل بدون مخزون كافٍ لـ: ${noStock.join('، ')}.`);
     const t = Date.parse(raw.created_at) || Date.now();
-    const gov = String(cu.government || cu.governorate || '').trim();
-    const base = { id: 'eo-' + eoId, eoId, source: 'easyorders', no, createdAt: t, name: String(cu.full_name || cu.name || '').trim(), phone: normPhone(cu.phone || ''), governorate: gov, city: String(cu.city || gov).trim(), address: String(cu.address || '').trim(), note: 'من إيزي أوردرز', lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: 0 };
-    const o = applyStatus(base, st0, st0 === 'returned' ? 'مرتجع من الشحن (إيزي أوردرز)' : '', 'other', sub0);
+    const gov = String(cu.government || cu.governorate || cu.province || cu.state || '').trim();
+    const base = { id: 'eo-' + eoId, eoId, source: 'store', no, createdAt: t, name: String(cu.full_name || cu.name || [cu.first_name, cu.last_name].filter(Boolean).join(' ') || '').trim(), phone: normPhone(cu.phone || ''), governorate: gov, city: String(cu.city || gov).trim(), address: String(cu.address || cu.address1 || cu.address_1 || '').trim(), note: 'من المتجر', lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: 0 };
+    const o = applyStatus(base, st0, st0 === 'returned' ? 'مرتجع من الشحن (المتجر)' : '', 'other', sub0);
     if (st0 === 'delivered') o.deliveredAt = t;
     orders.push(o); customers = upsertCustomer(customers, o); added++;
   });
@@ -1780,10 +1885,14 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
       {go && state.orders.length > 0 && Date.now() - (state.settings.lastBackupAt || 0) > 7 * DAY && (
         <div className="tip flex items-center justify-between gap-3 flex-wrap"><span>💾 مفيش نسخة احتياطية من بياناتك بقالها أكتر من أسبوع.</span><button className="btn btn-sm" onClick={() => go('settings')}>اعمل نسخة دلوقتي</button></div>
       )}
-      <div className="dash-top">
-        <div className="card dk dk-main"><span className="dk-l">صافي الربح</span><b className={'dk-v ' + (finalNet < 0 ? 'k-bad' : 'k-accent')}><Money v={finalNet} /></b></div>
-        <div className="card dk"><span className="dk-l">إجمالي المبيعات</span><b className="dk-v"><Money v={agg.sales} /></b></div>
-        <div className="card dk"><span className="dk-l">إعلانات ومصروفات</span><b className="dk-v"><Money v={adsTotal + dailyTotal} /></b></div>
+      <div className="card eq">
+        <div className="eq-t"><span>المبيعات</span><b><Money v={agg.sales} /></b></div>
+        <span className="eq-op" aria-hidden="true">−</span>
+        <div className="eq-t"><span>التكاليف</span><b><Money v={agg.sales - agg.net} /></b></div>
+        <span className="eq-op" aria-hidden="true">−</span>
+        <div className="eq-t"><span>إعلانات ومصروفات</span><b><Money v={adsTotal + dailyTotal + shortPer} /></b></div>
+        <span className="eq-op" aria-hidden="true">=</span>
+        <div className={'eq-t eq-res' + (finalNet < 0 ? ' neg' : '')}><span>صافي الربح</span><b className={finalNet < 0 ? 'k-bad' : 'k-accent'}><Money v={finalNet} /></b></div>
       </div>
       {openShorts.length > 0 && <div className="shortbox">
         <div className="font-bold">⚠ فيه عجز في الدرج: <Money v={openShorts.reduce((t, x) => t + shortOf(x), 0)} /></div>
@@ -1910,6 +2019,7 @@ function Dashboard({ state, setState, toast, per, setPer, go, canResolve }) {
 }
 
 /* ---------- Products ---------- */
+const genSku = (taken) => { let c; do { c = 'P' + Math.floor(10000 + Math.random() * 90000); } while (taken.has(c.toLowerCase())); return c; };
 const blankProduct = () => ({ id: uid(), name: '', sku: '', price: '', baseCost: '', wprice: '', warrantyM: '', unit: '', serial: false, noStock: false, mcat: '', partNo: '', fit: '', colors: [], sizes: [], items: [] });
 
 function TagInput({ id, label, values, onChange, placeholder }) {
@@ -1971,10 +2081,10 @@ function ProductForm({ initial, onSave, onClose, skus, template, act, cats, ings
 
   const save = () => {
     if (!p.name.trim()) return setErr('اكتب اسم المنتج.');
-    if (!p.sku.trim()) return setErr('اكتب كود المنتج SKU.');
-    if (skus.includes(p.sku.trim().toLowerCase())) return setErr('كود SKU مستخدم لمنتج آخر.');
+    const sku = p.sku.trim() || (initial.sku || '').trim() || genSku(new Set(skus));
+    if (p.sku.trim() && skus.includes(sku.toLowerCase())) return setErr('كود SKU مستخدم لمنتج آخر.');
     if (p.price === '' || Number(p.price) < 0) return setErr('اكتب سعر البيع.');
-    onSave({ ...p, name: p.name.trim(), sku: p.sku.trim(), price: Number(p.price) || 0, baseCost: act === 'restaurant' && p.autoCost ? recipeCost(p.recipe, ings) : Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), minStock: Math.max(0, Math.floor(Number(p.minStock) || 0)), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
+    onSave({ ...p, name: p.name.trim(), sku, price: Number(p.price) || 0, baseCost: act === 'restaurant' && p.autoCost ? recipeCost(p.recipe, ings) : Number(p.baseCost) || 0, wprice: Number(p.wprice) || 0, warrantyM: Number(p.warrantyM) || 0, unit: (p.unit || '').trim(), minStock: Math.max(0, Math.floor(Number(p.minStock) || 0)), serial: !!p.serial, noStock: act === 'restaurant' ? true : !!p.noStock, mcat: (p.mcat || '').trim(), partNo: (p.partNo || '').trim(), fit: (p.fit || '').trim(),
       items: p.items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), value: Number(i.value) || 0 })) });
   };
 
@@ -1982,7 +2092,7 @@ function ProductForm({ initial, onSave, onClose, skus, template, act, cats, ings
     <Modal title={initial.name ? 'تعديل المنتج' : 'إضافة منتج'} onClose={onClose}>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <Field id="p-name" label="اسم المنتج"><input id="p-name" className="input" value={p.name} onChange={(e) => set('name', e.target.value)} /></Field>
-        <Field id="p-sku" label="كود المنتج (SKU)"><input id="p-sku" className="input num" dir="ltr" value={p.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
+        <Field id="p-sku" label="كود المنتج (اختياري)"><input id="p-sku" className="input num" dir="ltr" placeholder="بيتعمل لوحده" value={p.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
         <Field id="p-price" label="سعر البيع (ج)"><input id="p-price" type="number" min="0" className="input" value={p.price} onChange={(e) => set('price', e.target.value)} /></Field>
         <Field id="p-cost" label="تكلفة المنتج (ج)"><input id="p-cost" type="number" min="0" className="input" value={p.baseCost} onChange={(e) => set('baseCost', e.target.value)} /></Field>
       </div>
@@ -2098,22 +2208,22 @@ function Products({ state, setState, toast }) {
     return a;
   }, [state.products, pq, psort, lowOnly, stockMap]);
   const [pshown, pmore] = usePager(vis, 30, pq + psort + lowOnly);
-  const exportProducts = () => { if (!exportRowsXlsx(state.products.map((p) => ({ 'الكود SKU': p.sku, 'الاسم': p.name, 'سعر البيع': p.price, 'التكلفة': p.baseCost, 'الألوان': (p.colors || []).join('، '), 'المقاسات': (p.sizes || []).join('، '), 'المتاح': p.noStock ? '' : (stockMap.get(p.sku) || 0) })), 'المنتجات', 'المنتجات')) toast('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.'); };
+  const productRows = () => state.products.map((p) => ({ 'الكود SKU': p.sku, 'الاسم': p.name, 'سعر البيع': p.price, 'التكلفة': p.baseCost, 'الألوان': (p.colors || []).join('، '), 'المقاسات': (p.sizes || []).join('، '), 'المتاح': p.noStock ? '' : (stockMap.get(p.sku) || 0) }));
+  const exportProducts = () => { if (!exportRowsXlsx(productRows(), 'المنتجات', 'المنتجات')) toast('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.'); };
   const importProducts = (file) => {
-    if (!file || typeof XLSX === 'undefined') return toast('مكتبة Excel لسه محمّلتش.');
-    const rd = new FileReader();
-    rd.onload = () => { try {
-      const wb = XLSX.read(rd.result, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-      const get = (r, ks) => { for (const k of ks) if (r[k] !== undefined && r[k] !== '') return r[k]; return ''; };
-      const have = new Set(state.products.map((x) => x.sku.toLowerCase())); const add = []; let skip = 0;
-      rows.forEach((r) => { const name = String(get(r, ['الاسم', 'name', 'Name'])).trim(); const sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim(); const price = Number(get(r, ['سعر البيع', 'السعر', 'price']));
-        if (!name || !sku || !(price >= 0) || have.has(sku.toLowerCase())) { skip++; return; } have.add(sku.toLowerCase());
+    if (!file) return;
+    readRowsFile(file, (rows) => {
+      const get = (r, ks) => { for (const k of ks) if (r[k] !== undefined && r[k] !== '' && r[k] !== null) return r[k]; return ''; };
+      const have = new Set(state.products.map((x) => x.sku.toLowerCase())); const names = new Set(state.products.map((x) => x.name)); const add = []; let skip = 0;
+      rows.forEach((r) => { const name = String(get(r, ['الاسم', 'المنتج', 'name', 'Name', 'title'])).trim(); let sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim(); const price = Number(get(r, ['سعر البيع', 'السعر', 'price']));
+        if (!name || !(price >= 0) || (sku ? have.has(sku.toLowerCase()) : names.has(name))) { skip++; return; }
+        if (!sku) sku = genSku(have);
+        have.add(sku.toLowerCase()); names.add(name);
         const split = (v) => String(v || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
-        add.push({ ...blankProduct(), id: uid(), name, sku, price, baseCost: Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost'])) || 0, colors: split(get(r, ['الألوان'])), sizes: split(get(r, ['المقاسات'])) }); });
-      if (!add.length) return toast('مفيش منتجات جديدة في الملف' + (skip ? ' (' + skip + ' صف اتجاهل: ناقص بيانات أو الكود مكرر).' : '.'));
+        add.push({ ...blankProduct(), id: uid(), name, sku, price, baseCost: Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost', 'baseCost'])) || 0, colors: split(get(r, ['الألوان', 'colors'])), sizes: split(get(r, ['المقاسات', 'sizes'])) }); });
+      if (!add.length) return toast('مفيش منتجات جديدة في الملف' + (skip ? ' (' + skip + ' صف اتجاهل: ناقص بيانات أو مكرر).' : '.'));
       setState((st0) => ({ ...st0, products: [...st0.products, ...add] })); toast('تم استيراد ' + add.length + ' منتج' + (skip ? ' وتجاهل ' + skip : ''));
-    } catch (e) { toast('الملف مش مفهوم. استخدم نفس شكل ملف التصدير.'); } };
-    rd.readAsArrayBuffer(file);
+    }, toast);
   };
   const selSkus = () => state.products.filter((x) => sel.has(x.id)).map((x) => x.sku);
   const updateCosts = (onlyOpen) => {
@@ -2143,7 +2253,7 @@ function Products({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         
-        <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><label className="btn btn-sm" style={{ cursor: 'pointer' }}>⬆ استيراد Excel<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { importProducts(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
+        <div className="flex gap-2 flex-wrap"><SelToggle s={sel} /><button className="btn btn-sm" onClick={exportProducts}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(productRows(), 'المنتجات', toast)}>⬇ JSON</button><label className="btn btn-sm" style={{ cursor: 'pointer' }}>⬆ استيراد<input type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { importProducts(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn btn-primary" onClick={() => setEdit(blankProduct())}>+ منتج جديد</button></div>
       </div>
       {state.products.length > 0 && <div className="flex gap-2 flex-wrap items-center"><input aria-label="بحث في المنتجات" className="input input-sm" style={{ width: 220 }} placeholder="ابحث بالاسم أو الكود…" value={pq} onChange={(e) => setPq(e.target.value)} /><select aria-label="ترتيب" className="input input-sm" style={{ width: 170 }} value={psort} onChange={(e) => setPsort(e.target.value)}><option value="new">الأحدث</option><option value="name">الاسم</option><option value="price">الأعلى سعراً</option><option value="profit">الأعلى ربحاً</option><option value="stock">الأقل مخزوناً</option></select><label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}><input type="checkbox" className="selbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />اللي قارب يخلص بس</label><span className="muted text-xs">{vis.length} من {state.products.length}</span></div>}
       <SelBar s={sel} ids={allIds}>
@@ -2554,7 +2664,8 @@ function StockView({ state, setState, toast }) {
   }, [state.batches, state.orders, state.products, state.settings.lowStock]);
   const vis = rows.filter((e) => (!q.trim() || (e.name + ' ' + e.sku + ' ' + e.color + ' ' + e.size).toLowerCase().includes(q.trim().toLowerCase())) && (flt === 'all' || (flt === 'out' && e.rem <= 0) || (flt === 'low' && e.rem > 0 && e.rem <= e.th))).sort((a, b) => a.rem - b.rem);
   const [shown, more] = usePager(vis, 40, q + flt);
-  const exportStock = () => { if (!exportRowsXlsx(rows.map((e) => ({ 'المنتج': e.name, 'الكود': e.sku, 'اللون': e.color, 'المقاس': e.size, 'المتاح': e.rem })), 'المخزون', 'المخزون')) toast('مكتبة Excel لسه محمّلتش.'); };
+  const stockRows = () => rows.map((e) => ({ 'المنتج': e.name, 'الكود': e.sku, 'اللون': e.color, 'المقاس': e.size, 'المتاح': e.rem }));
+  const exportStock = () => { if (!exportRowsXlsx(stockRows(), 'المخزون', 'المخزون')) toast('مكتبة Excel لسه محمّلتش.'); };
   const apply = (e) => {
     const c = cnt[e.k]; if (c === undefined || c === '') return toast('اكتب الكمية اللي عدّيتها.');
     const target = Math.max(0, Math.floor(Number(c))); const diff = target - e.rem; if (!diff) return toast('الكمية مطابقة، مفيش فرق.');
@@ -2576,7 +2687,7 @@ function StockView({ state, setState, toast }) {
         <input aria-label="بحث في المخزون" className="input input-sm" style={{ width: 220 }} placeholder="ابحث باسم المنتج أو الكود…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg" role="group" aria-label="فلتر">{[['all', 'الكل'], ['low', 'قارب يخلص'], ['out', 'خلص']].map(([k, l]) => <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l}</button>)}</div>
         <select aria-label="سبب التسوية" className="input input-sm" style={{ width: 130 }} value={why} onChange={(e) => setWhy(e.target.value)}><option>جرد</option><option>تالف</option><option>فاقد</option><option>هدية</option></select>
-        <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button>
+        <button className="btn btn-sm" onClick={exportStock}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(stockRows(), 'المخزون')}>⬇ JSON</button>
       </div>
       
       {vis.length === 0 ? <div className="card p-6 text-center muted">مفيش أصناف مطابقة.</div> : (
@@ -3073,7 +3184,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     city: initial ? initial.city : '', address: initial ? initial.address : '', note: initial ? initial.note : '',
     status: initial ? initial.status : 'confirmed', sub: initial ? subOf(initial) : 'confirmed', reason: initial ? initial.returnReason : '', cause: initial ? (initial.status === 'returned' ? causeOf(initial) : 'other') : 'other',
     shipFee: initial ? String(initial.shipFee || initial.shipDiff || '') : '', shipBy: initial ? (initial.shipBy || (initial.shipDiff > 0 ? 'shop' : (state.settings.shipPayer || 'customer'))) : (state.settings.shipPayer || 'customer'), cdisc: initial && initial.cdisc ? String(initial.cdisc) : '', deposit: initial && initial.deposit ? String(initial.deposit) : '', feeTouched: !!initial, carrier: initial && initial.carrier ? initial.carrier : '', track: initial && initial.track ? initial.track : '',
-    rows: initial ? initial.lines.map((l) => ({ id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
+    rows: initial ? initial.lines.map((l) => (l.unknown ? { id: uid(), sku: '__custom', origSku: l.sku, cname: l.name, cprice: String(l.price || ''), color: l.color || '', size: l.size || '', batchId: '', manualBatch: true, qty: l.qty, snap: null } : { id: uid(), sku: l.sku, color: l.color || '', size: l.size || '', batchId: l.batchId || '', manualBatch: true, qty: l.qty, snap: l }))
       : [blankRow(state)],
   }));
   const [err, setErr] = useState('');
@@ -3112,6 +3223,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
   const lines = f.rows.map((r) => {
     const bt = r.batchId ? state.batches.find((b) => b.id === r.batchId) : null;
     const opt = { color: r.color, size: r.size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' };
+    if (r.sku === '__custom') return (r.cname || '').trim() ? unknownLine(r.origSku || '', r.cname.trim(), Math.max(1, Number(r.qty) || 1), Math.max(0, Number(r.cprice) || 0), r.color, r.size) : null;
     if (r.snap && r.snap.sku === r.sku) return { ...r.snap, ...opt, qty: Math.max(1, Number(r.qty) || 1) };
     const p = state.products.find((x) => x.sku === r.sku);
     return p ? snapshotLine(p, r.qty, opt) : null;
@@ -3132,6 +3244,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
     if (!f.city.trim()) return setErr('اكتب البلد / المدينة أو المنطقة.');
     if (!f.address.trim()) return setErr('اكتب العنوان التفصيلي.');
     for (const r of f.rows) {
+      if (r.sku === '__custom' && !(r.cname || '').trim()) return setErr('اكتب اسم المنتج.');
       const pr = state.products.find((x) => x.sku === r.sku);
       if (!pr) continue;
       if (pr.colors && pr.colors.length && !r.color) return setErr(`اختر لون المنتج "${pr.name}".`);
@@ -3188,9 +3301,8 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
 
       <div className="flex items-center justify-between mt-5 mb-2">
         <h3 className="font-bold">المنتجات</h3>
-        <button className="btn btn-sm" disabled={!state.products.length} onClick={() => setF((x) => ({ ...x, rows: [...x.rows, blankRow(state)] }))}>+ منتج آخر</button>
+        <button className="btn btn-sm" onClick={() => setF((x) => ({ ...x, rows: [...x.rows, blankRow(state)] }))}>+ منتج آخر</button>
       </div>
-      {state.products.length === 0 && <p className="k-bad text-sm">أضف منتجاً أولاً من قسم المنتجات.</p>}
       <div className="flex flex-col gap-3">
         {f.rows.map((r) => {
           const p = state.products.find((x) => x.sku === r.sku);
@@ -3211,8 +3323,11 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
                   <select id={'r-p-' + r.id} className="input" value={r.sku} onChange={(e) => updateVariant(r.id, { sku: e.target.value })}>
                     {!p && r.snap && <option value={r.snap.sku}>{r.snap.name} — {r.snap.sku} (محذوف)</option>}
                     {state.products.map((pp) => <option key={pp.id} value={pp.sku}>{pp.name} — {pp.sku}</option>)}
+                    <option value="__custom">منتج مش متسجل في الأداة…</option>
                   </select>
                 </Field>
+                {r.sku === '__custom' && <Field id={'r-n-' + r.id} label="اسم المنتج"><input id={'r-n-' + r.id} className="input" value={r.cname || ''} onChange={(e) => setRow(r.id, { cname: e.target.value })} /></Field>}
+                {r.sku === '__custom' && <Field id={'r-pr-' + r.id} label="سعر القطعة"><input id={'r-pr-' + r.id} type="number" min="0" className="input" value={r.cprice || ''} onChange={(e) => setRow(r.id, { cprice: e.target.value })} /></Field>}
                 {colors.length > 0 && (
                   <Field id={'r-c-' + r.id} label="اللون">
                     <select id={'r-c-' + r.id} className="input" value={r.color} onChange={(e) => updateVariant(r.id, { color: e.target.value })}>
@@ -3232,13 +3347,14 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
                   </Field>
                 )}
                 <Field id={'r-q-' + r.id} label="الكمية"><input id={'r-q-' + r.id} type="number" min="1" className="input" value={r.qty} onChange={(e) => setRow(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
+{r.sku !== '__custom' && (
                 <Field id={'r-b-' + r.id} label="المخزون (الدفعة)">
                   <select id={'r-b-' + r.id} className="input" value={r.batchId} onChange={(e) => setRow(r.id, { batchId: e.target.value, manualBatch: true })}>
                     <option value="">بدون مخزون (تكلفة المنتج فقط)</option>
                     {cur && !opts.includes(cur) && <option value={cur.id}>{cur.name} (لا يحتوي هذا النوع)</option>}
                     {opts.map((bt) => <option key={bt.id} value={bt.id}>{bt.name} — متاح {remaining(bt, bt.stock.find(match), usedOthers)}</option>)}
                   </select>
-                </Field>
+                </Field>)}
               </div>
               <div className="flex items-center justify-between gap-2 mt-2 flex-wrap">
                 <div className="text-xs">
@@ -3246,6 +3362,7 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
                     : avail !== null && need > avail ? <span className="k-bad">الكمية المطلوبة ({need}) أكبر من المتاح ({avail}) في هذا المخزون.</span>
                     : avail !== null ? <span className="muted">المتاح بعد هذا الأوردر: <span className="num">{avail - need}</span></span>
                     : r.batchId ? <span className="k-warn">هذا المخزون لا يحتوي هذا اللون والمقاس.</span>
+                    : r.sku === '__custom' ? <span className="k-warn">مش موجود في الأداة: الأوردر هيتسجل من غير ما تتحسب تكلفته.</span>
                     : <span className="muted">لن تُخصم تكاليف مخزون على هذا المنتج.</span>}
                 </div>
                 <div className="flex gap-1">
@@ -3310,11 +3427,13 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
   const used = usedMap(orders0, null);
   rows.forEach((r) => {
     const no = String(pick(r, ['رقم الأوردر', 'order', 'order_no', 'no'])).trim();
-    const sku = String(pick(r, ['SKU', 'sku', 'كود المنتج'])).trim();
-    if (!no || !sku) return;
+    const sku = String(pick(r, ['SKU', 'sku', 'كود المنتج', 'الكود SKU'])).trim();
+    const pname = String(pick(r, ['المنتج', 'اسم المنتج', 'product', 'product_name', 'title'])).trim();
+    if (!no || (!sku && !pname)) return;
     const qty = Math.max(1, parseInt(pick(r, ['الكمية', 'qty', 'quantity']), 10) || 1);
-    const p = products.find((x) => x.sku.toLowerCase() === sku.toLowerCase());
-    if (!p) { unknown.add(sku); return; }
+    const price = Number(pick(r, ['سعر القطعة', 'السعر', 'price'])) || 0;
+    const p = findProduct(products, sku, pname);
+    if (!p) unknown.add(sku || pname);
     if (!groups.has(no)) {
       groups.set(no, {
         no, lines: [],
@@ -3333,6 +3452,7 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
     }
     const color = String(pick(r, ['اللون', 'color'])).trim();
     const size = String(pick(r, ['المقاس', 'size'])).trim();
+    if (!p) { groups.get(no).lines.push(unknownLine(sku, pname, qty, price, color, size)); return; }
     const bname = String(pick(r, ['المخزون', 'batch'])).trim();
     let bt = bname ? batches.find((x) => x.name === bname) : null;
     if (!bt) bt = pickBatch(batches, used, p.sku, color, size, qty);
@@ -3343,7 +3463,8 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
       if (!bt || !srow || srow.qty - (used.get(kk) || 0) < qty) grp.bad = true;
       else used.set(kk, (used.get(kk) || 0) + qty);
     }
-    groups.get(no).lines.push(snapshotLine(p, qty, { color, size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' }));
+    const ln = snapshotLine(p, qty, { color, size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' }); if (price > 0) ln.price = price;
+    groups.get(no).lines.push(ln);
   });
   const orders = []; let noPhone = 0;
   groups.forEach((g) => {
@@ -3435,22 +3556,26 @@ function Orders({ state, setState, toast, per, setPer }) {
     setForm(null); toast(form && form.order ? 'تم تعديل الأوردر وتحديث الحسابات' : 'تمت إضافة الأوردر');
   };
 
-  const exportXlsx = async () => {
-    if (!rows.length) return toast('لا توجد أوردرات للتصدير');
+  const orderRows = () => {
     const data = [];
     rows.forEach((o) => {
       const c = calcOrder(o, now);
       o.lines.forEach((l, i) => data.push({
         'رقم الأوردر': o.no, 'التاريخ': fmtDate(o.createdAt), 'الاسم': o.name, 'رقم الهاتف': o.phone, 'المحافظة': o.governorate,
         'المدينة / المنطقة': o.city, 'العنوان': o.address, 'ملاحظة': o.note,
-        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'الحالة': SUBK[subOf(o)].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
+        'SKU': l.sku, 'المنتج': l.name, 'اللون': l.color || '', 'المقاس': l.size || '', 'المخزون': l.batchName || '', 'الكمية': l.qty, 'سعر القطعة': l.price, 'الحالة': SUBK[subOf(o)].label, 'سبب المرتجع': o.returnReason || '', 'المسؤول عن المرتجع': o.status === 'returned' ? CAUSES[causeOf(o)].label : '',
         'مصاريف الشحن': i === 0 ? (o.shipDiff || 0) : '',
         'إجمالي الأوردر': i === 0 ? c.total : '', 'الربح الفوري': i === 0 ? c.immediate : '', 'الربح المعلق': i === 0 ? c.pendingOut : '',
         'أثر الصندوق': i === 0 ? c.fundDelta : '',
       }));
     });
-    const ws = XLSX.utils.json_to_sheet(data);
-    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 10, 8, 16, 8, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
+    return data;
+  };
+  const exportJson = () => { if (!rows.length) return toast('لا توجد أوردرات للتصدير'); exportRowsJson(orderRows(), 'orders', toast); };
+  const exportXlsx = async () => {
+    if (!rows.length) return toast('لا توجد أوردرات للتصدير');
+    const ws = XLSX.utils.json_to_sheet(orderRows());
+    ws['!cols'] = [10, 12, 18, 14, 12, 16, 28, 20, 12, 22, 10, 8, 16, 8, 10, 18, 18, 10, 14, 12, 12, 12].map((w) => ({ wch: w }));
     const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
     XLSX.utils.book_append_sheet(wb, ws, 'الأوردرات');
     await saveFile('orders.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
@@ -3462,18 +3587,13 @@ function Orders({ state, setState, toast, per, setPer }) {
   };
   const importXlsx = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
-    const rd = new FileReader();
-    rd.onload = () => {
-      try {
-        const wb = XLSX.read(rd.result, { type: 'array' });
-        const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        const { orders, unknown, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
-        if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
-        if (noStock.length) rejectAlert(`استيراد Excel: اترفضت ${noStock.length} أوردر لعدم توفر مخزون (${noStock.slice(0, 8).join('، ')}${noStock.length > 8 ? '…' : ''})`);
-        toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • SKU غير معروف: ${unknown.slice(0, 3).join('، ')}` : ''));
-      } catch (err) { toast('تعذر قراءة الملف. تأكد أنه Excel صحيح.'); }
-    };
-    rd.readAsArrayBuffer(f); e.target.value = '';
+    readRowsFile(f, (json) => {
+      const { orders, unknown, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
+      if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
+      if (noStock.length) rejectAlert(`استيراد ملف: اترفضت ${noStock.length} أوردر لعدم توفر مخزون (${noStock.slice(0, 8).join('، ')}${noStock.length > 8 ? '…' : ''})`);
+      toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • منتجات مش في الأداة (تكلفتها مش محسوبة): ${unknown.slice(0, 3).join('، ')}` : ''));
+    }, toast);
+    e.target.value = '';
   };
 
   return (
@@ -3495,8 +3615,9 @@ function Orders({ state, setState, toast, per, setPer }) {
         <div className="flex gap-2 flex-wrap items-center">
           <select aria-label="ترتيب الأوردرات" className="input input-sm" style={{ width: 150 }} value={osort} onChange={(e) => setOsort(e.target.value)}><option value="new">الأحدث أولاً</option><option value="old">الأقدم أولاً</option><option value="total">الأعلى إجمالي</option><option value="name">اسم العميل</option></select>
           <button className="btn btn-sm" onClick={exportXlsx}>⬇ تصدير Excel</button>
-          <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد Excel</button>
-          <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importXlsx} />
+          <button className="btn btn-sm" onClick={exportJson}>⬇ JSON</button>
+          <button className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>⬆ استيراد</button>
+          <input ref={fileRef} id="import-file" type="file" accept={FILE_ACCEPT} className="hidden" onChange={importXlsx} />
           <SelToggle s={sel} />
           <button className="btn btn-primary" onClick={() => setForm({ order: null })}>+ أوردر جديد</button>
         </div>
@@ -3528,7 +3649,7 @@ function Orders({ state, setState, toast, per, setPer }) {
                     <td className="num">{o.no}</td>
                     <td className="num muted text-sm">{fmtDate(o.createdAt)}</td>
                     <td>
-                      <div className="flex items-center gap-2 flex-wrap">{o.name || <span className="muted">—</span>}{ix && ix.st.risk && <RiskBadge />}{o.source === 'easyorders' && <span className="pill pill-delivered" title="وصل تلقائياً">إيزي أوردرز</span>}</div>
+                      <div className="flex items-center gap-2 flex-wrap">{o.name || <span className="muted">—</span>}{ix && ix.st.risk && <RiskBadge />}{(o.source === 'easyorders' || o.source === 'store') && <span className="pill pill-delivered" title="وصل تلقائياً">من المتجر</span>}{hasUnknown(o) && <span className="pill pill-noanswer" title="فيه منتج مش متسجل في الأداة، فتكلفته مش داخلة في الربح">تكلفة ناقصة</span>}</div>
                       <div className="num muted text-xs">{o.phone || 'بدون هاتف'}</div>
                       {(o.governorate || o.city) && <div className="muted text-xs">{[o.governorate, o.city].filter(Boolean).join(' - ')}</div>}
                     </td>
@@ -3789,7 +3910,7 @@ function Customers({ state, setState, toast }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <button className="btn btn-primary" onClick={() => setAddC({ name: '', phone: '', address: '' })}>+ عميل</button>
-        <button className="btn" onClick={() => exportRowsXlsx(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء', 'العملاء')}>⬇ Excel العملاء</button>
+        <button className="btn" onClick={() => exportRowsXlsx(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء', 'العملاء')}>⬇ Excel العملاء</button><button className="btn" onClick={() => exportRowsJson(list.map(({ cust, ix }) => ({ 'الاسم': cust.name || '', 'الموبايل': cust.phone, 'المحافظة': cust.governorate || '', 'عدد الأوردرات': ix.orders.length, 'اتسلمت': ix.st.delivered, 'إجمالي الشراء': round2(ix.st.spend || 0), 'التصنيف': effTag(cust, ix), 'مرتجعات عالية': ix.st.risk ? 'نعم' : '' })), 'العملاء')}>⬇ JSON العملاء</button>
         <Field id="c-search" label="بحث بالاسم أو رقم الهاتف أو المحافظة" className="flex-1">
           <input id="c-search" className="input" style={{ minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث…" />
         </Field>
@@ -4022,7 +4143,8 @@ function ExpensesPage({ state, setState, toast, who }) {
   const list = all.filter((e) => e.date >= rng[0] && e.date < rng[1] && (!catF || e.cat === catF) && (!q.trim() || (e.note + ' ' + e.cat).includes(q.trim()))).sort((a2, b2) => b2.date - a2.date);
   const total = round2(list.reduce((t, e) => t + e.amount, 0));
   const [eshown, emore] = usePager(list, 40, per + catF + q);
-  const exportExp = () => { if (!exportRowsXlsx(list.map((e) => ({ 'التاريخ': new Date(e.date).toLocaleDateString('ar-EG'), 'النوع': e.cat, 'ملاحظة': e.note || '', 'المبلغ': e.amount })), 'المصروفات', 'المصروفات')) toast('مكتبة Excel لسه محمّلتش.'); };
+  const expRows = () => list.map((e) => ({ 'التاريخ': new Date(e.date).toLocaleDateString('ar-EG'), 'النوع': e.cat, 'ملاحظة': e.note || '', 'المبلغ': e.amount }));
+  const exportExp = () => { if (!exportRowsXlsx(expRows(), 'المصروفات', 'المصروفات')) toast('مكتبة Excel لسه محمّلتش.'); };
   const byCat = Object.entries(list.reduce((m, e) => { m[e.cat] = (m[e.cat] || 0) + e.amount; return m; }, {})).sort((a2, b2) => b2[1] - a2[1]);
   const cats = [...new Set([...EXP_CATS, ...all.map((e) => e.cat)])];
   const save = () => {
@@ -4075,7 +4197,7 @@ function ExpensesPage({ state, setState, toast, who }) {
       <div className="flex items-center gap-3 flex-wrap"><div className="seg" role="group" aria-label="الفترة">{[['today', 'النهاردة'], ['week', '7 أيام'], ['month', 'الشهر ده'], ['prev', 'الشهر اللي فات']].map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} aria-pressed={per === k} onClick={() => setPer(k)}>{l}</button>)}</div>
         <select aria-label="فلتر النوع" className="input input-sm" style={{ width: 150 }} value={catF} onChange={(e) => setCatF(e.target.value)}><option value="">كل الأنواع</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <input aria-label="بحث" className="input input-sm" style={{ width: 150 }} placeholder="بحث…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn btn-sm" onClick={exportExp}>⬇ تصدير Excel</button><span className="font-bold">الإجمالي: <Money v={total} /></span></div>
+        <button className="btn btn-sm" onClick={exportExp}>⬇ تصدير Excel</button><button className="btn btn-sm" onClick={() => exportRowsJson(expRows(), 'المصروفات')}>⬇ JSON</button><span className="font-bold">الإجمالي: <Money v={total} /></span></div>
       {byCat.length > 0 && <div className="flex gap-2 flex-wrap">{byCat.map(([c, v]) => <span key={c} className="pill">{c} • <span className="num">{money(v)}</span></span>)}</div>}
       {list.length === 0 ? <div className="card p-6 text-center muted">مفيش مصروفات في الفترة دي.</div> : (
         <div className="card p-2 overflow-x-auto"><table className="tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr></thead><tbody>
@@ -4666,7 +4788,7 @@ function StatusesEditor({ state, setSt, toast }) {
             <td>{x.base ? <span className="muted text-xs">أساسية</span> : <button className="btn btn-sm btn-danger" onClick={() => del(x)}>حذف</button>}</td>
           </tr>))}</tbody>
       </table></div>
-      <div className="muted text-xs">الحالات الأساسية بتتوقف بس (مش بتتحذف) عشان الأوردرات اللي بتيجي من إيزي أوردرز تفضل تتسجل صح.</div>
+      <div className="muted text-xs">الحالات الأساسية بتتوقف بس (مش بتتحذف) عشان الأوردرات اللي بتيجي من متجرك تفضل تتسجل صح.</div>
       <div className="card p-3 flex flex-col gap-2" style={{ background: 'var(--bg)' }}>
         <div className="font-semibold">إضافة حالة جديدة</div>
         <div className="flex gap-2 flex-wrap items-end">
@@ -5495,9 +5617,9 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
     if (w.error) return toast('تعذر التغيير: ' + w.error.message);
     setTok(t); toast('تم تغيير الرابط');
   }, 'تغيير الرابط');
-  const hookUrl = tok ? SUPABASE_URL + '/functions/v1/easyorders-webhook?t=' + tok : '';
+  const hookUrl = tok ? SUPABASE_URL + '/functions/v1/orders-webhook?t=' + tok : '';
   const copy = (txt) => { try { navigator.clipboard.writeText(txt).then(() => toast('تم النسخ'), () => toast('تعذر النسخ، انسخ يدوياً')); } catch (e) { toast('تعذر النسخ، انسخ يدوياً'); } };
-  const eoCount = state.orders.filter((o) => o.source === 'easyorders').length;
+  const eoCount = state.orders.filter((o) => o.source === 'easyorders' || o.source === 'store').length;
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <div className="sec-nav" role="tablist" aria-label="أقسام الإعدادات">
@@ -5575,25 +5697,25 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
       {sec === 'connect' && devOn('webhook') && <DevNotice title="الربط مع المتجر" />}
       {sec === 'connect' && !devOn('webhook') && (
         <section className="card p-4 flex flex-col gap-3">
-          <h3 className="font-bold">الربط مع إيزي أوردرز (استقبال الأوردرات تلقائياً)</h3>
-          <p className="muted text-sm m-0">أي أوردر جديد في إيزي أوردرز بيوصل هنا لوحده، وتغيّر الحالة بيتحدّث. الرابط ده خاص بحسابك أنت بس، متشاركوش مع حد.</p>
+          <h3 className="font-bold">ربط متجرك (الأوردرات تنزل لوحدها)</h3>
+          <p className="muted text-sm m-0">لأي متجر أو منصة بتدعم Webhook. الرابط خاص بحسابك، متشاركوش مع حد.</p>
           {tokErr ? (
             <div className="k-bad text-sm" role="alert">تعذر تجهيز الرابط: <span className="num" dir="ltr">{tokErr}</span><br />لو الرسالة بتقول إن الجدول مش موجود، شغّل ملف schema-v2.sql في Supabase.</div>
           ) : (
-            <Field id="hook-url" label="رابط الـ Webhook الخاص بك (حطه في إيزي أوردرز)">
+            <Field id="hook-url" label="رابط الـ Webhook الخاص بك (حطه في متجرك)">
               <div className="flex gap-2"><input id="hook-url" readOnly className="input num" dir="ltr" value={hookUrl || 'جاري التجهيز…'} onFocus={(e) => e.target.select()} /><button className="btn btn-sm" disabled={!hookUrl} onClick={() => copy(hookUrl)}>نسخ</button><button className="btn btn-sm" disabled={!hookUrl} onClick={regenTok}>تغيير</button></div>
             </Field>
           )}
           <ol className="muted text-sm m-0" style={{ paddingInlineStart: 20, lineHeight: 1.9 }}>
-            <li>في إيزي أوردرز افتح الإعدادات ← Webhooks.</li>
+            <li>في لوحة تحكم متجرك افتح الإعدادات ← Webhooks.</li>
             <li>أضف Webhook نوع <b>Orders</b> وحط الرابط.</li>
             <li>أضف Webhook تاني نوع <b>Orders status update</b> وحط <b>نفس الرابط</b>.</li>
           </ol>
           <div className="text-sm flex flex-wrap gap-x-5 gap-y-1">
-            <span className="muted">أوردرات وصلت من إيزي أوردرز: <span className="num font-semibold">{eoCount}</span></span>
+            <span className="muted">أوردرات وصلت من متجرك: <span className="num font-semibold">{eoCount}</span></span>
             <span className="muted">في الانتظار: <span className="num font-semibold">{state.inbox.length}</span></span>
           </div>
-          <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، واللون والمقاس من خيارات المنتج في إيزي أوردرز (لازم تكون مكتوبة بنفس الاسم عندك). أي مشكلة بتظهر في جرس الإشعارات.</p>
+          <p className="muted text-xs m-0">المنتج بيتطابق بالـ SKU، أو بالاسم، واللون والمقاس بنفس الكتابة اللي عندك. منتج مش متسجل؟ الأوردر بيتسجل وتكلفته مش بتتحسب.</p>
         </section>
       )}
 
@@ -5869,7 +5991,7 @@ const TOUR = [
   ['👋 أهلاً بيك', 'الأداة دي بتحسب ربحك الحقيقي من كل أوردر، بعد تكلفة المنتج والشحن والإعلانات والمرتجعات. هنعدّي على الخطوات في دقيقة.'],
   ['1) أضف منتجاتك', 'من "المنتجات والتكاليف" اكتب اسم المنتج وسعر البيع وتكلفته، وضيف الألوان والمقاسات لو فيه. ده الأساس اللي بيتحسب منه ربحك.'],
   ['2) سجّل مخزونك', 'من "المخزون" اكتب الكميات اللي اشتريتها وسعر القطعة. الأوردر بيسحب منها لوحده، وبينبهك لما حاجة تخلص.'],
-  ['3) سجّل أوردراتك', 'من "الأوردرات" ضيف أوردر بإيدك أو استورد ملف Excel. ولو عندك متجر على إيزي أوردرز اربطه من "الإعدادات والربط" والأوردرات بتوصلك لوحدها.'],
+  ['3) سجّل أوردراتك', 'من "الأوردرات" ضيف أوردر بإيدك أو استورد ملف Excel. ولو عندك متجر إلكتروني اربطه من "الإعدادات والربط" والأوردرات بتوصلك لوحدها.'],
   ['4) شوف أرباحك', 'في "الرئيسية" و"الأرباح الشهرية" هتشوف ربحك بعد الإعلانات والمصاريف، وهل قربت من هدفك الشهري.'],
   ['جاهز؟ 🚀', 'ابدأ بإضافة أول منتج. ولو احتجت الشرح تاني، اضغط "؟ شرح سريع" من القايمة.'],
 ];
@@ -6071,7 +6193,8 @@ function AttendanceAdmin({ state, setState, toast }) {
   const addTx = (u, type, amount, note) => setState((s) => { const id = uid(); const who2 = ((members || []).find((m) => m.user_id === u) || {}).name || ''; return { ...s, payroll: [...s.payroll, { id, t: 'tx', uid: u, type, amount, date: Date.now(), note }], dayExp: type === 'salary' || type === 'advance' ? [...(s.dayExp || []), { id: 'px_' + id, date: Date.now(), amount: Number(amount) || 0, cat: 'مرتبات', note: ((type === 'advance' ? 'سلفة ' : 'مرتب ') + who2).trim(), branchId: 'main' }] : (s.dayExp || []) }; });
   const [mAtt, setMAtt] = useState({ u: '', date: dstr(Date.now()), inT: '09:00', outT: '' });
   const saveAtt = () => { if (!mAtt.u) return toast('اختار الموظف.'); const m = (members || []).find((x) => x.user_id === mAtt.u); const [h1, m1] = mAtt.inT.split(':').map(Number); const inAt = new Date(mAtt.date + 'T00:00:00').setHours(h1, m1, 0, 0); let outAt = null; if (mAtt.outT) { const [h2, m2] = mAtt.outT.split(':').map(Number); outAt = new Date(mAtt.date + 'T00:00:00').setHours(h2, m2, 0, 0); if (outAt <= inAt) return toast('وقت الانصراف لازم يكون بعد الحضور.'); } const id = attId(mAtt.u, mAtt.date); setState((s) => { const ex = s.attendance.find((a) => a.id === id); const rec = { ...(ex || { id, uid: mAtt.u, name: m ? m.name : '', date: mAtt.date, branchId: 'main', inLoc: null, outLoc: null, lastAt: 0, lastDist: 0, lastInside: null, exits: [], reason: '', excused: false }), status: 'present', inAt, outAt, manual: true }; return { ...s, attendance: ex ? s.attendance.map((a) => (a.id === id ? rec : a)) : [...s.attendance, rec] }; }); toast('اتسجل الحضور اليدوي.'); };
-  const exportPay = () => exportRowsXlsx((members || []).filter((m) => m.active).map((m) => { const c = payCalc(state, m.user_id, ym); return { 'الموظف': m.name, 'الشهر': ym, 'المرتب': c.cfg.salary, 'أوفرتايم': c.over, 'خصم تأخير': c.late, 'مكافآت': c.bonus, 'خصم غياب': c.absDed, 'خصومات': c.ded, 'سلف': c.adv, 'اتصرف': c.paid, 'المتبقي': c.remaining }; }), 'مرتبات-' + ym, 'المرتبات');
+  const payRows = () => (members || []).filter((m) => m.active).map((m) => { const c = payCalc(state, m.user_id, ym); return { 'الموظف': m.name, 'الشهر': ym, 'المرتب': c.cfg.salary, 'أوفرتايم': c.over, 'خصم تأخير': c.late, 'مكافآت': c.bonus, 'خصم غياب': c.absDed, 'خصومات': c.ded, 'سلف': c.adv, 'اتصرف': c.paid, 'المتبقي': c.remaining }; });
+  const exportPay = () => exportRowsXlsx(payRows(), 'مرتبات-' + ym, 'المرتبات');
   const saveCfg = (m) => {
     const e = edit[m.user_id] || {}; const cur = payCalc(state, m.user_id, ym).cfg; const w = (st.staffWork || {})[m.user_id] || { days: [6, 0, 1, 2, 3, 4], since: 0 };
     const salary = e.salary !== undefined ? Math.max(0, Number(e.salary) || 0) : cur.salary; const absRule = e.absRule || cur.absRule; const absAmt = e.absAmt !== undefined ? Math.max(0, Number(e.absAmt) || 0) : cur.absAmt;
@@ -6127,7 +6250,7 @@ function AttendanceAdmin({ state, setState, toast }) {
             </div>); })}
         </div></>)}
       {tab === 'pay' && list.length > 0 && (<>
-        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field><button className="btn" onClick={exportPay}>⬇ Excel المرتبات</button></div>
+        <div className="flex items-end gap-2"><Field id="pay-m" label="الشهر"><input id="pay-m" type="month" className="input" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} /></Field><button className="btn" onClick={exportPay}>⬇ Excel المرتبات</button><button className="btn" onClick={() => exportRowsJson(payRows(), 'مرتبات-' + ym)}>⬇ JSON</button></div>
         <div className="card scroll-x"><table className="tbl" style={{ minWidth: 880 }}>
           <thead><tr><th>الموظف</th><th>المرتب</th><th>أوفرتايم</th><th>تأخير</th><th>مكافآت</th><th>خصم غياب</th><th>خصومات</th><th>سلف</th><th>اتصرف</th><th>المتبقي</th><th></th></tr></thead>
           <tbody>{list.map((m) => { const c = payCalc(state, m.user_id, ym); return (
@@ -6263,7 +6386,7 @@ function Onboarding({ initial, onDone }) {
     activity: ['شغلك في إيه؟', 'اختار أقرب نشاط لشغلك، وهنظهرلك اللي تحتاجه بس.'],
     biz: ['شغلك عامل إزاي؟', 'عشان نظبطلك الأداة على قد احتياجك.'],
     branches: ['عندك أكتر من فرع؟', 'لو عندك فرع واحد بس اختار "لأ".'],
-    eo: ['بتستقبل أوردرات من متجر إلكتروني؟', 'زي إيزي أوردرز. بنربطه بالأداة وأوردراتك توصل لوحدها.'],
+    eo: ['بتستقبل أوردرات من متجر إلكتروني؟', 'بنربطه بالأداة وأوردراتك توصل لوحدها.'],
     staff: ['فيه ناس بتشتغل معاك؟', 'زي كاشير أو موظفين أو ناس بتغلف الأوردرات.'],
     suppliers: ['بتشتري بضاعتك من مصانع أو موردين؟', 'لو آه هنفعّلك متابعة الموردين وأسعارهم.'],
   }[cur];
@@ -6312,7 +6435,7 @@ function ThemeToggle({ compact }) {
   if (compact) return <button type="button" className="btn" onClick={() => set(t === 'day' ? 'night' : 'day')} aria-label={t === 'day' ? 'التبديل للوضع الليلي' : 'التبديل للوضع النهاري'} title={t === 'day' ? 'ليلي' : 'نهاري'}>{t === 'day' ? '🌙' : '☀'}</button>;
   return <div className="seg" role="group" aria-label="المظهر">{[['day', '☀ نهاري'], ['night', '🌙 ليلي']].map(([k, l]) => <button type="button" key={k} className={t === k ? 'on' : ''} aria-pressed={t === k} onClick={() => set(k)}>{l}</button>)}</div>;
 }
-function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }) {
+function AccountMenu({ profile, email, st, go, onTour, onAdmin, onLogout, isMember }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
   useEffect(() => {
     if (!open) return;
@@ -6325,13 +6448,14 @@ function AccountMenu({ profile, email, go, onTour, onAdmin, onLogout, isMember }
   const item = (ic, l, fn, cls) => <button className={'mi ' + (cls || '')} role="menuitem" onClick={() => { setOpen(false); fn(); }}><span aria-hidden="true">{ic}</span>{l}</button>;
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className="btn" style={{ padding: '.2rem .5rem .2rem .7rem' }} aria-haspopup="menu" aria-expanded={open} aria-label="قائمة الحساب" onClick={() => setOpen(!open)}>
-        <span className="avatar" aria-hidden="true">{initialsOf(nm, email)}</span><span aria-hidden="true">▾</span>
+      <button type="button" className="hd-me" aria-haspopup="menu" aria-expanded={open} aria-label="قائمة الحساب" onClick={() => setOpen(!open)}>
+        <StoreAvatar st={st && (st.storeName || st.logo) ? st : { storeName: nm || email }} size={42} />
       </button>
       {open && (
         <div className="menu-pop" role="menu">
           <div style={{ padding: '.5rem .7rem .6rem', borderBottom: '1px solid var(--line)', marginBottom: 4 }}>
-            <div className="font-semibold truncate">{nm || 'حسابي'}</div><div className="muted text-xs num truncate" dir="ltr">{email}</div>
+            <div className="font-semibold truncate">{(st && st.storeName) || nm || 'حسابي'}</div><div className="muted text-xs num truncate" dir="ltr">{email}</div>
+            <div className="mt-2"><ThemeToggle /></div>
           </div>
           {item('👤', 'الملف الشخصي', () => go('profile'))}
           {!isMember && item('⚙', 'الإعدادات', () => go('settings'))}
@@ -6438,7 +6562,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     setState((s) => ({ ...s, orders: s.orders.map((o) => {
       if (!o.costPending) return o;
       const { costPending, ...rest } = o;
-      return { ...rest, lines: o.lines.map((l) => { const p = s.products.find((x) => x.sku === l.sku); return p ? { ...l, baseCost: Number(p.baseCost) || 0, items: (p.items || []).map((i) => ({ ...i })) } : l; }) };
+      return { ...rest, lines: o.lines.map((l) => { const p = l.unknown ? findProduct(s.products, l.sku, l.name) : s.products.find((x) => x.sku === l.sku); return p ? { ...l, sku: p.sku, unknown: false, baseCost: Number(p.baseCost) || 0, items: (p.items || []).map((i) => ({ ...i })) } : l; }) };
     }) }));
   }, [phase, state.orders]);
   useEffect(() => { if (phase === 'ready' && member && !tabOk(tab)) setTab(NAV.map((n) => n[0]).find(tabOk) || 'profile'); }, [phase, tab]);
@@ -6460,7 +6584,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
     if (phase !== 'ready' || !state.inbox.length) return;
     if (planBlock('orders_month', monthOrderCount(state.orders))) return; // وصلت لحد الأوردرات: الأوردرات الجاية من المتجر بتستنى لحد الترقية
     const r = processInbox(state);
-    if (r.changed) { setState(() => r.st); if (r.added) toast(`وصل ${r.added} أوردر جديد من إيزي أوردرز`); }
+    if (r.changed) { setState(() => r.st); if (r.added) toast(`وصل ${r.added} أوردر جديد من متجرك`); }
   }, [phase, state.inbox]);
   useEffect(() => {
     if (phase !== 'ready') return;
@@ -6501,20 +6625,14 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
       <div className="max-w-[1280px] mx-auto" style={{ paddingBottom: 24 }}>
         <header className="topbar">
           <button type="button" className="btn side-btn" onClick={toggleSide} aria-label="القائمة" aria-expanded={sideOpen}>☰</button>
-          <span className="hd-logo" style={{ flex: 1, minWidth: 0 }}>
+          <span className="hd-logo" style={{ minWidth: 0 }}>
             <Logo size={32} />
             {(!online || sync === 'error') && <span className={'sync-line text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>}
           </span>
-          <ThemeToggle compact />
-          <NotifBell state={state} setState={setState} owner={!member} />
-          <span className="hd-welcome">
-            <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, minWidth: 0, maxWidth: 150 }}>
-              <span className="muted" style={{ fontSize: 11 }}>مرحبا</span>
-              <span className="truncate" style={{ fontWeight: 800, fontSize: 15 }}>{state.settings.storeName || (((profile && profile.name) || (member && member.name) || '') + '').trim().split(/\s+/)[0]}</span>
-            </span>
-            <StoreAvatar st={state.settings} size={38} />
-          </span>
-          <AccountMenu profile={profile} email={email} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
+          <span className="hd-gap" />
+          <PulseBar state={state} setState={setState} owner={!member} />
+          <span className="hd-gap" />
+          <AccountMenu profile={profile} email={email} st={state.settings} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
         {sideOpen && <div className="side-back" onClick={toggleSide} aria-hidden="true" />}
@@ -6674,91 +6792,132 @@ function Logo({ size = 40, tagline = false, onClick }) {
   );
   return onClick ? <button type="button" className="lp-brand" onClick={onClick} aria-label="mohaseb">{inner}</button> : <span className="lp-brand">{inner}</span>;
 }
-const LP_FEATURES = [
-  ['💰', 'أرباحك بالجنيه', 'بتحسب الربح الحقيقي بعد التكلفة والمصاريف، بدل ما تعتمد على التخمين.'],
-  ['🧾', 'كاشير وفواتير', 'بيع بسرعة من الموبايل أو الكمبيوتر، مع طباعة الفاتورة ومرتجع واستبدال.'],
-  ['📦', 'مخزون', 'عارف الباقي من كل صنف، وتنبيهات لما البضاعة تقل أو تقرب تنتهي.'],
-  ['📒', 'ديون وأقساط', 'سجّل اللي ليك واللي عليك، مع أقساط وتذكير بالواتساب.'],
-  ['👥', 'موظفين وصلاحيات', 'كل موظف يشوف اللي يخصه بس، وتكلفة البضاعة مخفية عن اللي تحدده.'],
-  ['🏬', 'فروع وورديات', 'أكتر من فرع، تحويل بضاعة بينهم، وردية بتتقفل بجرد الدرج.'],
-  ['📶', 'شغال من غير نت', 'تبيع حتى لو النت قطع، وتتزامن البيانات لما يرجع.'],
-  ['🎛', 'بتظبطها على مزاجك', 'بتظهر لك الأقسام اللي تحتاجها بس، وتغيّر الباقي براحتك.'],
+/* ---------- الصفحة الرئيسية ---------- */
+const LP_GROUPS = [
+  ['البيع', ['كاشير سريع من الموبايل أو الكمبيوتر مع باركود', 'فواتير وطباعة، وتعليق الفاتورة وتكملها بعدين', 'مرتجع واستبدال، حتى لو جزء من الفاتورة', 'دفع بعربون والباقي يتسجل على العميل']],
+  ['المنتجات والمخزون', ['منتجات بألوان ومقاسات وباركود', 'تكلفة كل منتج بالتفصيل (خامة، تغليف، طباعة…)', 'تنبيه لما صنف يقرب يخلص أو صلاحيته تقرب', 'الموردين وأسعار المصنع وتغيّرها']],
+  ['أوردرات الأونلاين', ['تسجيل الأوردرات وحالاتها لحد التسليم', 'استيراد وتصدير Excel و JSON', 'رسايل واتساب جاهزة للعميل', 'تنبيه على العميل اللي مرتجعاته كتير']],
+  ['الأرباح والحسابات', ['صافي الربح بعد التكلفة والإعلانات والمصاريف', 'المصروفات اليومية والشهرية', 'الديون والأقساط اللي ليك واللي عليك', 'تقارير والمنتجات الأكتر ربحًا']],
+  ['الفريق', ['صلاحيات لكل موظف، وتخفي عنه التكلفة', 'حضور وانصراف وحساب المرتبات', 'ورديات بجرد الدرج وتسجيل العجز', 'سجل بيوضح مين عمل إيه']],
+  ['المطعم والصيانة', ['طاولات وطلبات وشاشة مطبخ', 'تكلفة الطبق من المكونات بالجرام والكيلو', 'استلام أجهزة للصيانة مع عربون', 'متابعة الضمان']],
 ];
 const LP_FAQ = [
-  ['هل بياناتي في أمان؟', 'بياناتك محفوظة على حسابك أنت بس، وكل حساب منفصل عن التاني. الموظف بيشوف اللي بتديله صلاحيته فقط.'],
-  ['أقدر أستخدمها من الموبايل؟', 'أه. الأداة بتشتغل من المتصفح على الموبايل أو التابلت أو الكمبيوتر، ومن غير تثبيت.'],
-  ['نشاطي مش في القائمة؟', 'اختار "نشاط آخر" واكتب اسم نشاطك، وهنشتغل على تجهيزه ليك.'],
-  ['بكام الاشتراك؟', 'هنعلن الباقات الشهرية والأسعار قريبًا.'],
-  ['أقدر أمسح حسابي؟', 'أه، من الإعدادات في أي وقت.'],
+  ['بكام الاشتراك؟', 'فيه تجربة مجانية، وبعدها باقات شهرية مكتوبة في جزء «الأسعار» فوق.'],
+  ['أقدر أستخدمها من الموبايل؟', 'أه. بتشتغل من المتصفح على الموبايل أو التابلت أو الكمبيوتر، من غير تثبيت.'],
+  ['ولو النت قطع؟', 'تقدر تكمل بيع، والبيانات بتتزامن لما النت يرجع.'],
+  ['بياناتي في أمان؟', 'كل حساب منفصل عن التاني، والموظف بيشوف اللي بتديله صلاحيته بس. وتقدر تنزّل نسخة من بياناتك في أي وقت.'],
+  ['نشاطي مش في القائمة؟', 'اختار «نشاط آخر» واكتب اسم نشاطك.'],
 ];
+const LP_PLANS_FALLBACK = [
+  { name: 'تجربة مجانية', price: 0, period_days: 30, is_trial: true, limits: { team: 0, branches: 1, products: 50, orders_month: 100 }, features: {} },
+  { name: 'أساسية', price: 149, period_days: 30, limits: { team: 0, branches: 1, products: 100, orders_month: 300 }, features: { reports: true, suppliers: true } },
+  { name: 'نمو', price: 349, period_days: 30, limits: { team: 3, branches: 1, products: 500, orders_month: 1500 }, features: { team: true, profit: true, reports: true, winners: true, suppliers: true } },
+  { name: 'متقدمة', price: 699, period_days: 30, limits: { team: 15 }, features: { att: true, team: true, profit: true, reports: true, webhook: true, winners: true, branches: true, suppliers: true } },
+];
+function Paper({ children, className = '' }) { return <div className={'rc ' + className}><div className="rc-in">{children}</div></div>; }
+function ProfitCalc() {
+  const [v, setV] = useState({ price: '350', cost: '180', ship: '30', ad: '60', ret: '15' });
+  const n = (k) => Math.max(0, Number(toLatin(String(v[k]))) || 0);
+  const r = Math.min(100, n('ret')) / 100; const ok = 1 - r;
+  const sales = n('price') * ok, cost = n('cost') * ok, ship = n('ship'), ad = n('ad');
+  const net = sales - cost - ship - ad;
+  const guess = n('price') - n('cost');
+  const f = (k, label, unit) => <label className="lp-in"><span>{label}</span><span><input type="text" inputMode="decimal" value={v[k]} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} aria-label={label} /><i>{unit}</i></span></label>;
+  const line = (l, x, cls) => <div className={'rc-row ' + (cls || '')}><span>{l}</span><b dir="ltr">{x < 0 ? '−' : ''}{money(Math.abs(x))}</b></div>;
+  return (
+    <Paper className="lp-calc">
+      <div className="rc-head">جرّب: أوردرك بيكسّبك كام؟</div>
+      <div className="lp-ins">{f('price', 'سعر البيع', 'ج')}{f('cost', 'تكلفة القطعة', 'ج')}{f('ship', 'شحن عليك', 'ج')}{f('ad', 'إعلان للأوردر', 'ج')}{f('ret', 'المرتجعات', '%')}</div>
+      <div className="rc-cut" />
+      {line('متوسط البيع', sales)}
+      {line('تكلفة البضاعة', -cost)}
+      {line('الشحن', -ship)}
+      {line('الإعلان', -ad)}
+      <div className="rc-cut" />
+      {line('ربحك في الأوردر', net, 'rc-total ' + (net < 0 ? 'neg' : 'pos'))}
+      {guess - net > 0.5 && <div className="rc-note">لو حسبتها «بيع ناقص تكلفة» هتطلع {money(guess)} ج، يعني فيه <b>{money(guess - net)} ج</b> مش باينين.</div>}
+      <div className="rc-fine">حسبة تقريبية: المرتجع بيتحسب شحنه وإعلانه، والقطعة بترجع المخزون.</div>
+    </Paper>
+  );
+}
+function LpPlans({ onSignup }) {
+  const [plans, setPlans] = useState(LP_PLANS_FALLBACK);
+  const [dev, setDev] = useState(['webhook', 'ship']);
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      try { const a = await sb.rpc('public_plans'); if (on && !a.error && Array.isArray(a.data) && a.data.length) setPlans(a.data); } catch (e) {}
+      try { const b = await sb.rpc('public_dev_features'); if (on && !b.error && Array.isArray(b.data)) setDev(b.data); } catch (e) {}
+    })();
+    return () => { on = false; };
+  }, []);
+  const lim = (p, k, unit, none) => { const x = (p.limits || {})[k]; return x === undefined || x === null ? 'بدون حد ' + unit : Number(x) === 0 ? none : money(x) + ' ' + unit; };
+  return (
+    <div className="lp-plans">
+      {plans.map((p) => (
+        <Paper key={p.name} className={'lp-plan' + (p.name === 'نمو' ? ' hot' : '')}>
+          <div className="rc-head">{p.name}</div>
+          <div className="lp-price">{p.is_trial ? <b>مجانًا</b> : <><b dir="ltr">{money(p.price)}</b> ج</>}<small>{p.is_trial ? 'لمدة ' + p.period_days + ' يوم' : 'كل ' + p.period_days + ' يوم'}</small></div>
+          <div className="rc-cut" />
+          <ul>
+            <li>{lim(p, 'products', 'منتج')}</li>
+            <li>{lim(p, 'orders_month', 'أوردر في الشهر')}</li>
+            <li className={(p.limits || {}).team === 0 ? 'no' : ''}>{lim(p, 'team', 'موظفين', 'موظفين')}</li>
+            {PLAN_FEATS.filter(([k]) => k !== 'team').map(([k, l]) => <li key={k} className={(p.features || {})[k] ? '' : 'no'}>{l}{dev.includes(k) && (p.features || {})[k] ? ' (قريبًا)' : ''}</li>)}
+          </ul>
+          <button type="button" className={'btn lp-btn w-full ' + (p.name === 'نمو' ? 'btn-primary' : 'lp-ink')} onClick={onSignup}>{p.is_trial ? 'ابدأ التجربة' : 'ابدأ بيها'}</button>
+        </Paper>
+      ))}
+    </div>
+  );
+}
 function Landing({ onLogin, onSignup }) {
-  const stage = useRef(null);
-  const tilt = (e) => {
-    const el = stage.current; if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--ry', (-18 + x * 26).toFixed(1) + 'deg');
-    el.style.setProperty('--rx', (12 - y * 20).toFixed(1) + 'deg');
-  };
-  const reset = () => { const el = stage.current; if (!el) return; el.style.setProperty('--ry', '-18deg'); el.style.setProperty('--rx', '12deg'); };
-  const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
+  const go = (id) => (e) => { e.preventDefault(); const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
+  const nav = [['lp-feat', 'المميزات'], ['lp-price', 'الأسعار'], ['lp-who', 'إحنا مين'], ['lp-faq', 'أسئلة']];
   return (
     <div className="lp" id="landing">
-      <div className="lp-glow" />
       <header className="lp-bar"><div className="lp-wrap">
         <Logo size={36} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
-        <nav className="lp-links"><a href="#lp-help" onClick={(e) => { e.preventDefault(); go('lp-help'); }}>إزاي نفيدك</a><a href="#lp-acts" onClick={(e) => { e.preventDefault(); go('lp-acts'); }}>الأنشطة</a><a href="#lp-how" onClick={(e) => { e.preventDefault(); go('lp-how'); }}>تبدأ إزاي</a><a href="#lp-faq" onClick={(e) => { e.preventDefault(); go('lp-faq'); }}>أسئلة</a></nav>
-        <div className="lp-act"><ThemeToggle compact /><button id="lp-login" className="btn btn-sm" onClick={onLogin}>تسجيل دخول</button><button id="lp-signup" className="btn btn-sm btn-primary" onClick={onSignup}>إنشاء حساب</button></div>
+        <nav className="lp-links">{nav.map(([k, l]) => <a key={k} href={'#' + k} onClick={go(k)}>{l}</a>)}</nav>
+        <div className="lp-act"><button id="lp-login" className="btn btn-sm" onClick={onLogin}>تسجيل دخول</button><button id="lp-signup" className="btn btn-sm btn-primary" onClick={onSignup}>إنشاء حساب</button></div>
       </div></header>
       <main>
         <div className="lp-wrap lp-hero">
           <div>
-            <Logo size={64} tagline />
-            <p className="muted text-sm m-0 mt-2">{BRAND_DESC}</p>
-            <h1 className="lp-h1" style={{ marginTop: 22 }}>اعرف <em>ربحك الحقيقي</em> وشغلك ماشي إزاي، من مكان واحد</h1>
-            <p className="lp-p">محاسب أداة عربية بسيطة لأصحاب المحلات والمشاريع الصغيرة: كاشير، مخزون، ديون، موظفين وتقارير أرباح — مظبوطة على نشاطك، وبتظهرلك اللي تحتاجه بس.</p>
+            <p className="lp-tag">{BRAND_TAG}</p>
+            <h1 className="lp-h1">فاكر إنك كسبان؟<br /><em>احسبها صح.</em></h1>
+            <p className="lp-p">{BRAND_DESC}. بيعك ومخزونك ومصاريفك في مكان واحد، وربحك الحقيقي قدامك.</p>
             <div className="lp-cta">
-              <button className="btn btn-primary lp-btn lp-btn-3d" onClick={onSignup}>ابدأ دلوقتي — إنشاء حساب</button>
-              <button className="btn lp-btn" onClick={onLogin}>عندي حساب</button>
+              <button className="btn btn-primary lp-btn" onClick={onSignup}>ابدأ مجانًا</button>
+              <a className="btn lp-btn" href="#lp-price" onClick={go('lp-price')}>شوف الأسعار</a>
             </div>
           </div>
-          <div className="lp-stage" onMouseMove={tilt} onMouseLeave={reset} aria-hidden="true">
-            <div className="lp-scene" ref={stage}>
-              <div className="lp-layer lp-l1">
-                <div className="lp-mini">أرباح الشهر (مثال توضيحي)</div>
-                <div className="lp-big num" dir="ltr">12,450 EGP</div>
-                <div className="lp-bars">{[38, 55, 46, 72, 63, 90, 80].map((h, i) => <i key={i} style={{ height: h + '%', animationDelay: i * 0.08 + 's' }} />)}</div>
-              </div>
-              <div className="lp-layer lp-l2"><div className="lp-mini">مبيعات اليوم</div><div className="lp-big num" dir="ltr">38</div></div>
-              <div className="lp-layer lp-l3"><div className="lp-mini">تنبيه مخزون</div><div style={{ fontWeight: 700, fontSize: '.9rem' }}>⚠ صنف قرّب يخلص</div></div>
-              <div className="lp-layer lp-l4"><LogoMark size={44} /></div>
-            </div>
-          </div>
+          <ProfitCalc />
         </div>
 
-        <section className="lp-sec" id="lp-who"><div className="lp-wrap">
-          <h2>إحنا مين؟</h2>
-          <p className="lp-sub">محاسب اتعمل عشان صاحب الشغل يبطّل يحسب في الكراسة أو الإكسيل. تفتح الأداة، تسجّل بيعك ومصاريفك، وتشوف ربحك على طول — بلغة بسيطة وشاشات سهلة لأي حد، وتتظبط حسب نوع نشاطك.</p>
-        </div></section>
-
-        <section className="lp-sec" id="lp-help"><div className="lp-wrap">
-          <h2>إزاي نفيدك؟</h2>
-          <p className="lp-sub">كل اللي محتاجه لإدارة شغلك اليومي في أداة واحدة.</p>
-          <div className="lp-grid">{LP_FEATURES.map(([i, t, d]) => <div className="lp-card" key={t}><div className="lp-ico">{i}</div><h3>{t}</h3><p>{d}</p></div>)}</div>
+        <section className="lp-sec" id="lp-feat"><div className="lp-wrap">
+          <h2>كل اللي الأداة بتعمله</h2>
+          <div className="lp-groups">{LP_GROUPS.map(([t, items]) => <div className="lp-group" key={t}><h3>{t}</h3><ul>{items.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
+          <p className="lp-sub lp-soon">قريبًا: ربط متجرك الإلكتروني، ومتابعة شركات الشحن.</p>
         </div></section>
 
         <section className="lp-sec" id="lp-acts"><div className="lp-wrap">
-          <h2>مظبوطة على نشاطك</h2>
-          <p className="lp-sub">لما تختار نشاطك، الأداة بتعرض لك الحاجات اللي تخصه بس.</p>
-          <div className="lp-acts">{ACTIVITIES.map((a) => <span className="lp-chip" key={a[0]}>{a[2]} {a[1]}</span>)}</div>
+          <h2>لأنهي نشاط؟</h2>
+          <p className="lp-sub">تختار نشاطك، فتظهر لك الأقسام اللي تخصه بس.</p>
+          <div className="lp-acts">{ACTIVITIES.map((a) => <span className="lp-chip" key={a[0]}>{a[1]}</span>)}</div>
         </div></section>
 
-        <section className="lp-sec" id="lp-how"><div className="lp-wrap">
-          <h2>تبدأ إزاي؟</h2>
-          <p className="lp-sub">ثلاث خطوات وتشتغل.</p>
-          <div className="lp-grid lp-steps">
-            {[['اعمل حساب', 'اكتب اسمك وموبايلك واختار نشاطك.'], ['جهّز شغلك', 'ضيف منتجاتك وأسعارك، أو ابدأ بيع على طول.'], ['تابع أرباحك', 'شوف مبيعاتك ومصاريفك وربحك في أي وقت.']].map(([t, d]) => <div className="lp-card lp-step" key={t}><h3>{t}</h3><p>{d}</p></div>)}
-          </div>
+        <section className="lp-sec" id="lp-price"><div className="lp-wrap">
+          <h2>الأسعار</h2>
+          <p className="lp-sub">ابدأ بالتجربة المجانية، واختار الباقة لما تتأكد.</p>
+          <LpPlans onSignup={onSignup} />
+        </div></section>
+
+        <section className="lp-sec" id="lp-who"><div className="lp-wrap lp-who">
+          <h2>إحنا مين؟</h2>
+          <p>محاسب أداة مصرية بالعربي، معمولة لصاحب المحل والمتجر الأونلاين والمطعم اللي بيحسب في كراسة أو إكسيل ومش متأكد هو كسبان كام.</p>
+          <p>فكرتنا بسيطة: تسجّل بيعك مرة واحدة، والأداة تحسب التكلفة والمصاريف والمرتجعات، وتقولك اللي فاضل في جيبك.</p>
+          <div className="lp-steps">{[['اعمل حساب', 'اسمك وموبايلك ونشاطك.'], ['ضيف منتجاتك', 'بأسعارها وتكلفتها.'], ['بيع وتابع', 'وربحك بيتحسب لوحده.']].map(([t, d], i) => <div key={t}><b>{i + 1}</b><h3>{t}</h3><span>{d}</span></div>)}</div>
         </div></section>
 
         <section className="lp-sec" id="lp-faq"><div className="lp-wrap" style={{ maxWidth: 760 }}>
@@ -6768,16 +6927,15 @@ function Landing({ onLogin, onSignup }) {
 
         <section className="lp-sec"><div className="lp-wrap">
           <div className="lp-final">
-            <h2 style={{ marginBottom: 8 }}>جاهز تظبط شغلك؟</h2>
-            <p className="lp-sub" style={{ marginBottom: 20 }}>اعمل حسابك وابدأ في دقايق.</p>
-            <div className="lp-cta" style={{ justifyContent: 'center' }}>
-              <button className="btn btn-primary lp-btn lp-btn-3d" onClick={onSignup}>إنشاء حساب</button>
+            <h2>{BRAND_TAG}</h2>
+            <div className="lp-cta" style={{ justifyContent: 'center', marginTop: 18 }}>
+              <button className="btn btn-primary lp-btn" onClick={onSignup}>إنشاء حساب</button>
               <button className="btn lp-btn" onClick={onLogin}>تسجيل دخول</button>
             </div>
           </div>
         </div></section>
       </main>
-      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>{BRAND_TAG} · © {new Date().getFullYear()} mohaseb</div></footer>
+      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>© {new Date().getFullYear()} mohaseb</div></footer>
     </div>
   );
 }
@@ -7387,7 +7545,7 @@ const FAQ = [
   { t: 'الطباعة', k: ['طباعه', 'طابعه', 'اطبع', 'ورق الفاتوره', 'فاتوره', 'حراريه', 'a4'], a: 'اضغط "طباعة" من الفاتورة أو البوليصة. الطباعة بتتم من خلال المتصفح، فتختار الطابعة ومقاس الورق من نافذة الطباعة. لو الطابعة مش بتظهر، جرّب من متصفح كروم على الكمبيوتر.' },
   { t: 'العملاء', k: ['العملاء', 'عميل', 'بيانات العملاء', 'عملائي', 'vip', 'قايمه سوداء'], a: 'قسم "العملاء" بيتبني لوحده من الأوردرات: مين بيشتري كتير ومين بيرجّع كتير. العميل اللي نسبة مرتجعاته عالية بيظهرله تنبيه قبل ما تأكد أوردره الجاي.' },
   { t: 'الشحن', k: ['شحن', 'شركه شحن', 'بوليصه', 'مستحقات الشحن', 'متاخر', 'مناديب'], a: 'قسم "الشحن والمرتجعات" بيخليك تقارن شركات الشحن، وتتابع المستحقات والأوردرات المتأخرة. أسعار الشحن للمحافظات بتتظبط من الإعدادات.' },
-  { t: 'ربط الشحن أو المتجر (إيزي أوردرز)', k: ['ايزي اوردرز', 'easyorders', 'ربط', 'webhook', 'ويب هوك', 'api', 'متجر الكتروني', 'سلة', 'شوبيفاي'], a: 'من الإعدادات > الربط هتلاقي لينك خاص بيك تحطه في متجرك (زي إيزي أوردرز)، والأوردرات بتنزل هنا تلقائياً. ما تشاركش اللينك مع حد، ولو اتسرّب اعمل لينك جديد.' },
+  { t: 'ربط المتجر', k: ['ربط', 'webhook', 'ويب هوك', 'api', 'متجر الكتروني', 'سلة', 'شوبيفاي'], a: 'من الإعدادات > الربط هتلاقي لينك خاص بيك تحطه في متجرك (لو بيدعم Webhook)، والأوردرات بتنزل هنا تلقائياً. ما تشاركش اللينك مع حد، ولو اتسرّب اعمل لينك جديد.' },
   { t: 'التقارير', k: ['تقارير', 'تقرير', 'report', 'احصائيات', 'المحافظات', 'اكتر منتج'], a: 'قسم "التقارير" فيه تفاصيل المرتجعات، والألوان والمقاسات الأكتر مبيعاً، والمحافظات، والمخزون. وقسم "المنتجات الرابحة" بيرتبلك الأعلى ربحاً.' },
   { t: 'الأرباح الشهرية والهدف', k: ['الارباح الشهريه', 'هدف', 'الهدف الشهري', 'ربح الشهر', 'شهري'], a: 'قسم "الأرباح الشهرية" بيوريك ربحك النهائي لكل شهر بعد الإعلانات والمصاريف، وهل وصلت للهدف اللي حددته.' },
   { t: 'الديون والأقساط', k: ['ديون', 'دين', 'اقساط', 'قسط', 'اجل', 'بالاجل', 'على العميل', 'سلفه عميل'], a: 'من "الديون والأقساط" سجّل اللي على العملاء ليك واللي عليك للموردين، وسجّل الدفعات والأقساط. بيظهرلك الباقي على كل واحد والمتأخر.' },
@@ -7404,7 +7562,7 @@ const FAQ = [
   { t: 'تغيير نشاطي أو تخصيص الأقسام', k: ['غير النشاط', 'تغيير النشاط', 'نوع النشاط', 'خصص', 'تخصيص', 'اخفي قسم', 'اظهر قسم', 'الاقسام', 'تعديل الاقسام'], a: 'من الإعدادات تقدر تغيّر نشاطك وتشغّل أو تقفل الأقسام (الموردين، الديون، الصيانة، الفروع…) وتغيّر أسماء الحالات. التخصيص ده على حسابك أنت بس.' },
   { t: 'اسم المتجر واللوجو', k: ['لوجو', 'شعار', 'اسم المتجر', 'صوره المتجر', 'logo', 'اسم المحل'], a: 'من الإعدادات اكتب اسم المتجر وارفع لوجو (اختياري). بيظهروا في الهيدر وعلى الفواتير.' },
   { t: 'الوضع الليلي والنهاري', k: ['ليلي', 'نهاري', 'دارك', 'dark', 'الوضع', 'الوان الموقع', 'ثيم', 'theme'], a: 'اضغط زرار ☀/🌙 في الهيدر لتبديل الوضع بين النهاري (أبيض وأزرق) والليلي (أسود وأزرق). اختيارك بيتحفظ.' },
-  { t: 'الإشعارات', k: ['اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'الجرس', 'notification'], a: 'أيقونة الجرس في الهيدر فيها تنبيهاتك (مخزون قرب يخلص، أوردرات متأخرة، ديون…). تقدر تقرأها وتقفلها من هناك.' },
+  { t: 'الإشعارات', k: ['اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'الجرس', 'الكبسولة', 'notification'], a: 'الكبسولة اللي في أعلى الصفحة (فيها ربح النهارده) بتفتح تنبيهاتك (مخزون قرب يخلص، أوردرات متأخرة، ديون…). تقدر تقرأها وتقفلها من هناك.' },
   { t: 'استعادة نسخة احتياطية', k: ['استعاده', 'استعاد', 'استرجع', 'استرجع النسخه', 'استرجاع النسخه', 'استعاده النسخه', 'ارفع النسخه', 'رفع النسخه', 'ارفع الملف', 'restore'], a: 'من الإعدادات > البيانات اضغط "استعادة نسخة احتياطية" واختار ملف النسخة (JSON). هتشوف رسالة تأكيد بعدد المنتجات والأوردرات قبل ما يتم الاستبدال. لو الملف مش بيظهر على الموبايل افتح الموقع من كروم أو سفاري مش من جوه واتساب.' },
   { t: 'النسخ الاحتياطي', k: ['نسخه احتياطيه', 'النسخه', 'احتياطيه', 'نسخ احتياطي', 'باك اب', 'backup', 'احفظ بياناتي', 'تصدير', 'نزل بياناتي'], a: 'من الإعدادات > البيانات اضغط "تصدير نسخة احتياطية". على الموبايل هتفتحلك قايمة تختار منها تحفظ الملف (الملفات أو درايف). بياناتك كمان محفوظة أونلاين تلقائياً، والنسخة ده ضمان إضافي. بنفتكّرك لو عدّى أسبوع من غير نسخة.' },
   { t: 'الملف مش بيتنزل على الموبايل', k: ['مش بيتنزل', 'التنزيل', 'الملف مش بيظهر', 'مش لاقي الملف', 'واتساب', 'تنزيل الملف'], a: 'لو فاتح الموقع من جوه تطبيق (زي واتساب أو فيسبوك) التنزيل بيتمنع. افتح اللينك من متصفح كروم أو سفاري وجرّب تاني. وعلى الموبايل هتظهرلك قايمة مشاركة تختار منها مكان الحفظ.' },
