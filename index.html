@@ -1102,6 +1102,7 @@ function useCloudStore(userId, roleId) {
   const [syncErr, setSyncErr] = useState('');
   const synced = useRef(new Map());
   const dirty = useRef(false);
+  const edits = useRef(0);
   const flushing = useRef(false);
   const fromCache = useRef(false);
   const stateRef = useRef(state);
@@ -1110,7 +1111,7 @@ function useCloudStore(userId, roleId) {
   const cacheKey = 'cache:' + userId + ':' + (roleId || 'owner');
   const persist = useCallback(() => { const rows = []; toRecords(stateRef.current).forEach((r, k) => rows.push({ k, kind: r.kind, id: r.id, data: r.data })); return idbSet(cacheKey, { at: Date.now(), rows, synced: Array.from(synced.current.entries()) }); }, [cacheKey]);
 
-  const setState = useCallback((fn) => { dirty.current = true; setRaw((s) => reconcile(typeof fn === 'function' ? fn(s) : fn)); }, []);
+  const setState = useCallback((fn) => { dirty.current = true; edits.current += 1; setRaw((s) => reconcile(typeof fn === 'function' ? fn(s) : fn)); }, []);
 
   const applyRows = useCallback((rows) => {
     const s = fromRows(rows);
@@ -1121,7 +1122,7 @@ function useCloudStore(userId, roleId) {
   }, []);
 
   const load = useCallback(async () => {
-    try { applyRows(await loadAll(userId, !!roleId)); fromCache.current = false; setPhase('ready'); setSync('saved'); setSyncErr(''); persist(); }
+    try { const n = edits.current; const rows = await loadAll(userId, !!roleId); if (n !== edits.current) return; applyRows(rows); fromCache.current = false; setPhase('ready'); setSync('saved'); setSyncErr(''); persist(); }
     catch (e) { setSyncErr(e && e.message ? e.message : String(e)); setPhase((p) => (p === 'ready' ? p : 'error')); throw e; }
   }, [applyRows, userId, roleId, persist]);
 
@@ -1520,6 +1521,7 @@ function jsonRows(j) {
   const out = [];
   (list || []).forEach((o) => {
     if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o.variations)) o.variations.forEach((v) => { const k = /colou?r|لون|الوان|ألوان/i.test(v && v.name) ? 'الألوان' : /size|مقاس/i.test(v && v.name) ? 'المقاسات' : ''; if (k && Array.isArray(v.props)) o = { ...o, [k]: v.props.map((x) => x && x.name).filter(Boolean).join('، ') }; });
     const kids = [o.lines, o.items, o.line_items, o.cart_items].find((x) => Array.isArray(x) && x.length);
     const flat = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.join('، ') : v]));
     const cu = o.customer && typeof o.customer === 'object' ? o.customer : {};
@@ -2243,15 +2245,28 @@ function Products({ state, setState, toast }) {
     if (!file) return;
     readRowsFile(file, (rows) => {
       const get = (r, ks) => { for (const k of ks) if (r[k] !== undefined && r[k] !== '' && r[k] !== null) return r[k]; return ''; };
-      const have = new Set(state.products.map((x) => x.sku.toLowerCase())); const names = new Set(state.products.map((x) => x.name)); const add = []; let skip = 0;
-      rows.forEach((r) => { const name = String(get(r, ['الاسم', 'المنتج', 'name', 'Name', 'title'])).trim(); let sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim(); const price = Number(get(r, ['سعر البيع', 'السعر', 'price']));
-        if (!name || !(price >= 0) || (sku ? have.has(sku.toLowerCase()) : names.has(name))) { skip++; return; }
-        if (!sku) sku = genSku(have);
-        have.add(sku.toLowerCase()); names.add(name);
-        const split = (v) => String(v || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
-        add.push({ ...blankProduct(), id: uid(), name, sku, price, baseCost: Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost', 'baseCost'])) || 0, colors: split(get(r, ['الألوان', 'colors'])), sizes: split(get(r, ['المقاسات', 'sizes'])) }); });
-      if (!add.length) return toast('مفيش منتجات جديدة في الملف' + (skip ? ' (' + skip + ' صف اتجاهل: ناقص بيانات أو مكرر).' : '.'));
-      setState((st0) => ({ ...st0, products: [...st0.products, ...add] })); toast('تم استيراد ' + add.length + ' منتج' + (skip ? ' وتجاهل ' + skip : ''));
+      const split = (v) => String(v || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+      const union = (a, b) => Array.from(new Set([...a, ...b]));
+      const have = new Set(state.products.map((x) => (x.sku || '').toLowerCase())); const names = new Set(state.products.map((x) => x.name)); const add = []; let skip = 0; let merged = 0;
+      rows.forEach((r) => {
+        const name = String(get(r, ['الاسم', 'المنتج', 'name', 'Name', 'title'])).replace(/[\u200B-\u200F\uFEFF]/g, '').trim(); const sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim();
+        const sale = Number(get(r, ['sale_price'])); const price = Number(get(r, ['سعر البيع', 'السعر']) || (sale > 0 ? sale : get(r, ['price'])));
+        const baseCost = Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost', 'baseCost', 'expense', 'cost_price'])) || 0;
+        const colors = split(get(r, ['الألوان', 'colors'])); const sizes = split(get(r, ['المقاسات', 'sizes']));
+        if (!name || !(price >= 0)) { skip++; return; }
+        // نفس المنتج متكرر في الملف بنفس السعر والتكلفة: ندمج ألوانه ومقاساته بدل ما نتجاهله
+        const twin = add.find((p) => p.name === name && p.price === price && p.baseCost === baseCost && (!sku || !p.fileSku || p.fileSku.toLowerCase() === sku.toLowerCase()));
+        if (twin) { twin.colors = union(twin.colors, colors); twin.sizes = union(twin.sizes, sizes); if (sku && !twin.fileSku) { twin.fileSku = sku; have.add(sku.toLowerCase()); } merged++; return; }
+        if (sku ? have.has(sku.toLowerCase()) : names.has(name)) { skip++; return; }
+        if (sku) have.add(sku.toLowerCase()); names.add(name);
+        add.push({ ...blankProduct(), id: uid(), name, fileSku: sku, price, baseCost, colors, sizes });
+      });
+      if (!add.length) return toast('مفيش منتجات جديدة في الملف' + (skip ? ' (' + skip + ' صف اتجاهل: ناقص بيانات أو موجود قبل كده).' : '.'));
+      const lim = PLAN && PLAN.limits.products; const room = lim === undefined || lim === null ? add.length : Math.max(0, lim - state.products.length);
+      if (!room) return toast(planBlock('products', state.products.length));
+      const list = add.slice(0, room).map(({ fileSku, ...p }) => { const code = fileSku || genSku(have); have.add(code.toLowerCase()); return { ...p, sku: code }; });
+      setState((st0) => ({ ...st0, products: [...st0.products, ...list] }));
+      toast('تم استيراد ' + list.length + ' منتج' + (merged ? '، واتدمج ' + merged + ' متكرر' : '') + (skip ? '، واتجاهل ' + skip : '') + (add.length > room ? '. الباقي (' + (add.length - room) + ') فوق حد باقتك' : ''));
     }, toast);
   };
   const selSkus = () => state.products.filter((x) => sel.has(x.id)).map((x) => x.sku);
@@ -6587,7 +6602,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
   const toast = useCallback((m) => { if (/^تم (ال)?حفظ/.test(m || '')) return; setSavedMsg(false); setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 4500); }, []);
   const [savedMsg, setSavedMsg] = useState(false); const savedT = useRef(null); const prevSync = useRef(sync); const wantSaved = useRef(false);
   useEffect(() => {
-    if (prevSync.current === 'saving' && sync === 'saved' && phase === 'ready') { setSavedMsg(true); setMsg(''); clearTimeout(savedT.current); savedT.current = setTimeout(() => setSavedMsg(false), 4000); }
+    if (prevSync.current === 'saving' && sync === 'saved' && phase === 'ready') { setSavedMsg(true); clearTimeout(savedT.current); savedT.current = setTimeout(() => setSavedMsg(false), 4000); }
     prevSync.current = sync;
   }, [sync, phase]);
   const saveCtx = useMemo(() => ({ sync }), [sync]);
@@ -6739,7 +6754,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         {member && !skipAbs && <AbsencePrompt state={state} setState={setState} userId={userId} name={(profile && profile.name) || member.name || ''} onSkip={() => setSkipAbs(true)} />}
         {!member && tour && state.settings.onboarded && <TourModal rest={isRest(state.settings)} onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className={'toast' + (/فشل|تعذر|خطأ|غلط/.test(msg) ? ' toast-bad' : '')} role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
-        {savedMsg && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
+        {savedMsg && !msg && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
         {!member && state.settings.onboarded && !tour && <RatePrompt userId={userId} email={email} activity={state.settings.activity} toast={toast} />}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
