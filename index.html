@@ -556,7 +556,7 @@ const SUB_MAP = { 'تأكيد / جاري التجهيز': 'confirmed', 'تأكي
 SUB.forEach((x) => { SUB_MAP[x.label] = x.key; SUB_MAP[x.key] = x.key; });
 const subOf = (o) => (o.subStatus && SUBK[o.subStatus] && SUBK[o.subStatus].kind === o.status ? o.subStatus : DEFAULT_SUB[o.status]);
 const freesStock = (st) => st === 'returned' || st === 'cancelled';
-const importStatus = (lbl) => { const sub = SUB_MAP[lbl] || ''; return { status: sub ? SUBK[sub].kind : (STATUS_MAP[lbl] || 'confirmed'), sub }; };
+const importStatus = (lbl) => { const sub = SUB_MAP[lbl] || (!STATUS_MAP[lbl] && /^[a-z_ -]+$/i.test(lbl || '') ? eoSubStrict(lbl) : '') || ''; return { status: sub ? SUBK[sub].kind : (STATUS_MAP[lbl] || 'confirmed'), sub }; };
 const BASE_SUB = SUB.map((x) => ({ ...x })); const BASE_SUB_MAP = { ...SUB_MAP };
 const KIND_HELP = { confirmed: 'لسه في التجهيز (مفيش ربح لسه)', shipping: 'خرج مع شركة الشحن', delivered: 'اتسلّم للعميل (بيتحسب ربح)', returned: 'رجع (خسارة + رسوم المرتجع، والمخزون يرجع)', noanswer: 'العميل مردش', cancelled: 'ملغي (من غير خسارة، والمخزون يرجع)' };
 const cleanStatusCfg = (st) => {
@@ -1526,7 +1526,7 @@ function jsonRows(j) {
     const flat = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.join('، ') : v]));
     const cu = o.customer && typeof o.customer === 'object' ? o.customer : {};
     const head = flat({ ...cu, ...o }); delete head.lines; delete head.items; delete head.line_items; delete head.cart_items; delete head.customer;
-    if (kids) kids.forEach((l, i) => { const lf = flat(l || {}); const pr = lf.product && typeof lf.product === 'object' ? lf.product : {};
+    if (kids) kids.forEach((l, i) => { const lf = flat(l || {}); const vp = l && l.variant && l.variant.variation_props; if (Array.isArray(vp)) lf._variant = vp.map((x) => x && x.variation + ': ' + x.variation_prop).join(' '); const pr = lf.product && typeof lf.product === 'object' ? lf.product : {};
       const first = (...v) => v.find((x) => x !== undefined && x !== null && x !== '') || '';
       out.push({ ...head, ...lf,
         'رقم الأوردر': first(head['رقم الأوردر'], head.order_no, head.no, head.short_id, head.order_number, head.number, head.id),
@@ -1538,17 +1538,22 @@ function jsonRows(j) {
   return out;
 }
 function readRowsFile(file, ok, bad) {
-  const rd = new FileReader(); const isJson = /\.json$/i.test(file.name || '') || file.type === 'application/json';
-  if (!isJson && typeof XLSX === 'undefined') return bad('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.');
+  const rd = new FileReader();
   rd.onload = () => {
     try {
-      let rows;
-      if (isJson) rows = jsonRows(JSON.parse(String(rd.result).replace(/^\uFEFF/, '')));
-      else { const wb = XLSX.read(rd.result, { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }); }
-      ok(rows);
+      const u = new Uint8Array(rd.result);
+      const zip = u[0] === 0x50 && u[1] === 0x4B; const ole = u[0] === 0xD0 && u[1] === 0xCF; // xlsx / xls
+      let text = '';
+      if (!zip && !ole) { try { text = new TextDecoder('utf-8', { fatal: true }).decode(u).replace(/^\uFEFF/, ''); } catch (e) { /* مش UTF-8 */ } }
+      // نعرف النوع من محتوى الملف مش من اسمه: على الموبايل الملف ساعات بينزل من غير امتداد
+      if (/^\s*[\[{]/.test(text)) return ok(jsonRows(JSON.parse(text)));
+      if (typeof XLSX === 'undefined') return bad('مكتبة Excel لسه محمّلتش، جرب كمان ثواني.');
+      const wb = text ? XLSX.read(text, { type: 'string', raw: true }) : XLSX.read(u, { type: 'array' });
+      ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }));
     } catch (e) { bad('الملف مش مفهوم. استخدم نفس شكل ملف التصدير (Excel أو JSON).'); }
   };
-  if (isJson) rd.readAsText(file); else rd.readAsArrayBuffer(file);
+  rd.onerror = () => bad('تعذر قراءة الملف. جرّب تختاره من تاني.');
+  rd.readAsArrayBuffer(file);
 }
 const JSON_ACCEPT = '.json,application/json,text/plain';
 const ImportBtn = ({ label, accept, onFile, cls = 'btn btn-sm' }) => <label className={cls} style={{ cursor: 'pointer' }}>{label}<input type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onFile(f); }} /></label>;
@@ -1757,7 +1762,7 @@ function Winners({ state }) {
 
 
 /* ---------- store orders inbox ---------- */
-const arNorm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ابداع/g, 'ارجاع').replace(/\s+/g, ' ').trim();
+const arNorm = (t) => String(t || '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ابداع/g, 'ارجاع').replace(/\s+/g, ' ').trim();
 function eoSub(x) { return eoSubStrict(x) || 'review'; }
 function eoSubStrict(x) {
   if (x == null || x === '') return '';
@@ -1830,29 +1835,36 @@ function processInbox(st) {
     const shortNo = raw.short_id || raw.order_number || raw.number;
     let no = shortNo ? String(shortNo) : 'W-' + eoId.slice(0, 8);
     if (orders.some((x) => x.no === no)) no = no + '-W';
-    const lines = []; const missing = []; const noStock = [];
+    const lines = []; const missing = []; const noStock = []; const tmp = new Map(used);
     (Array.isArray(items) ? items : []).forEach((it) => {
       const pr = it.product || {};
       const sku = String(pr.sku || it.sku || (it.variant && (it.variant.sku || it.variant.taager_code)) || '').trim();
       const nm = String(pr.name || it.name || it.title || '').trim();
       const p = findProduct(st.products, sku, nm);
       const qty = Math.max(1, parseInt(it.quantity != null ? it.quantity : it.qty, 10) || 1);
-      if (!p) { missing.push(nm || sku || '؟'); lines.push(unknownLine(sku, nm, qty, Number(it.price) || 0, '', '', storeCost(it, pr))); return; }
+      if (!p) { missing.push(nm || sku || '؟'); return; }
       const strs = []; eoCollect(it.variant && it.variant.variation_props != null ? it.variant.variation_props : (it.variation_props || it.options || null), strs);
-      const color = (p.colors || []).find((c) => strs.includes(c)) || '';
-      const size = (p.sizes || []).find((z) => strs.includes(z)) || '';
-      const bt = pickBatch(st.batches, used, p.sku, color, size, qty);
+      const low = strs.map((x) => String(x).trim().toLowerCase());
+      const color = (p.colors || []).find((c) => low.includes(c.toLowerCase())) || '';
+      const size = (p.sizes || []).find((z) => low.includes(z.toLowerCase())) || '';
+      const bt = pickBatch(st.batches, tmp, p.sku, color, size, qty);
       const row = bt ? bt.stock.find((x) => x.sku === p.sku && (x.color || '') === color && (x.size || '') === size) : null;
       const k = bt ? bt.id + '|' + vKey(p.sku, color, size) : '';
-      if (consumes && (!bt || !row || row.qty - (used.get(k) || 0) < qty)) noStock.push(`${p.name} (${variantLabel(color, size)})`);
-      if (bt && row && consumes) used.set(k, (used.get(k) || 0) + qty);
+      if (consumes && !p.noStock && !isRest(st.settings)) {
+        if (!bt || !row || row.qty - (tmp.get(k) || 0) < qty) noStock.push(`${p.name} (${variantLabel(color, size)})`);
+        else tmp.set(k, (tmp.get(k) || 0) + qty);
+      }
       const ln = snapshotLine(p, qty, { color, size, batchId: bt && row ? bt.id : '', batchName: bt && row ? bt.name : '' });
       if (Number(it.price) > 0) ln.price = Number(it.price);
       lines.push(ln);
     });
-    if (!lines.length) lines.push(unknownLine('', 'أوردر من غير تفاصيل منتجات', 1, Number(raw.total_cost || raw.total_price || raw.total) || 0));
-    if (missing.length) note(`أوردر #${no} من متجرك اتسجل، بس فيه منتج مش موجود في الأداة (${missing.join('، ')}) فلو المتجر ما بعتش تكلفته، سعره كله هيتحسب ربح.`);
-    if (noStock.length) note(`أوردر #${no} من متجرك اتسجل بدون مخزون كافٍ لـ: ${noStock.join('، ')}.`);
+    if (missing.length || noStock.length || !lines.length) {
+      const who = [String(cu.full_name || cu.name || '').trim(), String(cu.phone || '').trim()].filter(Boolean).join(' - ');
+      const why = missing.length ? `المنتج مش موجود في الأداة: ${missing.join('، ')}` : noStock.length ? `المخزون مش كافي: ${noStock.join('، ')}` : 'مفيهوش تفاصيل منتجات';
+      note(`أوردر #${no} من متجرك${who ? ' (' + who + ')' : ''} اتجاهل — ${why}.`, 'rejected');
+      return;
+    }
+    used.clear(); tmp.forEach((v, k) => used.set(k, v));
     const t = Date.parse(raw.created_at) || Date.now();
     const gov = String(cu.government || cu.governorate || cu.province || cu.state || '').trim();
     const base = { id: 'eo-' + eoId, eoId, source: 'store', no, createdAt: t, name: String(cu.full_name || cu.name || [cu.first_name, cu.last_name].filter(Boolean).join(' ') || '').trim(), phone: normPhone(cu.phone || ''), governorate: gov, city: String(cu.city || gov).trim(), address: String(cu.address || cu.address1 || cu.address_1 || '').trim(), note: 'من المتجر', lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: 0 };
@@ -2249,9 +2261,9 @@ function Products({ state, setState, toast }) {
       const union = (a, b) => Array.from(new Set([...a, ...b]));
       const have = new Set(state.products.map((x) => (x.sku || '').toLowerCase())); const names = new Set(state.products.map((x) => x.name)); const add = []; let skip = 0; let merged = 0;
       rows.forEach((r) => {
-        const name = String(get(r, ['الاسم', 'المنتج', 'name', 'Name', 'title'])).replace(/[\u200B-\u200F\uFEFF]/g, '').trim(); const sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim();
-        const sale = Number(get(r, ['sale_price'])); const price = Number(get(r, ['سعر البيع', 'السعر']) || (sale > 0 ? sale : get(r, ['price'])));
-        const baseCost = Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost', 'baseCost', 'expense', 'cost_price'])) || 0;
+        const name = String(get(r, ['الاسم', 'المنتج', 'name', 'Name', 'title', 'Product Name'])).replace(/[\u200B-\u200F\uFEFF]/g, '').trim(); const sku = String(get(r, ['الكود SKU', 'الكود', 'SKU', 'sku'])).trim();
+        const sale = Number(get(r, ['sale_price', 'Sale Price'])); const price = Number(get(r, ['سعر البيع', 'السعر']) || (sale > 0 ? sale : get(r, ['price', 'Price'])));
+        const baseCost = Number(get(r, ['التكلفة', 'تكلفة المصنع', 'cost', 'baseCost', 'expense', 'Expense', 'cost_price'])) || 0;
         const colors = split(get(r, ['الألوان', 'colors'])); const sizes = split(get(r, ['المقاسات', 'sizes']));
         if (!name || !(price >= 0)) { skip++; return; }
         // نفس المنتج متكرر في الملف بنفس السعر والتكلفة: ندمج ألوانه ومقاساته بدل ما نتجاهله
@@ -3466,21 +3478,38 @@ function OrderForm({ state, initial, onSave, onClose, onReject }) {
 /* Excel helpers */
 const pick = (row, keys) => { for (const k of keys) if (row[k] !== undefined && row[k] !== '') return row[k]; return ''; };
 
-function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
-  const groups = new Map(); const unknown = new Set(); let skipped = 0; const noStock = [];
-  const used = usedMap(orders0, null);
-  rows.forEach((r) => {
+/* شيت الأوردرات اللي بينزل من المتجر (أعمدة إنجليزي) -> أعمدة الأداة */
+function fromStoreRow(r) {
+  if (r['Product Name'] === undefined || (r.ID === undefined && r['Order ID'] === undefined)) return r;
+  const t = (v) => String(v === undefined || v === null ? '' : v).trim();
+  const qty = Math.max(1, parseInt(r.Quantity, 10) || 1);
+  const price = Math.max(0, (Number(t(r['Item Price'])) || 0) - (Number(t(r['Coupon Discount'])) || 0) / qty);
+  return {
+    'رقم الأوردر': t(r.ID) || t(r['Order ID']).slice(0, 8), 'الاسم': t(r.FullName), 'رقم الهاتف': t(r.Phone), 'المحافظة': t(r.City), 'العنوان': t(r.Address),
+    'ملاحظة': t(r.Note), 'المنتج': t(r['Product Name']), SKU: t(r.SKU), 'الكمية': qty, 'سعر القطعة': price, 'الحالة': t(r.Status), 'التاريخ': r.CreatedAt,
+    _variant: t(r.Variant), _eo: t(r['Order ID']),
+  };
+}
+/* "COLOR: Black SIZE: XL" -> اللون والمقاس زي ما هما مكتوبين في المنتج */
+function variantPick(p, text) {
+  const t = String(text || '');
+  const grab = (k) => { const m = t.match(new RegExp('(?:' + k + ')\\s*:\\s*(.*?)\\s*(?=(?:colou?r|size|اللون|المقاس)\\s*:|$)', 'i')); return m ? m[1].trim() : ''; };
+  const match = (list, v) => (list || []).find((x) => x.toLowerCase() === v.toLowerCase()) || v;
+  return { color: match(p.colors, grab('colou?r|اللون')), size: match(p.sizes, grab('size|المقاس')) };
+}
+/* أي أوردر فيه منتج مش موجود في الأداة أو مخزونه مش كافي بيتجاهل كله */
+function rowsToOrders(rows0, products, existingNos, batches = [], orders0 = [], noStockAll = false) {
+  const groups = new Map(); let skipped = 0; const noStock = []; const missing = [];
+  let used = usedMap(orders0, null);
+  const eoIds = new Set(orders0.map((o) => o.eoId).filter(Boolean));
+  rows0.map(fromStoreRow).forEach((r) => {
     const no = String(pick(r, ['رقم الأوردر', 'order', 'order_no', 'no'])).trim();
     const sku = String(pick(r, ['SKU', 'sku', 'كود المنتج', 'الكود SKU'])).trim();
     const pname = String(pick(r, ['المنتج', 'اسم المنتج', 'product', 'product_name', 'title'])).trim();
     if (!no || (!sku && !pname)) return;
-    const qty = Math.max(1, parseInt(pick(r, ['الكمية', 'qty', 'quantity']), 10) || 1);
-    const price = Number(pick(r, ['سعر القطعة', 'السعر', 'price'])) || 0;
-    const p = findProduct(products, sku, pname);
-    if (!p) unknown.add(sku || pname);
     if (!groups.has(no)) {
       groups.set(no, {
-        no, lines: [],
+        no, items: [], eo: r._eo || '',
         name: String(pick(r, ['الاسم', 'اسم العميل', 'customer', 'name'])).trim(),
         phone: normPhone(pick(r, ['رقم الهاتف', 'الهاتف', 'phone', 'mobile'])),
         governorate: String(pick(r, ['المحافظة', 'governorate'])).trim(),
@@ -3494,34 +3523,43 @@ function rowsToOrders(rows, products, existingNos, batches = [], orders0 = []) {
         ship: Number(pick(r, ['مصاريف الشحن', 'فرق الشحن', 'shipDiff'])) || 0,
       });
     }
-    const color = String(pick(r, ['اللون', 'color'])).trim();
-    const size = String(pick(r, ['المقاس', 'size'])).trim();
-    if (!p) { groups.get(no).lines.push(unknownLine(sku, pname, qty, price, color, size, pick(r, ['تكلفة القطعة', 'التكلفة', 'cost_price', 'buying_price', 'purchase_price', 'unit_cost']))); return; }
-    const bname = String(pick(r, ['المخزون', 'batch'])).trim();
-    let bt = bname ? batches.find((x) => x.name === bname) : null;
-    if (!bt) bt = pickBatch(batches, used, p.sku, color, size, qty);
-    const grp = groups.get(no);
-    const srow = bt ? bt.stock.find((x) => x.sku === p.sku && (x.color || '') === color && (x.size || '') === size) : null;
-    const kk = bt ? bt.id + '|' + vKey(p.sku, color, size) : '';
-    if (!freesStock(grp.status)) {
-      if (!bt || !srow || srow.qty - (used.get(kk) || 0) < qty) grp.bad = true;
-      else used.set(kk, (used.get(kk) || 0) + qty);
-    }
-    const ln = snapshotLine(p, qty, { color, size, batchId: bt ? bt.id : '', batchName: bt ? bt.name : '' }); if (price > 0) ln.price = price;
-    groups.get(no).lines.push(ln);
+    groups.get(no).items.push({ r, sku, pname });
   });
   const orders = []; let noPhone = 0;
   groups.forEach((g) => {
-    if (existingNos.has(g.no)) { skipped++; return; }
-    if (g.bad) { noStock.push(g.no); return; }
+    if (existingNos.has(g.no) || (g.eo && eoIds.has(g.eo))) { skipped++; return; }
+    const unknown = g.items.filter((x) => !findProduct(products, x.sku, x.pname)).map((x) => x.pname || x.sku);
+    if (unknown.length) { missing.push({ no: g.no, names: unknown }); return; }
+    const tmp = new Map(used); let bad = false;
+    const lines = g.items.map(({ r, sku, pname }) => {
+      const p = findProduct(products, sku, pname);
+      const qty = Math.max(1, parseInt(pick(r, ['الكمية', 'qty', 'quantity']), 10) || 1);
+      const price = Number(pick(r, ['سعر القطعة', 'السعر', 'price'])) || 0;
+      let color = String(pick(r, ['اللون', 'color'])).trim();
+      let size = String(pick(r, ['المقاس', 'size'])).trim();
+      if (r._variant) { const v = variantPick(p, r._variant); color = color || v.color; size = size || v.size; }
+      const bname = String(pick(r, ['المخزون', 'batch'])).trim();
+      let bt = bname ? batches.find((x) => x.name === bname) : null;
+      if (!bt) bt = pickBatch(batches, tmp, p.sku, color, size, qty);
+      const srow = bt ? bt.stock.find((x) => x.sku === p.sku && (x.color || '') === color && (x.size || '') === size) : null;
+      const kk = bt ? bt.id + '|' + vKey(p.sku, color, size) : '';
+      if (!freesStock(g.status) && !p.noStock && !noStockAll) {
+        if (!bt || !srow || srow.qty - (tmp.get(kk) || 0) < qty) bad = true;
+        else tmp.set(kk, (tmp.get(kk) || 0) + qty);
+      }
+      const ln = snapshotLine(p, qty, { color, size, batchId: bt && srow ? bt.id : '', batchName: bt && srow ? bt.name : '' }); if (price > 0) ln.price = price;
+      return ln;
+    });
+    if (bad) { noStock.push(g.no); return; }
+    used = tmp;
     if (!g.phone) noPhone++;
     const t = g.date == null ? Date.now() : (startOfDay(Date.now()) === g.date ? Date.now() : g.date);
-    const base = { id: uid(), no: g.no, createdAt: t, name: g.name, phone: g.phone, governorate: g.governorate, city: g.city, address: g.address, note: g.note, lines: g.lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: g.ship };
+    const base = { id: g.eo ? 'eo-' + g.eo : uid(), ...(g.eo ? { eoId: g.eo, source: 'store' } : {}), no: g.no, createdAt: t, name: g.name, phone: g.phone, governorate: g.governorate, city: g.city, address: g.address, note: g.note, lines, status: 'confirmed', deliveredAt: null, released: false, returnReason: '', shipDiff: g.ship };
     const o = applyStatus(base, g.status, g.reason, g.cause, g.sub);
     if (g.status === 'delivered') o.deliveredAt = t;
     orders.push(o);
   });
-  return { orders, unknown: [...unknown], skipped, noPhone, noStock };
+  return { orders, missing, skipped, noPhone, noStock };
 }
 
 function WaBtn({ st, o, kind, label }) {
@@ -3625,17 +3663,22 @@ function Orders({ state, setState, toast, per, setPer }) {
     await saveFile('orders.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
   };
   const exportTemplate = async () => {
-    const ws = XLSX.utils.json_to_sheet([{ 'رقم الأوردر': '2001', 'الاسم': 'اسم العميل', 'رقم الهاتف': '01000000000', 'المحافظة': 'القاهرة', 'المدينة / المنطقة': 'مدينة نصر', 'العنوان': 'العنوان التفصيلي', 'ملاحظة': '', 'SKU': state.products[0] ? state.products[0].sku : 'SKU-001', 'اللون': '', 'المقاس': '', 'المخزون': '', 'الكمية': 1, 'الحالة': 'تم التسليم', 'سبب المرتجع': '', 'التاريخ': fmtDate(Date.now()), 'فرق الشحن': 0 }]);
+    const ws = XLSX.utils.json_to_sheet([{ 'رقم الأوردر': '2001', 'الاسم': 'اسم العميل', 'رقم الهاتف': '01000000000', 'المحافظة': 'القاهرة', 'المدينة / المنطقة': 'مدينة نصر', 'العنوان': 'العنوان التفصيلي', 'ملاحظة': '', 'SKU': state.products[0] ? state.products[0].sku : 'SKU-001', 'اللون': ((state.products[0] || {}).colors || [])[0] || '', 'المقاس': ((state.products[0] || {}).sizes || [])[0] || '', 'المخزون': '', 'الكمية': 1, 'الحالة': 'تم التسليم', 'سبب المرتجع': '', 'التاريخ': fmtDate(Date.now()), 'فرق الشحن': 0 }]);
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'استيراد');
     await saveFile('orders-import-template.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), toast);
   };
   const importXlsx = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     readRowsFile(f, (json) => {
-      const { orders, unknown, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders);
+      const { orders, missing, skipped, noPhone, noStock } = rowsToOrders(json, state.products, new Set(state.orders.map((o) => o.no)), state.batches, state.orders, isRest(state.settings));
+      if (!orders.length && !missing.length && !noStock.length && !skipped) return toast('الملف مفيهوش أوردرات مفهومة. لازم عمود لرقم الأوردر وعمود للمنتج.');
+      const lim = PLAN && PLAN.limits.orders_month;
+      if (lim !== undefined && lim !== null) { const since = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(); if (monthOrderCount(state.orders) + orders.filter((o) => o.createdAt >= since).length > lim) return toast(`الملف فيه أوردرات أكتر من المتبقي في باقتك (${lim} في الشهر). رقّي باقتك أو قلّل الملف.`); }
       if (orders.length) setState((s) => ({ ...s, orders: [...s.orders, ...orders], customers: orders.reduce((cs, o) => upsertCustomer(cs, o), s.customers) }));
-      if (noStock.length) rejectAlert(`استيراد ملف: اترفضت ${noStock.length} أوردر لعدم توفر مخزون (${noStock.slice(0, 8).join('، ')}${noStock.length > 8 ? '…' : ''})`);
-      toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • رُفض ${noStock.length} لعدم توفر مخزون` : '') + (skipped ? ` • تخطي ${skipped} مكرر` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (unknown.length ? ` • منتجات مش في الأداة (سعرها كله ربح): ${unknown.slice(0, 3).join('، ')}` : ''));
+      const nos = (l) => l.slice(0, 8).join('، ') + (l.length > 8 ? '…' : '');
+      if (noStock.length) rejectAlert(`استيراد ملف: اتجاهل ${noStock.length} أوردر لأن المخزون مش كافي (أرقام: ${nos(noStock)}). ضيف الكمية في المخزون وارفع الملف تاني.`);
+      if (missing.length) rejectAlert(`استيراد ملف: اتجاهل ${missing.length} أوردر لأن المنتج مش موجود في الأداة (أرقام: ${nos(missing.map((m) => m.no))}) — ${nos([...new Set(missing.flatMap((m) => m.names))])}. ضيف المنتج وارفع الملف تاني.`);
+      toast(`تم استيراد ${orders.length} أوردر` + (noStock.length ? ` • اتجاهل ${noStock.length} لأن المخزون مش كافي` : '') + (missing.length ? ` • اتجاهل ${missing.length} لأن المنتج مش موجود` : '') + (skipped ? ` • ${skipped} موجود قبل كده` : '') + (noPhone ? ` • ${noPhone} بدون هاتف` : '') + (noStock.length || missing.length ? ' (التفاصيل في الإشعارات)' : ''));
     }, toast);
     e.target.value = '';
   };
@@ -3951,8 +3994,8 @@ function Customers({ state, setState, toast }) {
   const importC = (file) => readRowsFile(file, (rows) => {
     const get = (r, ks) => String(ks.map((k) => r[k]).find((v) => v !== undefined && v !== null && v !== '') || '').trim();
     const have = new Set(Object.keys(state.customers).filter((p) => state.customers[p].manual).concat(Object.keys(index))); const add = {}; let skip = 0;
-    rows.forEach((r) => { const ph = normPhone(get(r, ['الموبايل', 'رقم الهاتف', 'الهاتف', 'phone', 'mobile'])); if (!validPhone(ph) || have.has(ph) || add[ph]) { skip++; return; }
-      add[ph] = { ...(state.customers[ph] || {}), phone: ph, name: get(r, ['الاسم', 'name', 'full_name']), governorate: get(r, ['المحافظة', 'governorate']), city: get(r, ['المدينة', 'city']), address: get(r, ['العنوان', 'address']), tag: 'auto', manual: true }; });
+    rows.forEach((r) => { const ph = normPhone(get(r, ['الموبايل', 'رقم الهاتف', 'الهاتف', 'phone', 'mobile', 'Phone'])); if (!validPhone(ph) || have.has(ph) || add[ph]) { skip++; return; }
+      add[ph] = { ...(state.customers[ph] || {}), phone: ph, name: get(r, ['الاسم', 'name', 'full_name', 'FullName', 'Name']), governorate: get(r, ['المحافظة', 'governorate', 'government', 'City']), city: get(r, ['المدينة', 'المدينة / المنطقة', 'city']), address: get(r, ['العنوان', 'address', 'Address']), tag: 'auto', manual: true }; });
     const n = Object.keys(add).length; if (n) setState((s) => ({ ...s, customers: { ...s.customers, ...add } }));
     toast('تم استيراد ' + n + ' عميل' + (skip ? ' وتجاهل ' + skip + ' (مكرر أو من غير رقم صحيح)' : ''));
   }, toast);
