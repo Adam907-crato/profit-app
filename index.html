@@ -1453,6 +1453,7 @@ function stockProblem(state, rows, initial) {
   for (const r of rows) {
     if (r.sku === '__custom') continue;
     const pr = state.products.find((x) => x.sku === r.sku);
+    if (isRest(state.settings) || (pr && pr.noStock)) continue; // صنف من غير مخزون
     const label = `${pr ? pr.name : r.sku} (${variantLabel(r.color, r.size)})`;
     const same = (l) => l.sku === r.sku && (l.color || '') === (r.color || '') && (l.size || '') === (r.size || '') && (l.batchId || '') === (r.batchId || '');
     if (initial && !freesStock(initial.status) && initial.lines.some((l) => same(l) && l.qty >= (Number(r.qty) || 0))) continue;
@@ -5738,7 +5739,7 @@ function SettingsPage({ state, setState, toast, userId, go, onTour }) {
           <SetRow title="لوجو المتجر (اختياري)" hint="بيظهر جنب اسم متجرك فوق. لو مش عايز، سيبه فاضي."><span className="flex items-center gap-2"><StoreAvatar st={st} size={40} />
             <label className="btn btn-sm" style={{ cursor: 'pointer' }}>{st.logo ? 'تغيير' : 'اختار صورة'}<input id="set-logo" type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) pickLogo(f, (d) => setSt({ logo: d }), toast); }} /></label>
             {st.logo && <button type="button" className="btn btn-sm btn-danger" onClick={() => setSt({ logo: '' })}>شيل</button>}</span></SetRow>
-          <SetRow title="مجال الشغل" hint="الأقسام بتتغير على حسبه."><select id="set-act" className="input" style={{ width: 240 }} value={st.activity || ''} onChange={(e) => { const v = e.target.value; setState((x) => switchActivity(x, v)); toast('الأداة اتظبطت على المجال الجديد'); }}><option value="">اختار المجال</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></SetRow>
+          <SetRow title="مجال الشغل" hint="الأقسام بتتغير على حسبه."><select id="set-act" className="input" style={{ width: 240 }} value={st.activity || ''} onChange={(e) => { const v = e.target.value; setState((x) => switchActivity(x, v)); toast('الأداة اتظبطت على المجال الجديد'); }}><option value="">اختار المجال</option>{actChoices(st.activity).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></SetRow>
           {st.activity === 'other' && <SetRow title="اسم المجال"><input className="input" style={{ width: 240 }} maxLength={40} value={st.activityName || ''} onChange={(e) => setSt({ activityName: e.target.value })} /></SetRow>}
           <SetRow title="نوع الشغل" hint="الأقسام اللي مش محتاجها بتختفي من القايمة."><div className="seg" role="group" aria-label="نوع الشغل">{[['online', 'أونلاين'], ['shop', 'محل'], ['both', 'الاتنين']].map(([k, l]) => <button key={k} className={st.biz === k ? 'on' : ''} aria-pressed={st.biz === k} onClick={() => setSt({ biz: k })}>{l}</button>)}</div></SetRow>
           <SetRow title="ديون وأقساط (بيع آجل ومستحقات موردين)" hint="بتظهر صفحة الديون وخيار الدفع الآجل في الكاشير."><input type="checkbox" className="selbox" aria-label="ديون وأقساط" checked={debtsOn(st)} onChange={(e) => setSt({ debts: e.target.checked })} /></SetRow>
@@ -6092,16 +6093,21 @@ function Profit({ state, setState, toast }) {
   );
 }
 
-const TOUR = [
-  ['👋 أهلاً بيك', 'الأداة دي بتحسب ربحك الحقيقي من كل أوردر، بعد تكلفة المنتج والشحن والإعلانات والمرتجعات. هنعدّي على الخطوات في دقيقة.'],
-  ['1) أضف منتجاتك', 'من "المنتجات والتكاليف" اكتب اسم المنتج وسعر البيع وتكلفته، وضيف الألوان والمقاسات لو فيه. ده الأساس اللي بيتحسب منه ربحك.'],
-  ['2) سجّل مخزونك', 'من "المخزون" اكتب الكميات اللي اشتريتها وسعر القطعة. الأوردر بيسحب منها لوحده، وبينبهك لما حاجة تخلص.'],
-  ['3) سجّل أوردراتك', 'من "الأوردرات" ضيف أوردر بإيدك أو استورد ملف Excel. ولو عندك متجر إلكتروني اربطه من "الإعدادات والربط" والأوردرات بتوصلك لوحدها.'],
-  ['4) شوف أرباحك', 'في "الرئيسية" و"الأرباح الشهرية" هتشوف ربحك بعد الإعلانات والمصاريف، وهل قربت من هدفك الشهري.'],
-  ['جاهز؟ 🚀', 'ابدأ بإضافة أول منتج. ولو احتجت الشرح تاني، اضغط "؟ شرح سريع" من القايمة.'],
-];
-function TourModal({ onClose, onFinish, rest }) {
-  const tour = rest ? TOUR.map((x, k) => (k === 2 ? ['2) احسب تكلفة الطبق', 'من "الإعدادات ← تكلفة الطبق" سجّل الخامات وأسعارها، وبعدين ضيف وصفة لكل طبق من "المنيو والتكاليف"، والتكلفة تتحسب لوحدها.'] : k === 3 ? ['3) سجّل طلباتك', 'من "الطاولات والطلبات" افتح طلب، ضيف الأصناف، وحاسب. وكل الطلبات المقفولة هتلاقيها في "الأوردرات".'] : x)) : TOUR;
+const tourSteps = (st) => {
+  const rest = isRest(st); const shop = st.biz !== 'online'; const online = st.biz !== 'shop' && !rest;
+  const variants = !ACT_PF.noColors.includes(st.activity);
+  const where = [shop && !rest ? 'بيع المحل من "الكاشير"' : '', online ? 'أوردرات النت من "الأوردرات": ضيفها بإيدك أو استورد ملف Excel' : ''].filter(Boolean).join('، و');
+  return [
+    ['👋 أهلاً بيك', 'الأداة دي بتحسب ربحك الحقيقي من كل عملية بيع، بعد التكلفة والمصاريف والإعلانات والمرتجعات. هنعدّي على الخطوات في دقيقة.'],
+    rest ? ['1) أضف المنيو', 'من "المنيو والتكاليف" اكتب اسم كل صنف وسعره.'] : ['1) أضف منتجاتك', 'من "' + (PROD_LABEL[st.activity] || 'المنتجات والتكاليف') + '" اكتب اسم المنتج وسعر البيع وتكلفته' + (variants ? '، وضيف الألوان والمقاسات لو فيه' : '') + '. ده الأساس اللي بيتحسب منه ربحك.'],
+    rest ? ['2) احسب تكلفة الطبق', 'من "الإعدادات ← تكلفة الطبق" سجّل الخامات وأسعارها، وبعدين ضيف وصفة لكل طبق، والتكلفة تتحسب لوحدها.'] : ['2) سجّل مخزونك', 'من "المخزون" اكتب الكميات اللي اشتريتها وسعر القطعة. البيع بيسحب منها لوحده، وبينبهك لما حاجة تخلص.'],
+    rest ? ['3) سجّل طلباتك', 'من "الطاولات والطلبات" افتح طلب، ضيف الأصناف، وحاسب. الطلبات المقفولة هتلاقيها في "الأوردرات".'] : ['3) سجّل مبيعاتك', where + '.' + (online ? ' ولو عندك متجر إلكتروني اربطه من "الإعدادات ← ربط المتجر".' : '')],
+    ['4) شوف أرباحك', 'في "الرئيسية" و"الأرباح الشهرية" هتشوف ربحك بعد المصاريف والإعلانات، وهل قربت من هدفك الشهري.'],
+    ['جاهز؟ 🚀', 'ابدأ بإضافة أول ' + (rest ? 'صنف' : 'منتج') + '. ولو احتجت الشرح تاني، اضغط على صورة حسابك فوق واختار "شرح سريع".'],
+  ];
+};
+function TourModal({ onClose, onFinish, st }) {
+  const tour = tourSteps(st);
   const [i, setI] = useState(0); const last = i === tour.length - 1;
   return (
     <Modal title="شرح سريع" onClose={onClose} narrow>
@@ -6424,11 +6430,11 @@ function StartCard({ state, setState, go }) {
     [state.products.length > 0, 'أضف أول منتج', 'اكتب سعر البيع والتكلفة', 'products'],
     isRest(st) ? [(st.ingredients || []).length > 0, 'سجّل خامات المطعم', 'سعر كل خامة عشان تكلفة الطبق تتحسب', 'settings'] : [state.batches.length > 0, 'سجّل مخزونك', 'الكميات اللي اشتريتها وسعر القطعة', 'inventory'],
     isRest(st) ? [state.orders.length > 0, 'اقفل أول طلب', 'من الطاولات أو التيك أواي', 'rest'] : [state.orders.length > 0, 'أضف أول أوردر', 'بإيدك، أو من Excel، أو اربط متجرك', 'orders'],
-    [state.ads.length > 0 || (st.expenses || []).length > 0, 'سجّل إعلان أو مصروف ثابت', 'عشان ربحك النهائي يبقى حقيقي', 'profit'],
+    [state.ads.length > 0 || (st.expenses || []).length > 0 || (state.dayExp || []).length > 0, 'سجّل إعلان أو مصروف ثابت', 'عشان ربحك النهائي يبقى حقيقي', 'profit'],
     ...(st.biz !== 'online' && !isRest(st) ? [[state.orders.some((o) => o.channel === 'pos'), 'جرّب الكاشير', 'افتح وردية وبيع أول فاتورة', 'pos']] : []),
-    ...(st.branches ? [[(st.branchList || []).length > 1, 'أضف فروعك', 'من الإعدادات ← الفروع', 'settings']] : []),
-    ...(st.staff ? [[Object.keys(st.staffWork || {}).length > 0, 'اضبط موظفينك', 'المرتب وأيام الشغل وقاعدة الغياب، وابعتلهم رابط الدخول', 'att']] : []),
-    ...(st.staff && st.biz !== 'online' ? [[(st.branchList || []).some((b) => b.loc), 'حدد مكان المحل', 'عشان الحضور يتسجل من المحل بس وتعرف لو الموظف خرج', 'att']] : []),
+    ...(st.branches && !planBlock('branches', 1) ? [[(st.branchList || []).length > 1, 'أضف فروعك', 'من الإعدادات ← الفروع', 'settings']] : []),
+    ...(st.staff && !planBlock('att', 0) && !(PLAN && PLAN.features.att !== true) ? [[Object.keys(st.staffWork || {}).length > 0, 'اضبط موظفينك', 'المرتب وأيام الشغل وقاعدة الغياب، وابعتلهم رابط الدخول', 'att']] : []),
+    ...(st.staff && st.biz !== 'online' && !(PLAN && PLAN.features.att !== true) ? [[(st.branchList || []).some((b) => b.loc), 'حدد مكان المحل', 'عشان الحضور يتسجل من المحل بس وتعرف لو الموظف خرج', 'att']] : []),
   ];
   const done = steps.filter((x) => x[0]).length;
   if (st.checklistHidden) return null;
@@ -6466,13 +6472,15 @@ function Choice({ on, onClick, icon, title, sub }) {
   );
 }
 const ACTIVITIES = [
-  ['clothes', 'ملابس وإكسسوارات', '👕'], ['online', 'متجر أونلاين', '🛒'], ['shoes', 'أحذية', '👟'], ['bags', 'شنط وإكسسوارات', '👜'],
+  ['clothes', 'ملابس', '👕'], ['online', 'متجر أونلاين', '🛒'], ['shoes', 'أحذية', '👟'], ['bags', 'شنط وإكسسوارات', '👜'],
   ['mobiles', 'موبايلات وإلكترونيات', '📱'], ['carparts', 'قطع غيار سيارات', '🚗'], ['furniture', 'أثاث ومراتب', '🛋'], ['perfume', 'عطور', '🧴'],
   ['cosmetics', 'مستحضرات تجميل', '💄'], ['kitchen', 'أدوات مطبخ', '🍳'], ['sports', 'منتجات رياضية', '⚽'], ['baby', 'مستلزمات أطفال ورضع', '🍼'],
   ['watches', 'ساعات', '⌚'], ['jewelry', 'مجوهرات', '💍'], ['care', 'عناية شخصية', '🧼'], ['health', 'منتجات صحية', '🩺'],
   ['toys', 'ألعاب', '🧸'], ['pets', 'مستلزمات حيوانات أليفة', '🐾'], ['stationery', 'مكتبة وأدوات دراسية', '✏️'], ['supermarket', 'سوبر ماركت', '🛍'],
   ['pharmacy', 'صيدلية', '💊'], ['restaurant', 'مطعم / كافيه', '🍽'], ['other', 'نشاط آخر', '➕'],
 ];
+// 'متجر أونلاين' مكان بيع (له سؤاله) مش مجال: بيفضل للحسابات القديمة بس
+const actChoices = (cur) => ACTIVITIES.filter(([k]) => k !== 'online' || cur === 'online');
 const ACT_SOON = ['حلويات', 'مراكب'];
 const actLabel = (k, name) => (k === 'other' && name) ? name : ((ACTIVITIES.find((a) => a[0] === k) || [])[1] || '');
 function Onboarding({ initial, onDone }) {
@@ -6503,7 +6511,7 @@ function Onboarding({ initial, onDone }) {
           {cur === 'name' && <input id="ob-name" autoFocus className="input" style={{ fontSize: 18, padding: '.8rem 1rem' }} placeholder="مثال: متجر الأمل" maxLength={40} value={a.storeName} onChange={(e) => set({ storeName: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && ready) setI(i + 1); }} />}
           {cur === 'activity' && (<>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-              {ACTIVITIES.map(([k, l, ic]) => <button key={k} type="button" className={'btn ' + (a.activity === k ? 'btn-primary' : '')} aria-pressed={a.activity === k} onClick={() => set({ activity: k })}><span aria-hidden="true">{ic}</span> {l}</button>)}
+              {actChoices(initial.activity).map(([k, l, ic]) => <button key={k} type="button" className={'btn ' + (a.activity === k ? 'btn-primary' : '')} aria-pressed={a.activity === k} style={{ whiteSpace: 'normal', lineHeight: 1.4 }} onClick={() => set({ activity: k })}><span aria-hidden="true">{ic}</span> {l}</button>)}
             </div>
             {a.activity === 'other' && <input className="input" autoFocus maxLength={40} placeholder="اكتب نشاطك" value={a.activityName} onChange={(e) => set({ activityName: e.target.value })} />}
             <p className="muted text-xs m-0">جاي قريباً: {ACT_SOON.join('، ')}.</p>
@@ -6795,9 +6803,9 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
         </div>
         {!member && !state.settings.onboarded && <Onboarding initial={{ ...state.settings, activity: state.settings.activity || (profile && profile.activity) || '', activityName: state.settings.activityName || (profile && profile.activityName) || '' }} onDone={finishOnb} />}
         {member && !skipAbs && <AbsencePrompt state={state} setState={setState} userId={userId} name={(profile && profile.name) || member.name || ''} onSkip={() => setSkipAbs(true)} />}
-        {!member && tour && state.settings.onboarded && <TourModal rest={isRest(state.settings)} onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
+        {!member && tour && state.settings.onboarded && <TourModal st={state.settings} onClose={() => closeTour(false)} onFinish={() => closeTour(true)} />}
         {msg && <div className={'toast' + (/فشل|تعذر|خطأ|غلط/.test(msg) ? ' toast-bad' : '')} role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>{msg}</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setMsg('')}>✕</button></div>}
-        {savedMsg && !msg && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
+        {savedMsg && !msg && state.settings.onboarded && <div className="toast toast-save" role="status"><span className="toast-dot" aria-hidden="true">●</span><span style={{ flex: 1 }}>تم الحفظ</span><button type="button" className="toast-x" aria-label="إغلاق" onClick={() => setSavedMsg(false)}>✕</button></div>}
         {!member && state.settings.onboarded && !tour && <RatePrompt userId={userId} email={email} activity={state.settings.activity} toast={toast} />}
         {cf && <ConfirmModal cf={cf} onClose={() => setCf(null)} />}
       </div>
@@ -7037,7 +7045,7 @@ function Landing({ onLogin, onSignup }) {
           </div>
         </div></section>
       </main>
-      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>© {new Date().getFullYear()} محاسب · جميع الحقوق محفوظة</div></footer>
+      <footer className="lp-foot"><div className="lp-wrap"><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><Logo size={30} /></div>© {new Date().getFullYear()} mohaseb · جميع الحقوق محفوظة</div></footer>
     </div>
   );
 }
@@ -7089,7 +7097,7 @@ function AuthScreen({ initialMode, onBack }) {
         <div><h1>{title}</h1>{sub && <p className="muted text-sm mt-1 mb-0 text-center">{sub}</p>}</div>
         {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
-        {mode === 'signup' && <Field id="su-act" label="مجال شغلك"><select id="su-act" className="input" value={act} onChange={(e) => setAct(e.target.value)} required><option value="">اختار المجال</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
+        {mode === 'signup' && <Field id="su-act" label="مجال شغلك"><select id="su-act" className="input" value={act} onChange={(e) => setAct(e.target.value)} required><option value="">اختار المجال</option>{actChoices('').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
         {mode === 'signup' && act === 'other' && <Field id="su-actn" label="اسم نشاطك"><input id="su-actn" className="input" maxLength={40} value={actName} onChange={(e) => setActName(e.target.value)} /></Field>}
         <Field id="login-email" label={mode === 'login' ? (staffMode ? 'رقم الموبايل' : 'البريد الإلكتروني') : 'البريد الإلكتروني'}><input id="login-email" type={mode === 'login' ? 'text' : 'email'} autoComplete="username" className="input" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         {mode !== 'forgot' && <Field id="login-pw" label={mode === 'signup' ? 'كلمة المرور (8 على الأقل)' : 'كلمة المرور'}><PwInput id="login-pw" auto={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={setPw} /></Field>}
@@ -7618,13 +7626,13 @@ function scVisitor() {
 }
 /* ===== ردود الدعم الجاهزة (بتشتغل بدون ذكاء اصطناعي) ===== */
 const FAQ = [
-  { t: 'إزاي أعمل حساب؟', k: ['انشاء حساب', 'عمل حساب', 'سجل حساب', 'اسجل', 'تسجيل جديد', 'حساب جديد', 'اعمل حساب', 'sign up', 'signup'], a: 'اضغط "إنشاء حساب" في أول صفحة، اكتب اسمك وإيميلك وكلمة مرور (8 حروف على الأقل)، وبعدين اختار نوع نشاطك. الأداة بتتظبط تلقائياً على نشاطك وتظهرلك الأقسام اللي محتاجها بس.' },
+  { t: 'إزاي أعمل حساب؟', k: ['انشاء حساب', 'عمل حساب', 'سجل حساب', 'اسجل', 'تسجيل جديد', 'حساب جديد', 'اعمل حساب', 'sign up', 'signup'], a: 'اضغط "إنشاء حساب" في أول صفحة، اكتب اسمك وإيميلك وكلمة مرور (8 حروف على الأقل)، واختار مجال شغلك. الأداة بتتظبط تلقائياً على نشاطك وتظهرلك الأقسام اللي محتاجها بس.' },
   { t: 'مش عارف أسجل دخول', k: ['مش عارف ادخل', 'مش قادر ادخل', 'تسجيل الدخول', 'تسجيل دخول', 'مش بيدخل', 'مبيدخلش', 'login', 'الدخول'], a: 'اتأكد إن الإيميل مكتوب صح من غير مسافات، وإن كلمة المرور صح. لو نسيتها اضغط "نسيت كلمة المرور" وهيوصلك لينك على إيميلك. لو الإيميل لسه مفعّلتوش، افتح رسالة التفعيل اللي اتبعتتلك الأول.' },
   { t: 'نسيت كلمة المرور', k: ['نسيت كلمه المرور', 'نسيت الباسورد', 'نسيت الرقم السري', 'استرجاع كلمه', 'استعادة كلمه', 'غيرت الباسورد', 'reset password', 'forgot'], a: 'من شاشة الدخول اضغط "نسيت كلمة المرور"، اكتب إيميلك، وهيجيلك لينك تعمل بيه كلمة مرور جديدة. لو مجاش، شوف مجلد الرسائل غير المرغوبة (Spam).' },
   { t: 'تغيير كلمة المرور', k: ['تغيير كلمه المرور', 'غير كلمه المرور', 'اغير الباسورد', 'تغيير الباسورد', 'تغيير الرقم السري'], a: 'روح "الملف الشخصي" من القايمة أو من أيقونة حسابك فوق، وهتلاقي خانة كلمة المرور الجديدة (8 حروف على الأقل) واضغط "حفظ".' },
   { t: 'التفعيل على الإيميل', k: ['رساله التفعيل', 'تفعيل الايميل', 'مجاش ايميل', 'مجتش رساله', 'لينك التفعيل', 'verification', 'confirm'], a: 'بعد التسجيل بيوصلك إيميل فيه لينك تفعيل. شوف صندوق الوارد ومجلد Spam. لو برضه مجاش، جرّب تسجّل تاني بنفس الإيميل أو ابعتلنا من "كلّم الدعم".' },
   { t: 'إضافة منتج', k: ['اضيف منتج', 'اضافه منتج', 'منتج جديد', 'ضيف منتج', 'اعمل منتج', 'اضافه صنف', 'اضيف صنف'], a: 'من قسم "المنتجات والتكاليف" اضغط "+ منتج جديد"، اكتب الاسم وسعر البيع وتكلفة المنتج، وتقدر تضيف ألوان ومقاسات وكود. اضغط "حفظ المنتج". ولو عندك منتجات كتير ممكن تستوردها من Excel.' },
-  { t: 'استيراد منتجات من Excel', k: ['اكسل', 'excel', 'استيراد', 'ارفع منتجات', 'رفع منتجات', 'شيت'], a: 'في صفحة المنتجات أو الأوردرات هتلاقي زرار الاستيراد من Excel. اختار الملف، وطابق الأعمدة مع الحقول (الاسم، السعر، التكلفة…) وأكّد. راجع الأرقام بعد الاستيراد.' },
+  { t: 'استيراد منتجات من Excel', k: ['اكسل', 'excel', 'استيراد', 'ارفع منتجات', 'رفع منتجات', 'شيت'], a: 'في صفحة المنتجات أو الأوردرات أو العملاء أو المصروفات فيه "استيراد Excel" و"استيراد JSON". اختار الملف وهيتقري لوحده. ملف منتجات أو أوردرات متجرك بيتقري زي ما هو، وتقدر تنزّل نموذج للأوردرات من نفس الصفحة.' },
   { t: 'تعديل أو حذف منتج', k: ['تعديل منتج', 'اعدل منتج', 'احذف منتج', 'حذف منتج', 'مسح منتج', 'امسح منتج', 'تعديل السعر', 'غير السعر'], a: 'في كارت المنتج اضغط "تعديل" لتغيير السعر أو التكلفة أو أي بيانات، أو "حذف" لمسحه. الأوردرات القديمة بتفضل محتفظة بالسعر والتكلفة اللي كانت وقت إنشائها، فمش هتتغير أرقامك القديمة.' },
   { t: 'تكلفة المنتج وبنود التكلفة', k: ['التكلفه', 'تكلفه المنتج', 'بنود اضافيه', 'بنود التكلفه', 'سعر التكلفه', 'سعر الشراء', 'تكلفه المصنع'], a: 'لكل منتج تكلفة مصنع (أو شراء) وممكن تضيف بنود إضافية زي تغليف أو طباعة. الربح الفوري للقطعة = سعر البيع − كل التكاليف. غيّر التكلفة من "تعديل" في المنتج.' },
   { t: 'ألوان ومقاسات', k: ['الوان', 'مقاسات', 'مقاس', 'لون المنتج', 'احجام', 'variants'], a: 'وانت بتضيف أو بتعدل المنتج اكتب اللون واضغط Enter عشان يتضاف، ونفس الحاجة مع المقاس. بعدها تقدر تحدد المخزون لكل لون ومقاس.' },
@@ -7646,7 +7654,7 @@ const FAQ = [
   { t: 'العملاء', k: ['العملاء', 'عميل', 'بيانات العملاء', 'عملائي', 'vip', 'قايمه سوداء'], a: 'قسم "العملاء" بيتبني لوحده من الأوردرات: مين بيشتري كتير ومين بيرجّع كتير. العميل اللي نسبة مرتجعاته عالية بيظهرله تنبيه قبل ما تأكد أوردره الجاي.' },
   { t: 'الشحن', k: ['شحن', 'شركه شحن', 'بوليصه', 'مستحقات الشحن', 'متاخر', 'مناديب'], a: 'قسم "الشحن والمرتجعات" بيخليك تقارن شركات الشحن، وتتابع المستحقات والأوردرات المتأخرة. أسعار الشحن للمحافظات بتتظبط من الإعدادات.' },
   { t: 'ربط المتجر', k: ['ربط', 'webhook', 'ويب هوك', 'api', 'متجر الكتروني', 'سلة', 'شوبيفاي'], a: 'من الإعدادات > الربط هتلاقي لينك خاص بيك تحطه في متجرك (لو بيدعم Webhook)، والأوردرات بتنزل هنا تلقائياً. ما تشاركش اللينك مع حد، ولو اتسرّب اعمل لينك جديد.' },
-  { t: 'التقارير', k: ['تقارير', 'تقرير', 'report', 'احصائيات', 'المحافظات', 'اكتر منتج'], a: 'قسم "التقارير" فيه تفاصيل المرتجعات، والألوان والمقاسات الأكتر مبيعاً، والمحافظات، والمخزون. وقسم "المنتجات الرابحة" بيرتبلك الأعلى ربحاً.' },
+  { t: 'التقارير', k: ['تقارير', 'تقرير', 'report', 'احصائيات', 'المحافظات', 'اكتر منتج'], a: 'قسم "التقارير" فيه تفاصيل المرتجعات، والألوان والمقاسات الأكتر مبيعاً، والمحافظات، والمخزون. وقسم "الأكتر مبيعاً وربحاً" بيرتبلك منتجاتك.' },
   { t: 'الأرباح الشهرية والهدف', k: ['الارباح الشهريه', 'هدف', 'الهدف الشهري', 'ربح الشهر', 'شهري'], a: 'قسم "الأرباح الشهرية" بيوريك ربحك النهائي لكل شهر بعد الإعلانات والمصاريف، وهل وصلت للهدف اللي حددته.' },
   { t: 'الديون والأقساط', k: ['ديون', 'دين', 'اقساط', 'قسط', 'اجل', 'بالاجل', 'على العميل', 'سلفه عميل'], a: 'من "الديون والأقساط" سجّل اللي على العملاء ليك واللي عليك للموردين، وسجّل الدفعات والأقساط. بيظهرلك الباقي على كل واحد والمتأخر.' },
   { t: 'الفروع', k: ['فرع', 'فروع', 'اكتر من فرع', 'branch', 'فرع جديد'], a: 'من الإعدادات فعّل الفروع وضيف فروعك. كل أوردر وكاشير بيتسجل على فرع، وفيه تقرير مقارنة بين الفروع. وتقدر تنقل بضاعة من فرع لفرع (تحويل مخزون).' },
@@ -7661,7 +7669,7 @@ const FAQ = [
   { t: 'وحدات القياس', k: ['وحده', 'وحدات', 'كيلو', 'متر', 'جرام', 'بالوزن', 'لتر'], a: 'لو بتبيع بالوزن أو المتر، فعّل وحدات القياس في المنتج واختار الوحدة (كيلو، متر…) والكمية بتتسجل بالكسور.' },
   { t: 'تغيير نشاطي أو تخصيص الأقسام', k: ['غير النشاط', 'تغيير النشاط', 'نوع النشاط', 'خصص', 'تخصيص', 'اخفي قسم', 'اظهر قسم', 'الاقسام', 'تعديل الاقسام'], a: 'من الإعدادات تقدر تغيّر نشاطك وتشغّل أو تقفل الأقسام (الموردين، الديون، الصيانة، الفروع…) وتغيّر أسماء الحالات. التخصيص ده على حسابك أنت بس.' },
   { t: 'اسم المتجر واللوجو', k: ['لوجو', 'شعار', 'اسم المتجر', 'صوره المتجر', 'logo', 'اسم المحل'], a: 'من الإعدادات اكتب اسم المتجر وارفع لوجو (اختياري). بيظهروا في الهيدر وعلى الفواتير.' },
-  { t: 'الوضع الليلي والنهاري', k: ['ليلي', 'نهاري', 'دارك', 'dark', 'الوضع', 'الوان الموقع', 'ثيم', 'theme'], a: 'اضغط زرار ☀/🌙 في الهيدر لتبديل الوضع بين النهاري (أبيض وأزرق) والليلي (أسود وأزرق). اختيارك بيتحفظ.' },
+  { t: 'الوضع الليلي والنهاري', k: ['ليلي', 'نهاري', 'دارك', 'dark', 'الوضع', 'الوان الموقع', 'ثيم', 'theme'], a: 'اضغط على صورة حسابك فوق واختار "نهاري" أو "ليلي". اختيارك بيتحفظ على جهازك.' },
   { t: 'الإشعارات', k: ['اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'الجرس', 'الكبسولة', 'notification'], a: 'زرار «الإشعارات» في أعلى الصفحة بيفتح تنبيهاتك (مخزون قرب يخلص، أوردرات متأخرة، ديون…). تقدر تقرأها وتقفلها من هناك.' },
   { t: 'استعادة نسخة احتياطية', k: ['استعاده', 'استعاد', 'استرجع', 'استرجع النسخه', 'استرجاع النسخه', 'استعاده النسخه', 'ارفع النسخه', 'رفع النسخه', 'ارفع الملف', 'restore'], a: 'من الإعدادات > البيانات اضغط "استعادة نسخة احتياطية" واختار ملف النسخة (JSON). هتشوف رسالة تأكيد بعدد المنتجات والأوردرات قبل ما يتم الاستبدال. لو الملف مش بيظهر على الموبايل افتح الموقع من كروم أو سفاري مش من جوه واتساب.' },
   { t: 'النسخ الاحتياطي', k: ['نسخه احتياطيه', 'النسخه', 'احتياطيه', 'نسخ احتياطي', 'باك اب', 'backup', 'احفظ بياناتي', 'تصدير', 'نزل بياناتي'], a: 'من الإعدادات > البيانات اضغط "تصدير نسخة احتياطية". على الموبايل هتفتحلك قايمة تختار منها تحفظ الملف (الملفات أو درايف). بياناتك كمان محفوظة أونلاين تلقائياً، والنسخة ده ضمان إضافي. بنفتكّرك لو عدّى أسبوع من غير نسخة.' },
@@ -7671,9 +7679,9 @@ const FAQ = [
   { t: 'الموقع بطيء أو مش بيفتح', k: ['بطيء', 'بطي', 'بيهنج', 'مش بيفتح', 'مبيفتحش', 'شاشه بيضا', 'بيعلق', 'هنج'], a: 'جرّب تعمل تحديث كامل للصفحة، وبعدها لو برضه كده افتحه من نافذة خاصة أو متصفح تاني. اتأكد من النت، وتأكد إنك مش فاتحه من جوه تطبيق. لو المشكلة مستمرة ابعتلنا نوع جهازك والمتصفح.' },
   { t: 'الأرقام مش مظبوطة', k: ['رقم غلط', 'الارقام غلط', 'الارقام مش مظبوطه', 'حساب غلط', 'مش مظبوط', 'الفرق', 'غلط في الحساب'], a: 'أول حاجة اتأكد من الفترة المختارة فوق، وإن الأوردرات المسلّمة بس هي اللي بتتحسب في المبيعات. وتأكد من التكلفة في المنتج وحالة كل أوردر. لو لسه الرقم مش منطقي ابعتلنا اسم الصفحة والرقم والمفروض يطلع كام وهنراجعه معاك.' },
   { t: 'حذف الحساب', k: ['احذف حسابي', 'حذف الحساب', 'مسح الحساب', 'الغاء الحساب', 'امسح حسابي', 'delete account'], a: 'في الإعدادات (وفي الملف الشخصي) هتلاقي "حذف الحساب". الحذف نهائي وبيمسح كل بياناتك، فنزّل نسخة احتياطية قبلها. هيطلب منك تأكيد قبل التنفيذ.' },
-  { t: 'الاشتراك والأسعار', k: ['اشتراك', 'الاشتراك', 'سعر الاشتراك', 'باقه', 'باقات', 'تجربه مجانيه', 'مجاني', 'كام الاشتراك', 'دفع', 'ادفع', 'تكلفه الموقع', 'مدفوع'], a: 'حالياً الأداة متاحة للتجربة. الباقات المدفوعة (أساسية، نمو، متقدمة) مع شهر تجربة لسه بتتجهز، والأسعار والدفع هيتعلنوا قريب. لو عندك أي استفسار عن الأسعار اكتبه ونرد عليك.' },
+  { t: 'الاشتراك والأسعار', k: ['اشتراك', 'الاشتراك', 'سعر الاشتراك', 'باقه', 'باقات', 'تجربه مجانيه', 'مجاني', 'كام الاشتراك', 'دفع', 'ادفع', 'تكلفه الموقع', 'مدفوع'], a: 'فيه تجربة مجانية 30 يوم، وبعدها باقات شهرية. الأسعار وتفاصيل كل باقة من قسم "اشتراكي" في القايمة أو من الصفحة الرئيسية للموقع.' },
   { t: 'اقتراح أو شكوى', k: ['اقتراح', 'اقترح', 'شكوى', 'عايز ميزه', 'ميزه جديده', 'ضيفوا', 'محتاج ميزه', 'ملاحظه'], a: 'ممكن تكتب اقتراحك أو ملاحظتك من قسم "ملاحظاتك" في القايمة، وبنقرأها كلها. أو اكتبها هنا واضغط "كلّم الدعم" وهتوصلنا.' },
-  { t: 'ازاي أبدأ؟', k: ['ابدا ازاي', 'ابدأ منين', 'من فين ابدا', 'طريقه الاستخدام', 'شرح', 'ازاي استخدم', 'بداية', 'مساعده', 'جوله'], a: 'ابدأ بالخطوات اللي في كارت "ابدأ من هنا" في الرئيسية: 1) أضف أول منتج بسعره وتكلفته 2) سجّل مخزونك 3) أضف أول أوردر 4) سجّل إعلان أو مصروف 5) جرّب الكاشير. وكل ما تخلّص خطوة بتتعلّم. وتقدر تعيد الشرح السريع من الإعدادات.' },
+  { t: 'ازاي أبدأ؟', k: ['ابدا ازاي', 'ابدأ منين', 'من فين ابدا', 'طريقه الاستخدام', 'شرح', 'ازاي استخدم', 'بداية', 'مساعده', 'جوله'], a: 'ابدأ بالخطوات اللي في كارت "ابدأ من هنا" في الرئيسية: 1) أضف أول منتج بسعره وتكلفته 2) سجّل مخزونك 3) أضف أول أوردر 4) سجّل إعلان أو مصروف 5) جرّب الكاشير. وكل ما تخلّص خطوة بتتعلّم. وتقدر تعيد الشرح السريع من قايمة حسابك فوق.' },
   { t: 'اللغة', k: ['انجليزي', 'english', 'اللغه', 'عربي'], a: 'الأداة حالياً بالعربي بس.' },
   { t: 'تطبيق على الموبايل', k: ['تطبيق', 'ابلكيشن', 'app', 'اندرويد', 'ايفون', 'ثبت', 'اضيفه للشاشه'], a: 'مفيش تطبيق للتنزيل لسه، لكن الموقع شغال كويس على الموبايل. من قايمة المتصفح اختار "إضافة إلى الشاشة الرئيسية" وهيبقى زي أي تطبيق.' },
   { t: 'الأمان والخصوصية', k: ['الامان', 'امان', 'خصوصيه', 'حد يشوف بياناتي', 'مين يشوف', 'سريه', 'بياناتي امنه'], a: 'بياناتك مرتبطة بحسابك بس، وماحدش غيرك (وفريقك اللي بتديهم صلاحية) يقدر يشوفها. لو شاركت جهازك اعمل تسجيل خروج من قايمة حسابك.' },
@@ -8007,7 +8015,7 @@ function PlanCard({ p, onPick, busy, current, prev, popular, all }) {
       {popular && <div className="plan-badge">⭐ الأكثر طلباً</div>}
       <div className="flex items-center justify-between gap-2"><h3 className="m-0 font-extrabold" style={{ fontSize: '1.15rem' }}>{p.name}</h3>{p.is_trial && <span className="pill pill-delivered">تجربة</span>}</div>
       <div className="display" style={{ fontSize: '1.7rem', fontWeight: 800 }}>{p.is_trial ? 'مجاناً' : <><span className="num">{money(p.price)}</span> <span className="muted text-sm" style={{ fontWeight: 500 }}>ج / {p.period_days === 30 ? 'شهر' : p.period_days + ' يوم'}</span></>}</div>
-      {p.is_trial ? <div className="muted text-sm">جرّب كل حاجة {p.period_days} يوم من غير ما تدفع</div> : <div className="text-sm" style={{ color: 'var(--good)', fontWeight: 700 }}>يعني حوالي <span className="num">{dailyPrice(p)}</span> ج في اليوم بس</div>}
+      {p.is_trial ? <div className="muted text-sm">{p.period_days} يوم تجربة من غير ما تدفع</div> : <div className="text-sm" style={{ color: 'var(--good)', fontWeight: 700 }}>يعني حوالي <span className="num">{dailyPrice(p)}</span> ج في اليوم بس</div>}
       {p.description && <p className="muted text-sm m-0">{p.description}</p>}
       <div className="plan-list">
         {prev ? <div className="plan-row on"><span>✓</span><b>كل مميزات «{prev.name}» ومعاها:</b></div> : BASIC_BEN.map((t) => <div key={t} className="plan-row on"><span>✓</span>{t}</div>)}
