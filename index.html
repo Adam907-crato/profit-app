@@ -2,13 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>محاسب mohaseb — برنامج حساب أرباح المتجر والمحل</title>
+<title>محاسب mohaseb — إدارة المشاريع الصغيرة والكبيرة وحساب أرباحها</title>
 <meta name="description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
 <link rel="canonical" href="https://mohaseb-eg.com/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_EG">
 <meta property="og:site_name" content="محاسب mohaseb">
-<meta property="og:title" content="محاسب mohaseb — برنامج حساب أرباح المتجر الأونلاين والمحل">
+<meta property="og:title" content="محاسب mohaseb — إدارة المشاريع الصغيرة والكبيرة وحساب أرباحها">
 <meta property="og:description" content="محاسب أداة عربية لحساب صافي أرباح المتجر الأونلاين والمحل والمطعم: أوردرات، مرتجعات، شحن، مخزون، كاشير، مصروفات وموظفين. تجربة 30 يوم.">
 <meta property="og:url" content="https://mohaseb-eg.com/">
 <meta property="og:image" content="https://mohaseb-eg.com/favicon-192.png">
@@ -226,10 +226,7 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2s; } }
 /* ===== Landing ===== */
-.lp { --bg: #f1ecdf; --surface: #fbf9f2; --raised: #e9e3d3; --line: #d8d1bd; --fg: #18201b; --muted: #59615a; --accent: #0f7a54; --accent-ink: #ffffff; --good: #0f7a54; --bad: #b3283d; color-scheme: light;
-  min-height: 100vh; overflow-x: hidden; color: var(--fg); background: var(--bg) repeating-linear-gradient(transparent 0 31px, rgba(24,32,27,.055) 31px 32px);
-  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); }
-.lp .btn { background: var(--surface); color: var(--fg); border-color: var(--line); } .lp .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .lp .btn.lp-ink { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
+.lp { min-height: 100vh; overflow-x: hidden; color: var(--fg); background: var(--bg); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); }
 .lp * { box-sizing: border-box; }
 .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 .lp-bar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--line); }
@@ -244,24 +241,24 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .lp-p { color: var(--muted); font-size: 1.1rem; line-height: 1.9; margin: 0 auto 22px; max-width: 34rem; }
 .lp-cta { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .lp-btn { padding: .8rem 1.6rem; font-size: 1.05rem; border-radius: 12px; text-decoration: none; text-align: center; }
-/* ورقة الفاتورة: نفس الشكل في الليلي والنهاري */
-.rc { --ink: #1c211e; --dim: #6a736d; background: #fffdf7; color: var(--ink); position: relative; filter: drop-shadow(0 18px 24px rgba(0,0,0,.28)); margin-block: 10px; }
-.rc::before, .rc::after { content: ''; position: absolute; inset-inline: 0; height: 10px; background: linear-gradient(135deg, transparent 50%, #fffdf7 50%) 0 0 / 14px 10px, linear-gradient(225deg, transparent 50%, #fffdf7 50%) 0 0 / 14px 10px; }
+/* شكل الفاتورة بنفس ألوان الأداة */
+.rc { color: var(--fg); background: var(--surface); position: relative; margin-block: 10px; }
+.rc::before, .rc::after { content: ''; position: absolute; inset-inline: 0; height: 8px; background: linear-gradient(135deg, transparent 50%, var(--surface) 50%) 0 0 / 14px 8px, linear-gradient(225deg, transparent 50%, var(--surface) 50%) 0 0 / 14px 8px; }
 .rc::before { bottom: 100%; }
 .rc::after { top: 100%; transform: scaleY(-1); }
 .rc-in { padding: 14px 18px; }
 .rc-head { font-family: var(--font-display); font-weight: 800; text-align: center; font-size: 1.1rem; margin-bottom: 10px; }
-.rc-cut { border-top: 2px dashed #c9c4b4; margin: 10px 0; }
+.rc-cut { border-top: 2px dashed var(--line); margin: 10px 0; }
 .rc-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-variant-numeric: tabular-nums; }
 .rc-total { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; align-items: baseline; }
-.rc-total.pos b { color: #0f7a54; font-size: 1.9rem; } .rc-total.neg b { color: #b3283d; font-size: 1.9rem; }
-.rc-note { background: #fdecc8; border-radius: 8px; padding: 8px 10px; font-size: .9rem; margin-top: 8px; line-height: 1.7; }
-.rc-fine { color: var(--dim); font-size: .75rem; margin-top: 8px; }
+.rc-total.pos b { color: var(--accent); font-size: 1.9rem; } .rc-total.neg b { color: var(--bad); font-size: 1.9rem; }
+.rc-note { background: color-mix(in srgb, var(--warn) 16%, transparent); border-radius: 8px; padding: 8px 10px; font-size: .9rem; margin-top: 8px; line-height: 1.7; }
+.rc-fine { color: var(--muted); font-size: .75rem; margin-top: 8px; }
 .lp-ins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lp-in { display: flex; flex-direction: column; font-size: .8rem; color: var(--dim); gap: 2px; }
-.lp-in > span:last-child { display: flex; align-items: center; gap: 6px; border-bottom: 2px solid #c9c4b4; }
-.lp-in:focus-within > span:last-child { border-color: #0f7a54; }
-.lp-in input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; outline: none; color: var(--ink); font-size: 1.15rem; font-weight: 700; padding: 2px 0; font-family: inherit; }
+.lp-in { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: 2px; }
+.lp-in > span:last-child { display: flex; align-items: center; gap: 6px; border-bottom: 2px solid var(--line); }
+.lp-in:focus-within > span:last-child { border-color: var(--accent); }
+.lp-in input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; outline: none; color: var(--fg); font-size: 1.15rem; font-weight: 700; padding: 2px 0; font-family: inherit; }
 .lp-in i { font-style: normal; }
 .lp-sec { padding: 52px 0; scroll-margin-top: 62px; }
 .lp-sec h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3.8vw, 2.3rem); margin: 0 0 8px; text-align: center; text-wrap: balance; }
@@ -276,11 +273,10 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .lp-chip { padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: .92rem; }
 .lp-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 16px; align-items: start; }
 .lp-plan ul { list-style: none; margin: 0 0 14px; padding: 0; font-size: .92rem; }
-.lp-plan li { padding: 4px 0; display: flex; gap: 8px; } .lp-plan li::before { content: '✓'; color: #0f7a54; font-weight: 800; }
-.lp-plan li.no { color: #9a9f99; text-decoration: line-through; } .lp-plan li.no::before { content: '—'; color: #9a9f99; }
+.lp-plan li { padding: 4px 0; display: flex; gap: 8px; } .lp-plan li::before { content: '✓'; color: var(--accent); font-weight: 800; }
+.lp-plan li.no { color: var(--muted); opacity: .55; text-decoration: line-through; } .lp-plan li.no::before { content: '—'; color: var(--muted); }
 .lp-plan.hot .rc-in { border-top: 6px solid var(--accent); }
-.lp-price { text-align: center; } .lp-price b { font-family: var(--font-display); font-size: 2.3rem; line-height: 1.2; } .lp-price small { display: block; color: var(--dim); }
-.btn.lp-ink { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
+.lp-price { text-align: center; } .lp-price b { font-family: var(--font-display); font-size: 2.3rem; line-height: 1.2; } .lp-price small { display: block; color: var(--muted); }
 .lp-who { max-width: 820px; text-align: center; } .lp-who p { color: var(--muted); line-height: 2; font-size: 1.05rem; margin: 10px 0 0; }
 .lp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 30px; }
 .lp-steps > div { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: var(--surface); }
@@ -317,20 +313,32 @@ main h2.text-lg { border-inline-start: 4px solid var(--accent); padding-inline-s
 .pulse-n { flex: none; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: var(--raised); color: var(--muted); }
 .pulse-n.on { background: var(--warn); color: #1c1204; }
 .topbar .hd-gap { flex: 1; min-width: 0; }
+.hd-me { margin-inline-start: 0; }
 .hd-me { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; flex: none; }
 .rc-back { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.6); display: flex; justify-content: center; align-items: flex-start; padding: 62px 12px 24px; overflow-y: auto; }
 .rc-pop { width: 100%; max-width: 420px; animation: rcprint .45s ease-out; transform-origin: top; }
 @keyframes rcprint { from { clip-path: inset(0 -40px 100% -40px); } to { clip-path: inset(-20px -40px -40px -40px); } }
-.rc-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #c9c4b4; font-size: .9rem; }
-.rc-item small { display: block; font-weight: 700; color: var(--dim); }
+.rc-in { border-inline: 1px solid var(--line); }
+.rc-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
+.rc-item small { display: block; font-weight: 700; color: var(--muted); }
 .rc-item.seen { opacity: .55; }
-.rc-btn { flex: none; border: 1.5px solid #1c211e; background: transparent; color: #1c211e; border-radius: 8px; padding: 3px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
-.rc-stamp { flex: none; border: 2px solid #0f7a54; color: #0f7a54; border-radius: 8px; padding: 1px 8px; font-weight: 800; font-size: .78rem; transform: rotate(-8deg); animation: stamp .25s ease-out; }
-@keyframes stamp { from { transform: rotate(-8deg) scale(1.8); opacity: 0; } }
-.rc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.rc-chips button { border: 1px solid #c9c4b4; background: transparent; color: #1c211e; border-radius: 999px; padding: 2px 10px; font: inherit; font-size: .8rem; cursor: pointer; }
-.rc-chips button.on { background: #1c211e; color: #f6f3ea; border-color: #1c211e; }
+.rc-btn { flex: none; border: 1px solid var(--line); background: var(--raised); color: var(--fg); border-radius: 8px; padding: 3px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.hd-bell { flex: none; position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
+.hd-bell:hover { border-color: var(--accent); }
+.hd-bell svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hd-bell i { font-style: normal; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--warn); color: #1c1204; font-size: .8rem; display: grid; place-items: center; }
+/* صفحة الدخول */
+.au { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-block: 28px; }
+.au-head { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.au-head b { font-family: var(--font-display); font-size: 1.15rem; }
+.au-card { width: 100%; max-width: 420px; } .au-card .rc-in { padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 14px; }
+.au-card h1 { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; margin: 0; text-align: center; }
+.au-card .input { min-height: 46px; } .au-go { min-height: 48px; font-size: 1.05rem; width: 100%; justify-content: center; }
+.au-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 2px dashed var(--line); padding-top: 14px; }
+.au-link { background: none; border: 0; padding: 4px 0; color: var(--accent); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.au-back { color: var(--muted); }
 @media (max-width: 767px) { .pulse { flex: 1 1 auto; height: 38px; gap: 7px; padding-inline: 10px 4px; } .pulse-t { font-size: .8rem; } .pulse-n { height: 28px; min-width: 28px; } .topbar .hd-gap { display: none; } .topbar .hd-logo { flex: 0 0 auto !important; } .topbar .hd-logo .lp-word { display: none; } .pulse .pulse-long { display: none; } }
+@media (max-width: 767px) { .hd-bell { padding: 0 9px; height: 38px; gap: 5px; } .hd-bell span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pulse-dot, .pulse-t, .rc-pop, .rc-stamp { animation: none; } }
 
 /* ===== المعادلة في الرئيسية ===== */
@@ -1558,7 +1566,7 @@ function SelBar({ s, ids, children }) {
 }
 
 function PulseBar({ state, setState, owner }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); const [day, setDay] = useState(false);
   const [flt, setFlt] = useState('all');
   const items = useMemo(() => [...(owner ? staffAlerts(state) : []), ...buildAlerts(state)], [state.batches, state.orders, state.alerts, state.products, state.settings.lowStock, state.settings.stuckDays, state.attendance, state.tickets, state.rtabs, state.shifts, owner]);
   // صاحب الحساب بيتحفظ مع إعداداته (يظهر على كل أجهزته)، والموظف على جهازه
@@ -1571,42 +1579,43 @@ function PulseBar({ state, setState, owner }) {
   const chips = [['all', 'الكل', items.length], ['out', 'خلصت', cnt('out')], ['low', 'قربت تخلص', cnt('low')], ['exp', 'صلاحية', cnt('exp')], ['stuck', 'أوردرات متأخرة', cnt('stuck')], ['rep', 'صيانة', cnt('rep')], ['tab', 'طلبات مفتوحة', cnt('tab')], ['shift', 'الوردية', cnt('shift')], ['price', 'أسعار المصنع', cnt('price')], ['rejected', 'أوردرات مرفوضة', cnt('rejected')], ['info', 'من المتجر', cnt('info')]];
   const TY = { rep: ['صيانة متأخرة', 'pill-noanswer'], tab: ['طلب مفتوح', 'pill-noanswer'], shift: ['الوردية', 'pill-returned'], staff: ['موظف خرج', 'pill-returned'], price: ['ارتفاع سعر', 'pill-noanswer'], stuck: ['متأخر في الشحن', 'pill-noanswer'], out: ['خلص', 'pill-returned'], low: ['قارب على النفاد', 'pill-noanswer'], rejected: ['أوردر مرفوض', 'pill-shipping'], info: ['من المتجر', 'pill-delivered'] };
   const t = owner ? todayMoney(state) : null;
-  const first = items.find((x) => !seen.has(x.id));
-  const [tick, setTick] = useState(0);
-  useEffect(() => { if (!first) return; const h = setInterval(() => setTick((v) => v + 1), 4500); return () => clearInterval(h); }, [!!first]);
-  useEffect(() => { if (!open) return; const k = (e) => { if (e.key === 'Escape') setOpen(false); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
-  const showAlert = first && (tick % 2 === 1 || !t);
+  useEffect(() => { if (!day) return; const k = (e) => { if (e.key === 'Escape') setDay(false); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [day]);
   const row = (l, x, cls) => <div className={'rc-row ' + (cls || '')}><span>{l}</span><b dir="ltr">{x < 0 ? '−' : ''}{money(Math.abs(x))}</b></div>;
   return (
     <>
-      <button type="button" className="pulse" onClick={() => setOpen(true)} aria-label={'الإشعارات الجديدة: ' + unseen}>
+      <span className="hd-gap" />
+      {t && <button type="button" className="pulse" onClick={() => setDay(true)} aria-label="حساب النهارده">
         <span className="pulse-dot" aria-hidden="true" />
-        <span className="pulse-t" key={showAlert ? 'a' : 'p'}>{showAlert ? first.text : t ? <><span className="pulse-long">ربح </span>النهارده <b className={t.net < 0 ? 'k-bad' : 'k-accent'}>{money(t.net)} ج</b></> : unseen ? 'عندك إشعارات' : 'كله تمام'}</span>
-        <span className={'pulse-n num' + (unseen ? ' on' : '')}>{unseen || '✓'}</span>
+        <span className="pulse-t"><span className="pulse-long">ربح </span>النهارده <b className={t.net < 0 ? 'k-bad' : 'k-accent'}>{money(t.net)} ج</b></span>
+      </button>}
+      <span className="hd-gap" />
+      <button type="button" className="hd-bell" onClick={() => setOpen(true)} aria-label={'الإشعارات الجديدة: ' + unseen}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 10-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9 M10 20a2.2 2.2 0 004 0" /></svg>
+        <span>الإشعارات</span>{unseen > 0 && <i className="num">{unseen}</i>}
       </button>
-      {open && ReactDOM.createPortal(
-        <div className="rc-back" role="dialog" aria-modal="true" aria-label="الإشعارات" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="rc-pop">
-            <Paper>
-              <div className="rc-head">محاسب · {new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-              {t && <>{row('مبيعات النهارده', t.sales)}{row('تكاليف', -t.cost)}{row('إعلانات ومصروفات', -t.exp)}<div className="rc-cut" />{row('صافي الربح', t.net, 'rc-total ' + (t.net < 0 ? 'neg' : 'pos'))}<div className="rc-cut" /></>}
-              {items.length > 0 && <div className="rc-chips" role="group" aria-label="فلتر الإشعارات">{chips.filter(([k, , n]) => k === 'all' || n > 0).map(([k, l, n]) => <button type="button" key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} {n}</button>)}</div>}
-              {shown.length === 0 ? <p className="text-center text-sm m-0 py-3">مفيش إشعارات. كله تمام ✓</p> : shown.map((a) => (
-                <div key={a.id} className={'rc-item' + (seen.has(a.id) ? ' seen' : '')}>
-                  <div className="min-w-0"><small>{TY[a.type][0]}{a.at > 0 ? ' · ' + fmtDate(a.at) : ''}</small>{a.text}</div>
-                  <div className="flex gap-1 items-center">
-                    {seen.has(a.id) ? <span className="rc-stamp">شفته</span> : <button type="button" className="rc-btn" onClick={() => markSeen([a.id])}>شفته</button>}
-                    {(a.type === 'rejected' || a.type === 'info') && <button type="button" className="rc-btn" aria-label="حذف" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>✕</button>}
-                  </div>
-                </div>))}
-              <div className="flex gap-2 flex-wrap justify-center mt-3">
-                {unseen > 0 && <button type="button" className="rc-btn" onClick={() => markSeen(items.map((x) => x.id))}>✓ شفت الكل</button>}
-                {(cnt('rejected') + cnt('info')) > 0 && <button type="button" className="rc-btn" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح الرسائل</button>}
-                <button type="button" className="rc-btn" onClick={() => setOpen(false)}>إغلاق</button>
-              </div>
-            </Paper>
-          </div>
+      {day && t && ReactDOM.createPortal(
+        <div className="rc-back" role="dialog" aria-modal="true" aria-label="حساب النهارده" onClick={(e) => { if (e.target === e.currentTarget) setDay(false); }}>
+          <div className="rc-pop"><Paper>
+            <div className="rc-head">{new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            {row('مبيعات النهارده', t.sales)}{row('تكاليف', -t.cost)}{row('إعلانات ومصروفات', -t.exp)}<div className="rc-cut" />{row('صافي الربح', t.net, 'rc-total ' + (t.net < 0 ? 'neg' : 'pos'))}
+            <div className="text-center mt-3"><button type="button" className="rc-btn" onClick={() => setDay(false)}>إغلاق</button></div>
+          </Paper></div>
         </div>, document.body)}
+      {open && (
+        <Modal title="الإشعارات" onClose={() => setOpen(false)}>
+          {items.length > 0 && <div className="seg mb-3" role="group" aria-label="فلتر الإشعارات" style={{ flexWrap: 'wrap' }}>{chips.filter(([k, , n]) => k === 'all' || n > 0).map(([k, l, n]) => <button type="button" key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l} ({n})</button>)}</div>}
+          {unseen > 0 && <div className="mb-2"><button type="button" className="btn btn-sm" onClick={() => markSeen(items.map((x) => x.id))}>✓ شفت الكل</button></div>}
+          {shown.length === 0 ? <p className="muted text-sm">لا توجد إشعارات.</p> : shown.map((a) => (
+            <div key={a.id} className={'rc-item' + (seen.has(a.id) ? ' seen' : '')}>
+              <div className="min-w-0"><small>{TY[a.type][0]}{a.at > 0 ? ' · ' + fmtDate(a.at) : ''}</small>{a.text}</div>
+              <div className="flex gap-1 items-center">
+                {seen.has(a.id) ? <span className="muted text-xs">✓ شفته</span> : <button type="button" className="rc-btn" onClick={() => markSeen([a.id])}>شفته</button>}
+                {(a.type === 'rejected' || a.type === 'info') && <button type="button" className="rc-btn" aria-label="حذف" onClick={() => setState((st) => ({ ...st, alerts: st.alerts.filter((x) => x.id !== a.id) }))}>✕</button>}
+              </div>
+            </div>))}
+          {(cnt('rejected') + cnt('info')) > 0 && <div className="mt-3"><button type="button" className="btn btn-sm btn-danger" onClick={() => setState((st) => ({ ...st, alerts: [] }))}>مسح كل الرسائل</button></div>}
+        </Modal>
+      )}
     </>
   );
 }
@@ -6629,9 +6638,7 @@ function App({ userId, ownerId, member, email, profile, onLogout, onAdmin }) {
             <Logo size={32} />
             {(!online || sync === 'error') && <span className={'sync-line text-xs font-semibold ' + syncLabel[1]} role="status" title={sync === 'error' ? syncErr : ''}>●<span className="sync-txt"> {syncLabel[0]}</span></span>}
           </span>
-          <span className="hd-gap" />
           <PulseBar state={state} setState={setState} owner={!member} />
-          <span className="hd-gap" />
           <AccountMenu profile={profile} email={email} st={state.settings} go={setTab} onTour={() => setTour(true)} onAdmin={onAdmin} onLogout={onLogout} isMember={!!member} />
         </header>
         <div className="md:flex md:gap-6" style={{ paddingTop: 8 }}>
@@ -6752,7 +6759,7 @@ function useSide() {
 }
 /* ===== شعار محاسب + صفحة الهبوط ===== */
 const BRAND_TAG = 'مع محاسب.. احسبها صح';
-const BRAND_DESC = 'برنامج حسابات وأرباح للأونلاين والمحلات والمطاعم';
+const BRAND_DESC = 'أداة مخصصة لإدارة المشاريع الصغيرة والكبيرة وحساب أرباحها';
 
 function pickLogo(file, done, toast) {
   const rd = new FileReader();
@@ -6806,7 +6813,7 @@ const LP_FAQ = [
   ['أقدر أستخدمها من الموبايل؟', 'أه. بتشتغل من المتصفح على الموبايل أو التابلت أو الكمبيوتر، من غير تثبيت.'],
   ['ولو النت قطع؟', 'تقدر تكمل بيع، والبيانات بتتزامن لما النت يرجع.'],
   ['بياناتي في أمان؟', 'كل حساب منفصل عن التاني، والموظف بيشوف اللي بتديله صلاحيته بس. وتقدر تنزّل نسخة من بياناتك في أي وقت.'],
-  ['نشاطي مش في القائمة؟', 'اختار «نشاط آخر» واكتب اسم نشاطك.'],
+  ['مشروعي مش من اللي فوق، ينفع؟', 'أه. طالما بتبيع وعايز تعرف ربحك، تقدر تستخدمها.'],
 ];
 const LP_PLANS_FALLBACK = [
   { name: 'تجربة مجانية', price: 0, period_days: 30, is_trial: true, limits: { team: 0, branches: 1, products: 50, orders_month: 100 }, features: {} },
@@ -6840,14 +6847,12 @@ function ProfitCalc() {
     </Paper>
   );
 }
-function LpPlans({ onSignup }) {
+function LpPlans({ onSignup, dev }) {
   const [plans, setPlans] = useState(LP_PLANS_FALLBACK);
-  const [dev, setDev] = useState(['webhook', 'ship']);
   useEffect(() => {
     let on = true;
     (async () => {
       try { const a = await sb.rpc('public_plans'); if (on && !a.error && Array.isArray(a.data) && a.data.length) setPlans(a.data); } catch (e) {}
-      try { const b = await sb.rpc('public_dev_features'); if (on && !b.error && Array.isArray(b.data)) setDev(b.data); } catch (e) {}
     })();
     return () => { on = false; };
   }, []);
@@ -6865,13 +6870,17 @@ function LpPlans({ onSignup }) {
             <li className={(p.limits || {}).team === 0 ? 'no' : ''}>{lim(p, 'team', 'موظفين', 'موظفين')}</li>
             {PLAN_FEATS.filter(([k]) => k !== 'team').map(([k, l]) => <li key={k} className={(p.features || {})[k] ? '' : 'no'}>{l}{dev.includes(k) && (p.features || {})[k] ? ' (قريبًا)' : ''}</li>)}
           </ul>
-          <button type="button" className={'btn lp-btn w-full ' + (p.name === 'نمو' ? 'btn-primary' : 'lp-ink')} onClick={onSignup}>{p.is_trial ? 'ابدأ التجربة' : 'ابدأ بيها'}</button>
+          <button type="button" className={'btn lp-btn w-full ' + (p.name === 'نمو' ? 'btn-primary' : '')} onClick={onSignup}>{p.is_trial ? 'ابدأ التجربة' : 'ابدأ بيها'}</button>
         </Paper>
       ))}
     </div>
   );
 }
 function Landing({ onLogin, onSignup }) {
+  const [dev, setDev] = useState(['webhook', 'ship']);
+  useEffect(() => { let on = true; (async () => { try { const b = await sb.rpc('public_dev_features'); if (on && !b.error && Array.isArray(b.data)) setDev(b.data); } catch (e) {} })(); return () => { on = false; }; }, []);
+  const extra = [['webhook', 'ربط متجرك الإلكتروني'], ['ship', 'متابعة الشحن وشركات الشحن']];
+  const soon = extra.filter(([k]) => dev.includes(k)).map((x) => x[1]); const open = extra.filter(([k]) => !dev.includes(k)).map((x) => x[1]);
   const go = (id) => (e) => { e.preventDefault(); const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
   const nav = [['lp-feat', 'المميزات'], ['lp-price', 'الأسعار'], ['lp-who', 'إحنا مين'], ['lp-faq', 'أسئلة']];
   return (
@@ -6897,27 +6906,26 @@ function Landing({ onLogin, onSignup }) {
 
         <section className="lp-sec" id="lp-feat"><div className="lp-wrap">
           <h2>كل اللي الأداة بتعمله</h2>
-          <div className="lp-groups">{LP_GROUPS.map(([t, items]) => <div className="lp-group" key={t}><h3>{t}</h3><ul>{items.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
-          <p className="lp-sub lp-soon">قريبًا: ربط متجرك الإلكتروني، ومتابعة شركات الشحن.</p>
+          <div className="lp-groups">{LP_GROUPS.map(([t, items]) => <div className="lp-group" key={t}><h3>{t}</h3><ul>{(t === 'أوردرات الأونلاين' ? [...items, ...open] : items).map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
+          {soon.length > 0 && <p className="lp-sub lp-soon">قريبًا: {soon.join('، و')}.</p>}
         </div></section>
 
-        <section className="lp-sec" id="lp-acts"><div className="lp-wrap">
-          <h2>لأنهي نشاط؟</h2>
-          <p className="lp-sub">تختار نشاطك، فتظهر لك الأقسام اللي تخصه بس.</p>
-          <div className="lp-acts">{ACTIVITIES.map((a) => <span className="lp-chip" key={a[0]}>{a[1]}</span>)}</div>
+        <section className="lp-sec" id="lp-for"><div className="lp-wrap">
+          <h2>لمين محاسب؟</h2>
+          <div className="lp-steps">{[['المحلات', 'ملابس، موبايلات، قطع غيار، صيدليات، سوبر ماركت وغيرهم.'], ['المتاجر الأونلاين', 'أوردرات ومرتجعات وإعلانات، وربح كل أوردر.'], ['المطاعم والكافيهات', 'طاولات ومطبخ وتكلفة الطبق.'], ['مراكز الصيانة', 'استلام الأجهزة والعربون والضمان.']].map(([t, d]) => <div key={t}><h3>{t}</h3><span>{d}</span></div>)}</div>
         </div></section>
 
         <section className="lp-sec" id="lp-price"><div className="lp-wrap">
           <h2>الأسعار</h2>
           <p className="lp-sub">ابدأ بالتجربة المجانية، واختار الباقة لما تتأكد.</p>
-          <LpPlans onSignup={onSignup} />
+          <LpPlans onSignup={onSignup} dev={dev} />
         </div></section>
 
         <section className="lp-sec" id="lp-who"><div className="lp-wrap lp-who">
           <h2>إحنا مين؟</h2>
           <p>محاسب أداة مصرية بالعربي، معمولة لصاحب المحل والمتجر الأونلاين والمطعم اللي بيحسب في كراسة أو إكسيل ومش متأكد هو كسبان كام.</p>
           <p>فكرتنا بسيطة: تسجّل بيعك مرة واحدة، والأداة تحسب التكلفة والمصاريف والمرتجعات، وتقولك اللي فاضل في جيبك.</p>
-          <div className="lp-steps">{[['اعمل حساب', 'اسمك وموبايلك ونشاطك.'], ['ضيف منتجاتك', 'بأسعارها وتكلفتها.'], ['بيع وتابع', 'وربحك بيتحسب لوحده.']].map(([t, d], i) => <div key={t}><b>{i + 1}</b><h3>{t}</h3><span>{d}</span></div>)}</div>
+          <div className="lp-steps">{[['اعمل حساب', 'باسمك وموبايلك.'], ['ضيف منتجاتك', 'بأسعارها وتكلفتها.'], ['بيع وتابع', 'وربحك بيتحسب لوحده.']].map(([t, d], i) => <div key={t}><b>{i + 1}</b><h3>{t}</h3><span>{d}</span></div>)}</div>
         </div></section>
 
         <section className="lp-sec" id="lp-faq"><div className="lp-wrap" style={{ maxWidth: 760 }}>
@@ -6979,15 +6987,12 @@ function AuthScreen({ initialMode, onBack }) {
     setBusy(false);
   };
   const title = mode === 'login' ? (staffMode ? 'دخول الموظفين' : 'تسجيل الدخول') : mode === 'signup' ? 'إنشاء حساب جديد' : 'استعادة كلمة المرور';
-  const sub = mode === 'login' ? (staffMode ? 'اكتب رقم موبايلك وكلمة السر اللي صاحب الشغل إداهالك.' : 'سجّل الدخول للوصول إلى بياناتك.') : mode === 'signup' ? 'ابدأ تحسب أرباح متجرك. بياناتك ليك لوحدك.' : 'اكتب إيميلك وهنبعتلك رابط لتعيين كلمة مرور جديدة.';
+  const sub = mode === 'login' ? (staffMode ? 'اكتب رقم موبايلك وكلمة السر اللي صاحب الشغل إداهالك.' : '') : mode === 'signup' ? '' : 'اكتب إيميلك وهنبعتلك رابط لتعيين كلمة مرور جديدة.';
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <form onSubmit={submit} className="card p-6 w-full flex flex-col gap-4" style={{ maxWidth: 400 }}>
-        <div>
-          <div className="flex items-center justify-between mb-2"><Logo size={34} onClick={onBack} /><ThemeToggle /></div><div className="mb-3"><div className="font-bold">{BRAND_TAG}</div><div className="muted text-xs">{BRAND_DESC}</div></div>{onBack && <button type="button" id="auth-back" className="btn btn-sm mb-2" onClick={onBack}>→ الصفحة الرئيسية</button>}
-          <h1 className="text-2xl font-extrabold m-0">{title}</h1>
-          <p className="muted text-sm mt-1 mb-0">{sub}</p>
-        </div>
+    <div className="au">
+      <div className="au-head"><Logo size={52} onClick={onBack} /><b>{BRAND_TAG}</b></div>
+      <Paper className="au-card"><form onSubmit={submit} className="flex flex-col gap-4">
+        <div><h1>{title}</h1>{sub && <p className="muted text-sm mt-1 mb-0 text-center">{sub}</p>}</div>
         {mode === 'signup' && <Field id="su-name" label="الاسم"><input id="su-name" autoComplete="name" className="input" value={fname} onChange={(e) => setFname(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-phone" label="رقم الموبايل"><input id="su-phone" type="tel" inputMode="tel" autoComplete="tel" className="input num" dir="ltr" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></Field>}
         {mode === 'signup' && <Field id="su-act" label="نشاطك"><select id="su-act" className="input" value={act} onChange={(e) => setAct(e.target.value)} required><option value="">اختار نشاطك</option>{ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
@@ -7003,16 +7008,17 @@ function AuthScreen({ initialMode, onBack }) {
         )}
         {err && <div className="k-bad text-sm" role="alert">{err}</div>}
         {info && <div className="k-good text-sm" role="status">{info}</div>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
+        <button className="btn btn-primary au-go" type="submit" disabled={busy}>
           {busy ? 'لحظة…' : mode === 'login' ? 'تسجيل الدخول' : mode === 'signup' ? 'إنشاء الحساب' : 'إرسال رابط الاستعادة'}
         </button>
-        <div className="flex flex-col gap-2 text-sm items-start">
-          {mode === 'login' && !staffMode && <button type="button" className="btn btn-sm" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button>}
-          {mode === 'login' && !staffMode && <button type="button" className="btn btn-sm" onClick={() => go('signup')}>إنشاء حساب جديد</button>}
+        <div className="au-links">
+          {mode === 'login' && !staffMode && <button type="button" className="au-link" onClick={() => go('signup')}>إنشاء حساب جديد</button>}
+          {mode === 'login' && !staffMode && <button type="button" className="au-link au-back" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button>}
           {mode === 'login' && staffMode && <span className="muted text-xs">نسيت كلمة السر؟ اطلب من صاحب الشغل يغيّرها.</span>}
-          {mode !== 'login' && <button type="button" className="btn btn-sm" onClick={() => go('login')}>← رجوع</button>}
+          {mode !== 'login' && <button type="button" className="au-link" onClick={() => go('login')}>عندي حساب بالفعل</button>}
         </div>
-      </form>
+      </form></Paper>
+      {onBack && <button type="button" id="auth-back" className="au-link au-back" onClick={onBack}>→ الصفحة الرئيسية</button>}
       {legal && <LegalModal onClose={() => setLegal(false)} />}
     </div>
   );
@@ -7562,7 +7568,7 @@ const FAQ = [
   { t: 'تغيير نشاطي أو تخصيص الأقسام', k: ['غير النشاط', 'تغيير النشاط', 'نوع النشاط', 'خصص', 'تخصيص', 'اخفي قسم', 'اظهر قسم', 'الاقسام', 'تعديل الاقسام'], a: 'من الإعدادات تقدر تغيّر نشاطك وتشغّل أو تقفل الأقسام (الموردين، الديون، الصيانة، الفروع…) وتغيّر أسماء الحالات. التخصيص ده على حسابك أنت بس.' },
   { t: 'اسم المتجر واللوجو', k: ['لوجو', 'شعار', 'اسم المتجر', 'صوره المتجر', 'logo', 'اسم المحل'], a: 'من الإعدادات اكتب اسم المتجر وارفع لوجو (اختياري). بيظهروا في الهيدر وعلى الفواتير.' },
   { t: 'الوضع الليلي والنهاري', k: ['ليلي', 'نهاري', 'دارك', 'dark', 'الوضع', 'الوان الموقع', 'ثيم', 'theme'], a: 'اضغط زرار ☀/🌙 في الهيدر لتبديل الوضع بين النهاري (أبيض وأزرق) والليلي (أسود وأزرق). اختيارك بيتحفظ.' },
-  { t: 'الإشعارات', k: ['اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'الجرس', 'الكبسولة', 'notification'], a: 'الكبسولة اللي في أعلى الصفحة (فيها ربح النهارده) بتفتح تنبيهاتك (مخزون قرب يخلص، أوردرات متأخرة، ديون…). تقدر تقرأها وتقفلها من هناك.' },
+  { t: 'الإشعارات', k: ['اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'الجرس', 'الكبسولة', 'notification'], a: 'زرار «الإشعارات» في أعلى الصفحة بيفتح تنبيهاتك (مخزون قرب يخلص، أوردرات متأخرة، ديون…). تقدر تقرأها وتقفلها من هناك.' },
   { t: 'استعادة نسخة احتياطية', k: ['استعاده', 'استعاد', 'استرجع', 'استرجع النسخه', 'استرجاع النسخه', 'استعاده النسخه', 'ارفع النسخه', 'رفع النسخه', 'ارفع الملف', 'restore'], a: 'من الإعدادات > البيانات اضغط "استعادة نسخة احتياطية" واختار ملف النسخة (JSON). هتشوف رسالة تأكيد بعدد المنتجات والأوردرات قبل ما يتم الاستبدال. لو الملف مش بيظهر على الموبايل افتح الموقع من كروم أو سفاري مش من جوه واتساب.' },
   { t: 'النسخ الاحتياطي', k: ['نسخه احتياطيه', 'النسخه', 'احتياطيه', 'نسخ احتياطي', 'باك اب', 'backup', 'احفظ بياناتي', 'تصدير', 'نزل بياناتي'], a: 'من الإعدادات > البيانات اضغط "تصدير نسخة احتياطية". على الموبايل هتفتحلك قايمة تختار منها تحفظ الملف (الملفات أو درايف). بياناتك كمان محفوظة أونلاين تلقائياً، والنسخة ده ضمان إضافي. بنفتكّرك لو عدّى أسبوع من غير نسخة.' },
   { t: 'الملف مش بيتنزل على الموبايل', k: ['مش بيتنزل', 'التنزيل', 'الملف مش بيظهر', 'مش لاقي الملف', 'واتساب', 'تنزيل الملف'], a: 'لو فاتح الموقع من جوه تطبيق (زي واتساب أو فيسبوك) التنزيل بيتمنع. افتح اللينك من متصفح كروم أو سفاري وجرّب تاني. وعلى الموبايل هتظهرلك قايمة مشاركة تختار منها مكان الحفظ.' },
@@ -8174,6 +8180,15 @@ function AdminPlans({ toast, onPending }) {
       </>}
 
       {tab === 'cfg' && cfg && <>
+        <div className="card p-4 flex flex-col gap-2">
+          <h3 className="m-0">فتح وقفل الأقسام للعملاء</h3>
+          {[['webhook', 'الربط مع المتجر'], ['ship', 'الشحن وربط شركات الشحن']].map(([k, l]) => { const locked = (cfg.dev || []).includes(k); return (
+            <div key={k} className="flex items-center justify-between gap-2 flex-wrap">
+              <span><b>{l}</b> <span className={'pill ' + (locked ? 'pill-noanswer' : 'pill-delivered')}>{locked ? 'مقفول (قريباً)' : 'مفتوح'}</span></span>
+              <button type="button" className={'btn btn-sm ' + (locked ? 'btn-primary' : '')} aria-label={(locked ? 'افتح ' : 'اقفل ') + l} onClick={() => run('cfg', async () => { const cur = cfg.dev || []; await billingCall('billing_set', { dev: locked ? cur.filter((x) => x !== k) : [...new Set([...cur, k])] }); await loadC(); }, locked ? 'اتفتح للعملاء' : 'اتقفل')}>{locked ? 'افتح للعملاء' : 'اقفل'}</button>
+            </div>); })}
+          <p className="muted text-xs m-0">المفتوح بيظهر للعملاء اللي باقتهم فيها الميزة.</p>
+        </div>
         <div className="card p-4 flex flex-col gap-3">
           <h3 className="m-0">تشغيل نظام الاشتراكات</h3>
           <label className="flex items-center gap-2"><input type="checkbox" className="selbox" checked={cfg.enabled} onChange={(e) => run('cfg', async () => { await billingCall('billing_set', { enabled: e.target.checked }); await loadC(); }, e.target.checked ? 'نظام الاشتراكات اتشغّل' : 'نظام الاشتراكات اتقفل')} />
@@ -8183,7 +8198,6 @@ function AdminPlans({ toast, onPending }) {
         </div>
         <div className="card p-4 flex flex-col gap-2">
           <h3 className="m-0">منح كل العملاء الحاليين باقة</h3>
-          <div className="flex flex-col gap-1"><b>ميزات قيد التطوير</b><p className="muted text-xs m-0">اللي تعلّمه هنا بيظهر للعملاء «🛠 قريباً» ومقفول. إنت (الأدمن) لسه شايفه وشغال عندك للتجربة.</p>{[['webhook', 'الربط مع المتجر'], ['ship', 'الشحن وربط شركات الشحن']].map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" className="selbox" aria-label={'قيد التطوير: ' + l} checked={(cfg.dev || []).includes(k)} onChange={(e) => run('cfg', async () => { const cur = cfg.dev || []; await billingCall('billing_set', { dev: e.target.checked ? [...new Set([...cur, k])] : cur.filter((x) => x !== k) }); await loadC(); }, 'اتحفظ')} />{l}</label>)}</div>
           
           <div className="flex gap-2 flex-wrap items-end"><Field id="ge-p" label="الباقة"><select id="ge-p" className="input" value={ge.plan_id} onChange={(e) => setGe({ ...ge, plan_id: e.target.value })}><option value="">اختار…</option>{(plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
             <Field id="ge-d" label="عدد الأيام"><input id="ge-d" className="input" type="number" min="1" style={{ width: 100 }} value={ge.days} onChange={(e) => setGe({ ...ge, days: e.target.value })} /></Field>
